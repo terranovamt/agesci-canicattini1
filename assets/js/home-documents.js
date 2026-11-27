@@ -149,7 +149,7 @@
       if (more && panel === panels[0]) more.hidden = shown.length >= total;
       status.textContent = panel.onlyPreparatory
         ? shown.filter(slot => slot.document).length + " di 5 documenti preparatori pubblicati per l’assemblea " + currentYear + "." +
-          (available.length > shown.filter(slot => slot.document).length ? " Altri file o versioni sono disponibili nell’archivio." : "")
+        (available.length > shown.filter(slot => slot.document).length ? " Altri file o versioni sono disponibili nell’archivio." : "")
         : !files.length
           ? "Non ci sono ancora documenti PDF pubblicati."
           : !total
@@ -169,11 +169,18 @@
         top.className = "document-card-top";
         const emblem = document.createElement("span");
         emblem.className = "document-icon";
-        emblem.append(icon(detail?.icon || preparatory[3].icon));
+        const linkIcon = [
+          "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
+          "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.72-1.71",
+        ];
+        emblem.append(icon(file?.url ? linkIcon : detail?.icon || preparatory[3].icon));
         const type = document.createElement("span");
         type.className = "document-number";
-        type.textContent = detail ? String(preparatory.indexOf(detail) + 1).padStart(2, "0") : "PDF";
-        top.append(emblem, type);
+        type.textContent = file?.url
+          ? "LINK"
+          : detail
+            ? String(preparatory.indexOf(detail) + 1).padStart(2, "0")
+            : "PDF"; top.append(emblem, type);
         const label = document.createElement("span");
         label.className = "document-label";
         const categoryName = window.DOCUMENTS_MODEL.categoryLabel(category);
@@ -192,26 +199,46 @@
           panel.list.append(card);
           return;
         }
-        const url = siteRoot + "documents/pdf/" + encodeURIComponent(file.file);
+        const isExternalLink = Boolean(file.url);
+        const url = isExternalLink
+          ? file.url
+          : siteRoot + "documents/pdf/" + encodeURIComponent(file.file);
+        const pegLink = !isExternalLink && file.file === "PEG26-28.pdf" ? "peg/" : "";
+
         const open = document.createElement("a");
-        const pegLink = file.file === "PEG26-28.pdf" ? "peg/" : "";
         open.href = pegLink ? siteRoot + pegLink : url;
+
         if (!pegLink) {
           open.target = "_blank";
           open.rel = "noopener";
         }
+
         open.className = "document-primary";
-        open.textContent = pegLink ? "Leggi il PEG →" : "Consulta PDF ↗";
+        open.textContent = isExternalLink
+          ? "Apri link ↗"
+          : pegLink
+            ? "Leggi il PEG →"
+            : "Consulta PDF ↗";
+
         open.setAttribute(
           "aria-label",
-          pegLink ? "Leggi " + heading.textContent : "Apri " + heading.textContent + " in una nuova scheda",
+          isExternalLink
+            ? "Apri il link a " + heading.textContent + " in una nuova scheda"
+            : pegLink
+              ? "Leggi " + heading.textContent
+              : "Apri " + heading.textContent + " in una nuova scheda",
         );
-        const download = document.createElement("a");
-        download.href = url;
-        download.download = file.file;
-        download.textContent = "Scarica PDF";
-        download.setAttribute("aria-label", "Scarica " + heading.textContent);
-        actions.append(open, download);
+
+        actions.append(open);
+
+        if (!isExternalLink) {
+          const download = document.createElement("a");
+          download.href = url;
+          download.download = file.file;
+          download.textContent = "Scarica PDF";
+          download.setAttribute("aria-label", "Scarica " + heading.textContent);
+          actions.append(download);
+        }
         card.append(top, label, heading, description, actions);
         panel.list.append(card);
       });

@@ -28,6 +28,16 @@
         : /verbale/.test(name) ? 'verbale' : '';
   }
   const safeName = name => typeof name === 'string' && !name.startsWith('.') && /^[^/\\\x00-\x1f]+\.pdf$/i.test(name);
+  function safeExternalUrl(value) {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:'
+        && !url.username
+        && !url.password;
+    } catch {
+      return false;
+    }
+  }
   function validate(items) {
     if (!Array.isArray(items)) throw new Error('Indice documenti non valido');
     const names = new Set();
@@ -37,6 +47,7 @@
         || (item.assemblyYear !== undefined && (!Number.isInteger(item.assemblyYear) || item.assemblyYear < 2000 || item.assemblyYear > 9999))
         || (item.assemblyType !== undefined && !assemblyTypes.some(([type]) => type === item.assemblyType))
         || (item.category !== undefined && !categoryValues.has(item.category))
+        || (item.url !== undefined && !safeExternalUrl(item.url))
         || (item.visibility !== undefined && item.visibility !== 'public')
         || (item.category === 'public' && (item.assemblyYear !== undefined || item.assemblyType !== undefined))
         || (item.category === 'preparatory' && item.assemblyYear === undefined && item.assemblyType === undefined)) {

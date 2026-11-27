@@ -1,87 +1,78 @@
 <!doctype html>
 <html lang="it">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Archivio documenti · AGESCI Canicattini 1</title>
-    <meta
-      name="description"
-      content="Tutti i documenti pubblici del gruppo AGESCI Canicattini 1: cerca per anno, titolo o descrizione e scarica i PDF."
-    />
-    <meta name="theme-color" content="#462678" />
-    <link rel="icon" href="../assets/img/emblema-2colori-noname.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="../assets/css/theme.css" />
-    <link rel="stylesheet" href="../assets/css/home.css" />
-  </head>
-  <body class="docs-page">
-    <a class="skip-link" href="#contenuto">Vai al contenuto</a>
-    <header class="site-header">
-      <!-- include:brand -->
-      <!-- include:menu-toggle -->
-      <nav id="main-nav" aria-label="Navigazione principale">
-        <a href="../peg/">Il PEG</a>
-        <a href="../#eventi">Eventi</a>
-        <a href="../canzoniere/">Canzoniere</a>
-        <a href="./" aria-current="page">Documenti</a>
-        <a class="nav-access" href="../area-riservata/">Area riservata</a>
-      </nav>
-    </header>
-    <main id="contenuto">
-      <section class="content-section documents-section" aria-labelledby="titolo-documenti">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">La biblioteca del gruppo</p>
-            <h1 id="titolo-documenti">Archivio documenti</h1>
-          </div>
-          <p class="section-description">
-            Tutti i materiali pubblici, dal più recente. Scegli un anno o cerca un documento: non serve effettuare
-            l’accesso.
-          </p>
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Archivio documenti · AGESCI Canicattini 1</title>
+  <meta name="description"
+    content="Tutti i documenti pubblici del gruppo AGESCI Canicattini 1: cerca per anno, titolo o descrizione e scarica i PDF." />
+  <meta name="theme-color" content="#462678" />
+  <link rel="icon" href="../assets/img/emblema-2colori-noname.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/css/theme.css" />
+  <link rel="stylesheet" href="../assets/css/home.css" />
+</head>
+
+<body class="docs-page">
+  <a class="skip-link" href="#contenuto">Vai al contenuto</a>
+  <header class="site-header">
+    <!-- include:brand -->
+    <!-- include:menu-toggle -->
+    <nav id="main-nav" aria-label="Navigazione principale">
+      <a href="../peg/">Il PEG</a>
+      <a href="../#eventi">Eventi</a>
+      <a href="../canzoniere/">Canzoniere</a>
+      <a href="./" aria-current="page">Documenti</a>
+      <a class="nav-access" href="../area-riservata/">Area riservata</a>
+    </nav>
+  </header>
+  <main id="contenuto">
+    <section class="content-section documents-section" aria-labelledby="titolo-documenti">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">La biblioteca del gruppo</p>
+          <h1 id="titolo-documenti">Archivio documenti</h1>
         </div>
-        <p><a class="text-link" href="../assemblea/">Documenti preparatori all’assemblea 2026 →</a></p>
-        <form
-          class="document-filters"
-          role="search"
-          aria-label="Cerca nell’archivio documenti"
-          onsubmit="return false;"
-        >
-          <div>
-            <label for="documents-year">Anno di riferimento</label>
-            <select id="documents-year" disabled>
-              <option value="">Tutti gli anni</option>
-            </select>
-          </div>
-          <div>
-            <label for="documents-search">Cerca nei documenti</label>
-            <input id="documents-search" type="search" placeholder="Titolo o descrizione…" disabled />
-          </div>
-        </form>
-        <p id="documents-status" role="status" aria-live="polite">Caricamento dei documenti…</p>
-        <div
-          id="documents-list"
-          class="document-grid"
-          data-documents-url="../documents/index.json"
-          data-site-root="../"
-          data-order="latest"
-        ></div>
-        <button id="documents-more" class="button button-secondary" type="button" aria-controls="documents-list" hidden>
-          Mostra altri documenti
-        </button>
-        <button id="documents-retry" class="button button-secondary" type="button" hidden>
-          Riprova a caricare i PDF
-        </button>
-        <noscript
-          ><p>
-            Attiva JavaScript per consultare l’archivio e filtrare per anno, oppure
-            <a href="../assemblea/">consulta i documenti preparatori all’assemblea</a>.
-          </p></noscript
-        >
-      </section>
-    </main>
-    <!-- include:footer {"caption":"Archivio pubblico dei documenti"} -->
-    <script src="../assets/js/site-menu.js" defer></script>
-    <script src="../assets/js/nas-telemetry.js" defer></script>
-    <script src="../assets/js/documents-model.js" defer></script>
-    <script src="../assets/js/home-documents.js" defer></script>
-  </body>
+        <p class="section-description">
+          Tutti i materiali pubblici, dal più recente. Scegli un anno o cerca un documento: non serve effettuare
+          l’accesso.
+        </p>
+      </div>
+      <form class="document-filters" role="search" aria-label="Cerca nell’archivio documenti" onsubmit="return false;">
+        <div>
+          <label for="documents-year">Anno di riferimento</label>
+          <select id="documents-year" disabled>
+            <option value="">Tutti gli anni</option>
+          </select>
+        </div>
+        <div>
+          <label for="documents-search">Cerca nei documenti</label>
+          <input id="documents-search" type="search" placeholder="Titolo o descrizione…" disabled />
+        </div>
+      </form>
+      <p><a class="text-link" href="../assemblea/">Documenti preparatori all’assemblea 2026 →</a></p>
+      <p id="documents-status" role="status" aria-live="polite">Caricamento dei documenti…</p>
+      <div id="documents-list" class="document-grid" data-documents-url="../documents/index.json" data-site-root="../"
+        data-order="latest"></div>
+      <button id="documents-more" class="button button-secondary" type="button" aria-controls="documents-list" hidden>
+        Mostra altri documenti
+      </button>
+      <button id="documents-retry" class="button button-secondary" type="button" hidden>
+        Riprova a caricare i PDF
+      </button>
+      <noscript>
+        <p>
+          Attiva JavaScript per consultare l’archivio e filtrare per anno, oppure
+          <a href="../assemblea/">consulta i documenti preparatori all’assemblea</a>.
+        </p>
+      </noscript>
+    </section>
+  </main>
+  <!-- include:footer {"caption":"Archivio pubblico dei documenti"} -->
+  <script src="../assets/js/site-menu.js" defer></script>
+  <script src="../assets/js/nas-telemetry.js" defer></script>
+  <script src="../assets/js/documents-model.js" defer></script>
+  <script src="../assets/js/home-documents.js" defer></script>
+</body>
+
 </html>
