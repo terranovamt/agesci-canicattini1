@@ -38,7 +38,7 @@
     });
     return data;
   }
-  const isAssembly = event => event.calendar === 'gruppo' && /\bassemblea\b/i.test(event.title);
+  const isAssembly = event => event.calendar === 'gruppo' && /\bassemblea\s+di\s+gruppo\b/i.test(event.title);
   const calendarDaysUntil = (event, now) =>
     (Date.parse(event.allDay ? event.start : dateKey(new Date(event.start))) - Date.parse(dateKey(now))) / 86400000;
   function nextAssembly(data, now) {
