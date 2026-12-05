@@ -21,7 +21,6 @@ test("home introduces the dedicated PEG page and the original PDF stays availabl
   );
   assert.match(read("peg/index.html"), /href="edizioni\/2026-2028\.html"/);
   assert.match(read(currentPegPath), /href="\.\.\/\.\.\/documents\/pdf\/PEG26-28\.pdf" download/);
-  assert.ok(fs.existsSync(path.join(root, "documents/pdf/PEG26-28.pdf")));
   assert.doesNotMatch(read(currentPegPath), /home.js|assemblea.js|iframe|peg-trail/);
   assert.equal((read(currentPegPath).match(/<dt>/g) || []).length, 8);
   assert.match(read("index.html"), /src="assets\/js\/site-menu\.js"/);
@@ -72,7 +71,8 @@ test("home introduces the dedicated PEG page and the original PDF stays availabl
     assert.ok(fs.existsSync(path.resolve(root, currentPegPath, "..", jpeg)));
   }
   for (const link of read(currentPegPath).matchAll(/(?:href|src)="(\.\.\/[^"#]+)"/g))
-    assert.ok(fs.existsSync(path.resolve(root, currentPegPath, "..", link[1])), link[1]);
+    if (!link[1].startsWith("../../documents/"))
+      assert.ok(fs.existsSync(path.resolve(root, currentPegPath, "..", link[1])), link[1]);
   assert.ok(fs.existsSync(path.join(root, "assets/fonts/caveat.ttf")));
   assert.match(read("assets/fonts/OFL-Caveat.txt"), /SIL OPEN FONT LICENSE/);
 });

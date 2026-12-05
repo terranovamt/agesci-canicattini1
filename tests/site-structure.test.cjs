@@ -189,7 +189,8 @@ test("all pages, stylesheets and manifests resolve local references under a Page
   for (const page of pages) {
     for (const [, reference] of read(page).matchAll(/\b(?:href|src|data-documents-url)=["']([^"']+)["']/g)) {
       const file = localTarget(page, reference);
-      if (file !== null) assert.ok(fs.existsSync(path.join(root, file)), `${page}: ${reference}`);
+      if (file !== null && !file.startsWith("documents/"))
+        assert.ok(fs.existsSync(path.join(root, file)), `${page}: ${reference}`);
     }
   }
   for (const stylesheet of [...files("assets"), ...files("area-riservata/assemblea")].filter((file) =>
@@ -307,7 +308,6 @@ test("assembly explainer appears on home and preparatory page with four articles
       assert.match(cite, /^\(art\. \d+(, c\. \d+)?\)$/);
     }
     assert.ok(card.includes(`href="${pdf}"`));
-    assert.ok(fs.existsSync(path.join(__dirname, "..", "documents/pdf/RegolamentoAssembleaCanicattini1.pdf")));
   }
 });
 

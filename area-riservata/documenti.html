@@ -42,6 +42,7 @@
         >
           <button type="button" data-section-target="documents-library-panel">Documenti</button>
           <button type="button" data-section-target="documents-edit-panel">Carica / modifica</button>
+          <button type="button" data-section-target="shared-archive-panel" hidden>Archivio condiviso</button>
         </nav>
         <section id="documents-library-panel" class="panel" data-section-panel aria-labelledby="library-heading">
           <div class="category-filter">
@@ -173,6 +174,27 @@
             <p id="publish-timing" class="hint"></p>
           </form>
         </section>
+        <section id="shared-archive-panel" class="panel shared-archive" data-section-panel aria-labelledby="archive-heading" hidden>
+          <div class="panel-head">
+            <div>
+              <h2 id="archive-heading">Archivio condiviso</h2>
+              <p class="hint">Cartella OneDrive del gruppo sincronizzata sul NAS: visibile a tutti i capi. Le modifiche arrivano anche su OneDrive.</p>
+            </div>
+            <div class="archive-actions">
+              <label class="button-like" for="archive-upload">Carica file</label>
+              <input id="archive-upload" type="file" multiple hidden />
+              <button id="archive-new-folder" type="button" class="secondary">Nuova cartella</button>
+            </div>
+          </div>
+          <form id="archive-search" class="archive-search" role="search">
+            <label for="archive-query" class="visually-hidden">Cerca nell’archivio</label>
+            <input id="archive-query" type="search" placeholder="Cerca per nome in tutto l’archivio" maxlength="100" />
+            <button type="submit" class="secondary">Cerca</button>
+          </form>
+          <nav id="archive-breadcrumb" class="archive-breadcrumb" aria-label="Percorso"></nav>
+          <p id="archive-status" role="status" aria-live="polite">Caricamento archivio…</p>
+          <ul id="archive-list" class="archive-list" aria-busy="true"></ul>
+        </section>
       </div>
     </main>
     <script src="../config/site.js" defer></script>
@@ -182,6 +204,7 @@
     <script src="../assets/js/documents-model.js" defer></script>
     <script src="../assets/js/documents-store.js" defer></script>
     <script src="../assets/js/gestione-documenti.js" defer></script>
+    <script src="../assets/js/archivio-condiviso.js" defer></script>
     <script src="../assets/js/shared/section-nav.js" defer></script>
   </body>
 </html>

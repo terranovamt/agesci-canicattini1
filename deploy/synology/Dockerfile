@@ -4,7 +4,6 @@ COPY 404.html index.html manifest.webmanifest ./
 COPY assets/ assets/
 COPY config/ config/
 COPY calendars/ calendars/
-COPY documents/ documents/
 COPY documenti/ documenti/
 COPY canzoniere/ canzoniere/
 COPY area-riservata/ area-riservata/

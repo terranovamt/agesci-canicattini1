@@ -9,7 +9,7 @@ const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 function fixture(file, css, scripts, user) {
-  const index = read("documents/index.json");
+  const index = read("tests/fixtures/documents-index.json");
   const calendars = read("calendars/events.json");
   const mock = `
     window.ACCESSO = {
@@ -812,7 +812,7 @@ test("public documents and management work in a browser at all required widths",
           results.push({ assemblyError: !doc.querySelector('#dashboard-assembly-retry').hidden,
             assemblyErrorText: doc.querySelector('#dashboard-assembly-details').textContent });
           doc.head.append = append;
-          frame.contentWindow.fetch = async () => ({ ok: true, json: async () => ${read("documents/index.json")} });
+          frame.contentWindow.fetch = async () => ({ ok: true, json: async () => ${read("tests/fixtures/documents-index.json")} });
           await doc.querySelector('#dashboard-documents-retry').onclick();
           await doc.querySelector('#dashboard-assembly-retry').onclick();
           results.push({ dashboardRecovered: doc.querySelector('#dashboard-documents-retry').hidden &&
@@ -922,7 +922,7 @@ test("public documents and management work in a browser at all required widths",
       "assemblyShown" in item));
     const model = require("../assets/js/documents-model.js");
     const year = new Date().getFullYear();
-    const expectedStates = model.preparatorySlots(JSON.parse(read("documents/index.json")), year)
+    const expectedStates = model.preparatorySlots(JSON.parse(read("tests/fixtures/documents-index.json")), year)
       .map((slot) => (slot.document ? "ok" : "missing"));
     assert.deepEqual(manage.initialSlots, ["Convocazione", "Regolamento", "PEG", "Bilancio", "Verbale"]);
     assert.deepEqual(manage.initialStates, expectedStates);

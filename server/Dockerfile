@@ -2,6 +2,7 @@ FROM node:24-alpine
 WORKDIR /app
 COPY server/nas.cjs /app/server/nas.cjs
 COPY server/private-documents.cjs /app/server/private-documents.cjs
+COPY server/shared-files.cjs /app/server/shared-files.cjs
 COPY server/people.cjs /app/server/people.cjs
 COPY server/members.cjs /app/server/members.cjs
 COPY server/activities.cjs /app/server/activities.cjs
@@ -16,7 +17,6 @@ COPY assets/js/tournament-model.js /app/assets/js/tournament-model.js
 COPY assets/js/canzoniere-model.js /app/assets/js/canzoniere-model.js
 COPY config/site.js /app/config/site.js
 COPY area-riservata/assemblea/dati.js /app/area-riservata/assemblea/dati.js
-COPY documents/ /app/documents/
 COPY calendars/ /app/calendars/
 USER node
 EXPOSE 3000

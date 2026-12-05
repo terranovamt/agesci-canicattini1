@@ -193,19 +193,9 @@ test("document API reports load and save failures", async () => {
   await assert.rejects(api.save({ operation: "save", document }), /Permesso negato/);
 });
 
-test("the supplied PDF files match the public manifest", () => {
-  const index = model.validate(JSON.parse(fs.readFileSync(path.join(__dirname, "../documents/index.json"), "utf8")));
+test("published PDFs live only in the NAS database, not in the repository", () => {
+  assert.equal(fs.existsSync(path.join(__dirname, "../documents")), false);
+  const index = model.validate(JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/documents-index.json"), "utf8")));
   assert.equal(index.length, 4);
-  assert.deepEqual(index.map(item => item.file), [
-    "PEG26-28.pdf",
-    "Rendiconto_per_cassa_-_ModelloD.pdf",
-    "ConvocaAssemblea26.pdf",
-    "RegolamentoAssembleaCanicattini1.pdf",
-  ]);
   assert.match(index[1].title, /2026.*Modello D/);
-  for (const item of index) {
-    const pdf = fs.readFileSync(path.join(__dirname, "../documents/pdf", item.file));
-    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
-    assert.ok(pdf.length > 1000);
-  }
 });

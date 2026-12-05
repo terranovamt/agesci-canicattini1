@@ -27,7 +27,7 @@ const mime = {
   ".woff2": "font/woff2",
 };
 
-async function startNasDev({ basePath = "", censusCodes = "" } = {}) {
+async function startNasDev({ basePath = "", censusCodes = "", filesDir = "" } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "agesci-nas-dev-"));
   let backend;
   const gateway = http.createServer(async (request, response) => {
@@ -150,6 +150,7 @@ async function startNasDev({ basePath = "", censusCodes = "" } = {}) {
   try {
     backend = await createNasServer({
       dataDir,
+      filesDir,
       siteRoot: root,
       password,
       censusCodes,
@@ -180,7 +181,7 @@ async function startNasDev({ basePath = "", censusCodes = "" } = {}) {
 
 module.exports = { startNasDev };
 if (require.main === module)
-  startNasDev({ basePath: "/agesci-canicattini1" })
+  startNasDev({ basePath: "/agesci-canicattini1", filesDir: process.env.NAS_FILES_DIR || "" })
     .then((app) => {
       console.log("Anteprima NAS locale: " + app.origin + "/agesci-canicattini1/");
       console.log("Password di test (solo locale): " + app.password);

@@ -13,7 +13,6 @@ const publicEntries = [
   "assets",
   "config",
   "calendars",
-  "documents",
   "documenti",
   "canzoniere",
   "area-riservata",

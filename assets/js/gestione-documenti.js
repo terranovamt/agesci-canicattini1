@@ -732,6 +732,15 @@
     }
   };
   $("new-document").onclick = () => startNew();
+  document.addEventListener("documents:publish-file", (event) => {
+    if (busy || !discardDraft()) return;
+    formDirty = false;
+    startNew();
+    const transfer = new DataTransfer();
+    transfer.items.add(event.detail.file);
+    $("document-file").files = transfer.files;
+    $("document-file").dispatchEvent(new Event("change", { bubbles: true }));
+  });
   $("new-private-document").onclick = startPrivateDocument;
   $("reload-documents").onclick = reload;
   $("private-documents-retry").onclick = reloadPrivate;

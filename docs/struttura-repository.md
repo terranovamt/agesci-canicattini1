@@ -54,14 +54,12 @@ pubblicazione GitHub Pages restano separati.
 ├── calendars/                     Dati pubblici dei calendari
 │   ├── sources.json               Feed da sincronizzare
 │   └── events.json                Snapshot letto dal browser
-├── documents/                     Biblioteca pubblica
-│   ├── index.json                 Metadati dei documenti
-│   └── pdf/                       PDF pubblicati
 ├── server/                        Backend Node 24, SQLite e immagine Docker
 │   ├── nas.cjs                    Gateway HTTP, sessioni e dispatch delle API
 │   ├── members.cjs                Anagrafe e censimenti nel database esistente
 │   ├── canzoniere.cjs             Modello SQLite e API pubbliche/admin/capi del Canzoniere
-│   └── private-documents.cjs      Archivio PDF privati per categoria e branca
+│   ├── private-documents.cjs      Archivio PDF privati per categoria e branca
+│   └── shared-files.cjs           Archivio condiviso OneDrive montato dal NAS
 ├── deploy/
 │   └── synology/                  Container, Nginx e aggiornamento dal branch NAS
 ├── docs/                          Documentazione tecnica e operativa, audit
@@ -104,12 +102,13 @@ interno della presentazione.
 
 **Risorse, configurazione e contenuti sono distinti.** `assets/` contiene
 stili, script e media; `config/site.js` configura il comportamento pubblico;
-`calendars/` e `documents/` contengono dati. Gli URL di snapshot, indice e PDF
-non sono cambiati: non si interrompono download già condivisi, salvataggi
-GitHub e workflow. `area-riservata/assemblea/dati.js` resta vicino alle pagine che lo
+`calendars/` contiene dati. Gli URL di snapshot, indice e PDF
+non sono cambiati: non si interrompono download già condivisi.
+`area-riservata/assemblea/dati.js` resta vicino alle pagine che lo
 caricano. Sul NAS e' un valore persistente SQLite servito dallo stesso URL;
 la copia nel repository inizializza il database soltanto al primo avvio.
-Anche PDF e metadati vengono serviti dal database, mantenendo gli URL pubblici.
+PDF pubblicati e metadati esistono solo nel database e sono serviti agli URL
+`documents/index.json` e `documents/pdf/…`; il repository non li contiene.
 
 **Gli strumenti del repository non sono pagine del sito.** Test, guide
 tecniche, specifiche visive e automazioni hanno ciascuno la propria cartella.
@@ -121,7 +120,7 @@ al repository; il browser usa una sessione HttpOnly senza conservare la password
 Setup e regia mantengono i controlli di accesso già previsti. La presentazione
 resta leggibile dal pubblico durante la diretta anche se il suo codice è
 raggruppato sotto l'area riservata: il percorso non è un vincolo di sicurezza.
-I PDF pubblici restano in `documents/pdf/` e `documents/index.json`.
+I PDF pubblicati sono nel database del NAS, non nel repository.
 `area-riservata/documenti.html` gestisce anche i PDF privati: i metadati e i
 contenuti sono conservati nel database persistente `site.sqlite`, non nella
 cartella pubblica. Le categorie sono **Pubblico**, **Preparatorio assemblea**,
@@ -138,6 +137,20 @@ sono visibili ai capi, indipendentemente dalla categoria. La categoria serve a
 raggruppare e filtrare, non è un vincolo di accesso. Il filtro iniziale
 seleziona la branca dell'utente;
 “Tutte le categorie” mostra anche le altre branche e Gruppo.
+
+**Archivio condiviso OneDrive.** Synology Cloud Sync sincronizza in modo
+bidirezionale la cartella OneDrive del gruppo sul NAS. Se `NAS_FILES_HOST_DIR`
+è impostata, `deploy/synology/compose.yaml` la monta in `/files` nel container
+`app` (con il GID `NAS_FILES_GID` del gruppo DSM che ha lettura e scrittura) e
+`server/shared-files.cjs` espone `/api/files`: elenco, ricerca per nome,
+apertura/download, caricamento fino a 100 MiB e nuove cartelle per tutti i
+capi; l'eliminazione di file è riservata all'amministratore. I percorsi sono
+confinati nella cartella montata (anche contro link simbolici); file nascosti,
+`@eaDir` e temporanei `~…` non sono mostrati. Un upload non sovrascrive mai un
+file esistente. La pagina `area-riservata/documenti.html` mostra la sezione
+“Archivio condiviso” solo se l'archivio è configurato e apre la cartella della
+branca (`L-C`, `E-G`, `R-S`) quando esiste; “Pubblica copia” precompila il
+modulo documenti con un PDF dell'archivio.
 
 ## Migrazione degli indirizzi
 
