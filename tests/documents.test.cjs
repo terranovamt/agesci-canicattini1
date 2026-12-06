@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 const model = require("../assets/js/documents-model.js");
 
-test("preparatory slots follow the five categories across filenames, years and publication dates", () => {
+test("preparatory slots follow the six types across filenames, years and publication dates", () => {
   const document = (file, title, assemblyType, publishedAt = "2026-01-01") => ({
     file, title, description: "Test", assemblyYear: 2026, publishedAt, ...(assemblyType ? { assemblyType } : {}),
   });
@@ -20,13 +20,33 @@ test("preparatory slots follow the five categories across filenames, years and p
   ];
   const original = JSON.stringify(items);
   const slots = model.preparatorySlots(items, 2026);
-  assert.deepEqual(slots.map(slot => slot.label), ["Convocazione", "Regolamento", "PEG", "Bilancio", "Verbale"]);
-  assert.deepEqual(slots.map(slot => slot.document.file), ["new-invite.pdf", "rules.pdf", "PEG27.pdf", "account.pdf", "minutes.pdf"]);
+  assert.deepEqual(slots.map(slot => slot.label),
+    ["Convocazione", "Regolamento", "PEG", "Bilancio", "Deliberazione", "Verbale"]);
+  assert.deepEqual(slots.map(slot => slot.document?.file ?? null),
+    ["new-invite.pdf", "rules.pdf", "PEG27.pdf", "account.pdf", null, "minutes.pdf"]);
   assert.equal(model.preparatory(items, 2026).length, 6);
   assert.equal(JSON.stringify(items), original);
-  assert.equal(model.preparatorySlots([], 2027).length, 5);
+  assert.equal(model.preparatorySlots([], 2027).length, 6);
   assert.equal(model.preparatorySlots([], 2027).every(slot => slot.document === null), true);
   assert.throws(() => model.validate([document("bad.pdf", "Bad", "unknown")]), /non valido/);
+});
+
+test("every assembly deliberation gets its own slot, in natural title order", () => {
+  const document = (file, title, assemblyType, publishedAt = "2026-01-01") => ({
+    file, title, description: "Test", assemblyYear: 2026, publishedAt, ...(assemblyType ? { assemblyType } : {}),
+  });
+  const items = [
+    document("quota.pdf", "Deliberazione 10 - Quota associativa", "deliberazione", "2026-05-02"),
+    document("sede.pdf", "Deliberazione 2 - Sede", undefined, "2026-05-01"),
+    document("minutes.pdf", "Verbale deliberazioni", undefined),
+    document("budget.pdf", "Bilancio", "bilancio"),
+    document("budget-old.pdf", "Bilancio bozza", "bilancio", "2025-12-01"),
+  ];
+  const slots = model.preparatorySlots(items, 2026);
+  assert.deepEqual(slots.map(slot => [slot.type, slot.document?.file ?? null]), [
+    ["convocazione", null], ["regolamento", null], ["peg", null], ["bilancio", "budget.pdf"],
+    ["deliberazione", "sede.pdf"], ["deliberazione", "quota.pdf"], ["verbale", "minutes.pdf"],
+  ]);
 });
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/documents-store.js"), "utf8");

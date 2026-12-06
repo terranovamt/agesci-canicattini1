@@ -50,6 +50,12 @@
       icon: ["M4 20h16", "M6 16v-4", "M12 16V4", "M18 16V8"],
     },
     {
+      type: "deliberazione",
+      label: "Le proposte da votare",
+      theme: "rules",
+      icon: ["M9 11l3 3 8-8", "M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"],
+    },
+    {
       type: "verbale",
       label: "Le decisioni dell’assemblea",
       theme: "rules",
@@ -147,9 +153,10 @@
       if (list.dataset.limit && !panel.onlyPreparatory) shown = shown.slice(0, Number(list.dataset.limit));
       else if (more && panel === panels[0]) shown = shown.slice(0, visibleCount);
       if (more && panel === panels[0]) more.hidden = shown.length >= total;
+      const published = panel.onlyPreparatory ? shown.filter((slot) => slot.document).length : 0;
       status.textContent = panel.onlyPreparatory
-        ? shown.filter(slot => slot.document).length + " di 5 documenti preparatori pubblicati per l’assemblea " + currentYear + "." +
-        (available.length > shown.filter(slot => slot.document).length ? " Altri file o versioni sono disponibili nell’archivio." : "")
+        ? published + " di " + shown.length + " documenti pubblicati per l’assemblea " + currentYear + "." +
+        (available.length > published ? " Altri file o versioni sono disponibili nell’archivio." : "")
         : !files.length
           ? "Non ci sono ancora documenti PDF pubblicati."
           : !total
@@ -157,7 +164,7 @@
             : shown.length < total
               ? shown.length + " documenti su " + total + " disponibili nell’archivio."
               : shown.length + " documenti PDF disponibili.";
-      shown.forEach((entry) => {
+      shown.forEach((entry, position) => {
         const file = panel.onlyPreparatory ? entry.document : entry;
         const category = panel.onlyPreparatory ? "preparatory" : window.DOCUMENTS_MODEL.categoryOf(file);
         const detail = category === "preparatory"
@@ -179,7 +186,7 @@
         type.textContent = file?.url
           ? "LINK"
           : detail
-            ? String(preparatory.indexOf(detail) + 1).padStart(2, "0")
+            ? String((panel.onlyPreparatory ? position : preparatory.indexOf(detail)) + 1).padStart(2, "0")
             : "PDF"; top.append(emblem, type);
         const label = document.createElement("span");
         label.className = "document-label";

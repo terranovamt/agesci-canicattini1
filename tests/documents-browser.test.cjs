@@ -781,7 +781,7 @@ test("public documents and management work in a browser at all required widths",
           results.push({ publicAssembly: doc.querySelectorAll('.document-card').length,
             publicPeg: [...doc.querySelectorAll('.document-primary')].find(link => link.textContent.includes('PEG')).getAttribute('href'),
             prepOrder: [...doc.querySelectorAll('.document-card h3')].map(heading => heading.textContent),
-            missingVerbale: doc.querySelectorAll('.document-card')[4].querySelectorAll('a').length === 0,
+            missingVerbale: doc.querySelectorAll('.document-card')[5].querySelectorAll('a').length === 0,
             publicPdfs: [...doc.querySelectorAll('a[download]')].every(link =>
               link.getAttribute('href').startsWith('../documents/pdf/')) });
         } else if (page === 3) {
@@ -889,17 +889,17 @@ test("public documents and management work in a browser at all required widths",
     assert.deepEqual(results.find((item) => "archiveUndated" in item).archiveUndated, ["Storico"]);
     assert.deepEqual(results.find((item) => "archiveDescription" in item).archiveDescription, ["Nuovo bilancio"]);
     const publicAssembly = results.find((item) => "publicAssembly" in item);
-    assert.equal(publicAssembly.publicAssembly, 5);
+    assert.equal(publicAssembly.publicAssembly, 6);
     assert.equal(publicAssembly.missingVerbale, true);
     assert.deepEqual(publicAssembly.prepOrder, ["Convocazione assemblea 2026", "Regolamento assembleare",
-      "PEG 2026-2028", "Bilancio 2026 · Modello D", "Verbale"]);
+      "PEG 2026-2028", "Bilancio 2026 · Modello D", "Deliberazione", "Verbale"]);
     assert.equal(publicAssembly.publicPeg, "../peg/");
     assert.equal(publicAssembly.publicPdfs, true);
     for (const item of results.filter((item) => "overflow" in item)) {
       assert.equal(item.overflow, false, "page " + item.page + " must fit width " + item.width);
     }
     assert.equal(results.find((item) => "cards" in item).cards, 4);
-    assert.equal(results.find((item) => "cards" in item).preparatoryCards, 5);
+    assert.equal(results.find((item) => "cards" in item).preparatoryCards, 6);
     assert.equal(results.find((item) => "assemblyYear" in item).assemblyYear, "2026");
     assert.equal(results.find((item) => "cards" in item).links, true);
     assert.equal(results.find((item) => "cards" in item).pdfLinks, true);
@@ -924,7 +924,7 @@ test("public documents and management work in a browser at all required widths",
     const year = new Date().getFullYear();
     const expectedStates = model.preparatorySlots(JSON.parse(read("tests/fixtures/documents-index.json")), year)
       .map((slot) => (slot.document ? "ok" : "missing"));
-    assert.deepEqual(manage.initialSlots, ["Convocazione", "Regolamento", "PEG", "Bilancio", "Verbale"]);
+    assert.deepEqual(manage.initialSlots, ["Convocazione", "Regolamento", "PEG", "Bilancio", "Deliberazione", "Verbale"]);
     assert.deepEqual(manage.initialStates, expectedStates);
     assert.equal(manage.initialCount, 4);
     const privateManage = results.find(item => "privateSaved" in item);
@@ -966,7 +966,7 @@ test("public documents and management work in a browser at all required widths",
     assert.equal(manage.uploaded, 5, JSON.stringify(results));
     assert.equal(manage.posts, 1);
     assert.match(manage.status, /Pubblicato sul sito/);
-    if (year === 2026) assert.deepEqual(manage.uploadedStates, ["ok", "ok", "ok", "ok", "ok"]);
+    if (year === 2026) assert.deepEqual(manage.uploadedStates, ["ok", "ok", "ok", "ok", "missing", "ok"]);
     assert.equal(manage.editPreparatory, true);
     assert.equal(manage.currentFile, "nuovo.pdf");
     assert.equal(manage.currentFileHref, "../documents/pdf/nuovo.pdf");
@@ -978,11 +978,11 @@ test("public documents and management work in a browser at all required widths",
     assert.equal(manage.edited, "Titolo modificato");
     assert.equal(manage.remaining, 4);
     assert.equal(manage.loadError, true);
-    assert.deepEqual(manage.errorStates, ["unknown", "unknown", "unknown", "unknown", "unknown"]);
+    assert.deepEqual(manage.errorStates, ["unknown", "unknown", "unknown", "unknown", "unknown", "unknown"]);
     assert.equal(manage.errorSaveDisabled, true);
     assert.equal(manage.errorMessageClass, "error");
     assert.equal(manage.emptyState, true);
-    assert.deepEqual(manage.emptyStates, ["missing", "missing", "missing", "missing", "missing"]);
+    assert.deepEqual(manage.emptyStates, ["missing", "missing", "missing", "missing", "missing", "missing"]);
     assert.equal(manage.prefillKind, true);
     assert.equal(manage.prefillType, "bilancio");
     assert.equal(manage.prefillYear, String(year));
@@ -995,7 +995,7 @@ test("public documents and management work in a browser at all required widths",
       const where = item.viewport + " " + item.panel;
       assert.equal(item.viewportFits, true, where + " must not overflow");
       assert.deepEqual(item.small, [], where + " controls must be at least 44px and inside the viewport");
-      assert.equal(item.slots, "Convocazione,Regolamento,PEG,Bilancio,Verbale", where);
+      assert.equal(item.slots, "Convocazione,Regolamento,PEG,Bilancio,Deliberazione,Verbale", where);
       assert.equal(item.reloadUsable, true, where);
       assert.equal(item.categoryFilterUsable, true, where);
       assert.equal(item.documentCategoryControlUsable, true, where);

@@ -378,7 +378,7 @@ async function createNasServer({
           if (change.source === "public") {
             const category = documents.categoryOf(change.previous);
             if (!documents.privateCategories.includes(category))
-              fail(400, "I documenti Pubblico e Preparatorio assemblea restano sempre pubblici");
+              fail(400, "I documenti Pubblico e Assemblea restano sempre pubblici");
             if (!current.admin && documents.branchCategories.includes(category) &&
                 category !== current.serviceBranch)
               fail(403, "Non puoi modificare i documenti di un'altra branca");

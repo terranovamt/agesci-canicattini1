@@ -453,9 +453,11 @@ un conflitto restituisce 409, non un salvataggio silenzioso.
   La board gruppi non ha frecce o form di spostamento: `Soci disponibili`
   e aperto, sticky e nascosto se vuoto, con evidenziazione letterale dei nomi.
   La maniglia e le righe supportano anche lo spostamento da tastiera.
-- `DOCUMENTS_MODEL.preparatorySlots` produce le cinque posizioni
-  Convocazione/Regolamento/PEG/Bilancio/Verbale per anno, indipendentemente
-  dall'ordine latest della home. `assemblyType` esplicito prevale sul
+- `DOCUMENTS_MODEL.preparatorySlots` produce le posizioni
+  Convocazione/Regolamento/PEG/Bilancio/Deliberazione/Verbale per anno,
+  indipendentemente dall'ordine latest della home. I tipi in
+  `repeatableAssemblyTypes` (Deliberazione) hanno una posizione per documento,
+  ordinata per titolo; gli altri mostrano solo il più recente. `assemblyType` esplicito prevale sul
   riconoscimento storico titolo/file; una posizione assente non ha link.
 - Identificare per codice e anno, non per nome o eta. Gruppo atteso R2053.
   Rifiutare duplicati dello stesso socio/anno e dati di gruppo discordanti:

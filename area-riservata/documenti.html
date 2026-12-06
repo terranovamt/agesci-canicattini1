@@ -20,7 +20,7 @@
     <main id="documents-app" hidden>
       <div class="top-bar">
         <p id="publish-destination" class="public-warning">
-          <strong>Documenti pubblici e privati.</strong> “Pubblico” e “Preparatorio assemblea” sono sempre accessibili
+          <strong>Documenti pubblici e privati.</strong> “Pubblico” e “Assemblea” sono sempre accessibili
           a chiunque. L/C, E/G, R/S e Gruppo possono essere pubblici o privati; i privati sono consultabili solo dai capi.
         </p>
         <section class="source-bar" aria-label="Sorgente dei documenti">
@@ -67,8 +67,8 @@
             <button id="new-document" type="button">Nuovo documento pubblico</button>
           </div>
           <section id="preparatory-section" class="preparatory" aria-labelledby="preparatory-heading">
-            <h3 id="preparatory-heading">Preparatori assemblea <span id="preparatory-year"></span></h3>
-            <p class="hint">Ordine fisso, uguale alla pagina pubblica dell’assemblea.</p>
+            <h3 id="preparatory-heading">Documenti dell’assemblea <span id="preparatory-year"></span></h3>
+            <p class="hint">Ordine fisso, uguale alla pagina pubblica dell’assemblea. Le deliberazioni possono essere più di una.</p>
             <ol id="preparatory-slots" class="slots" aria-busy="true"></ol>
           </section>
           <h3 id="documents-list-heading" class="list-heading">Documenti <span id="documents-count" class="count"></span></h3>
@@ -82,7 +82,7 @@
                 <label for="document-category">Categoria</label>
                 <select id="document-category">
                   <option value="public">Pubblico</option>
-                  <option value="preparatory">Preparatorio assemblea</option>
+                  <option value="preparatory">Assemblea</option>
                   <option value="L/C">L/C</option>
                   <option value="E/G">E/G</option>
                   <option value="R/S">R/S</option>
@@ -116,13 +116,14 @@
                 />
               </div>
               <div>
-                <label for="document-assembly-type">Tipo preparatorio</label>
+                <label for="document-assembly-type">Tipo documento</label>
                 <select id="document-assembly-type">
                   <option value="">Scegli…</option>
                   <option value="convocazione">Convocazione</option>
                   <option value="regolamento">Regolamento</option>
                   <option value="peg">PEG</option>
                   <option value="bilancio">Bilancio</option>
+                  <option value="deliberazione">Deliberazione</option>
                   <option value="verbale">Verbale</option>
                 </select>
               </div>

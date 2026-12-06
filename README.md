@@ -119,7 +119,7 @@ Sul NAS attuale le slide sono all'indirizzo
 `https://terranovamtt.synology.me/agesci-canicattini1/area-riservata/assemblea/` e la regia
 in `https://terranovamtt.synology.me/agesci-canicattini1/area-riservata/assemblea/regia.html`.
 Per il proiettore usare **Apri schermo presentazione** dalla regia.
-`assemblea/` resta la sezione dei documenti preparatori, non il link alle slide.
+`assemblea/` resta la sezione dei documenti dell'assemblea, non il link alle slide.
 Il QR fornito e ottimizzato in `assets/img/qr-live.png` punta alla home AGESCI:
 48.461 byte, circa il 92% in meno del sorgente SVG, decodificato a quattro dimensioni.
 
@@ -243,12 +243,14 @@ modificare o eliminare PDF inferiori a 20 MiB. File e metadati vengono salvati
 insieme in una transazione SQLite e sono subito disponibili sul NAS.
 Non servono token o commit GitHub; conflitti concorrenti richiedono una ricarica.
 
-La sezione pubblica **Documenti preparatori all'assemblea 2026**, in
+La sezione pubblica **Documenti dell'assemblea**, in
 `assemblea/index.html`, legge
-`documents/index.json` e presenta quattro schede ordinate: PEG 2026-2028,
-Bilancio 2026 - Modello D, Convocazione assemblea 2026 e Regolamento assembleare.
+`documents/index.json` e presenta una scheda per tipo, in quest'ordine:
+Convocazione, Regolamento, PEG, Bilancio, Deliberazione e Verbale. Le
+deliberazioni possono essere più di una: ognuna ha la propria scheda, ordinata
+per titolo. Gli altri tipi mostrano solo il PDF più recente.
 Il PEG si legge anche nella pagina dedicata; tutte le schede permettono di
-scaricare il PDF. Le altre tre aprono il PDF in una nuova scheda.
+scaricare il PDF. Le altre aprono il PDF in una nuova scheda.
 I PDF pubblicati e il loro indice vivono soltanto nel database SQLite del NAS:
 il repository non contiene più `documents/`. Il NAS li serve agli stessi URL
 `documents/index.json` e `documents/pdf/…`; un database nuovo parte vuoto e si
@@ -261,7 +263,7 @@ pubblicazione; entrambi si impostano nella gestione documenti. Le voci
 precedenti senza metadati restano disponibili nell'archivio sotto “Senza anno”
 e vengono dopo quelle datate nella home. Ordine, icone e collegamento al PEG sono definiti in
 `assets/js/home-documents.js`.
-La selezione «Documenti preparatori» resta distinta: mostra soltanto i PDF
+La selezione «Documenti dell'assemblea» resta distinta: mostra soltanto i PDF
 con `assemblyYear` uguale all'anno corrente (Europe/Rome), anche nella pagina
 `assemblea/index.html`. Il relativo anno si imposta separatamente nella gestione.
 Nella home la sezione compare solo dai 15 giorni di calendario (Europe/Rome)
@@ -354,7 +356,7 @@ Esistono soltanto `peg/` per il PEG e `assemblea/` per i documenti pubblici;
 regia, setup e guida restano in `area-riservata/assemblea/`.
 
 La home resta in `index.html`; le altre pagine sono raggruppate per funzione:
-`assemblea/` per i documenti preparatori pubblici, `peg/edizioni/` per i
+`assemblea/` per i documenti pubblici dell'assemblea, `peg/edizioni/` per i
 progetti educativi pubblici, `area-riservata/` per dashboard e gestione PDF.
 Dentro `area-riservata/assemblea/` vivono setup, regia, guida e presentazione
 con il relativo motore. `config/` contiene

@@ -15,7 +15,7 @@
   const labels = {
     home: "Home",
     assemblea: "Presentazione",
-    "assemblea-documenti": "Documenti preparatori",
+    "assemblea-documenti": "Documenti assemblea",
     documenti: "Archivio documenti",
     "gestione-documenti": "Gestione PDF",
     peg: "PEG",

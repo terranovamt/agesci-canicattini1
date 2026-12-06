@@ -460,7 +460,7 @@ sempre una sessione amministrativa: non renderle pubbliche.
 I nuovi conteggi delle connessioni iniziano dall'installazione di questo
 aggiornamento; non vengono ricostruiti numeri per i giorni precedenti.
 Una connessione SSE aperta o riconnessa e' distinta da una visita o una persona.
-Le nuove categorie distinguono slide, documenti preparatori, archivio PDF,
+Le nuove categorie distinguono slide, documenti dell'assemblea, archivio PDF,
 gestione PDF e statistiche; i vecchi dati non vengono rietichettati.
 
 ### Link delle slide e QR
@@ -471,7 +471,7 @@ gestione PDF e statistiche; i vecchi dati non vengono rietichettati.
 - Proiettore: aprire **Apri schermo presentazione** dalla regia.
 - Statistiche: `https://terranovamtt.synology.me/agesci-canicattini1/area-riservata/statistiche.html`.
 
-Il percorso `assemblea/` contiene i documenti preparatori, non le slide.
+Il percorso `assemblea/` contiene i documenti dell'assemblea, non le slide.
 Il QR fornito punta alla home `/agesci-canicattini1`, non direttamente alle slide.
 La versione `assets/img/qr-live.png`, 990 x 990 pixel e 48.461 byte, conserva
 moduli, colori e logo, riducendo il sorgente SVG da 594.282 byte di circa il 92%.

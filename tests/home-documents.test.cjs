@@ -105,18 +105,28 @@ test("home renders only current assembly preparatory PDFs in addition to the com
   });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(elements["documents-list"].children.length, 3);
-  assert.equal(elements["preparatory-list"].children.length, 5);
+  assert.equal(elements["preparatory-list"].children.length, 6);
   const prep = elements["preparatory-list"].children[0];
   assert.equal(prep.children[2].textContent, "Corrente");
   assert.equal(prep.children[4].children[0].href, "documents/pdf/corrente.pdf");
   assert.match(elements["preparatory-status"].textContent, new RegExp(String(year)));
   assert.deepEqual(elements["preparatory-list"].children.slice(1).map(card => card.children[2].textContent),
-    ["Regolamento", "PEG", "Bilancio", "Verbale"]);
+    ["Regolamento", "PEG", "Bilancio", "Deliberazione", "Verbale"]);
   assert.equal(elements["preparatory-list"].children[4].children[4].children.length, 0);
   items[1].assemblyYear = year - 1;
   await elements["preparatory-retry"].onclick();
-  assert.equal(elements["preparatory-list"].children.length, 5);
-  assert.match(elements["preparatory-status"].textContent, /0 di 5/);
+  assert.equal(elements["preparatory-list"].children.length, 6);
+  assert.match(elements["preparatory-status"].textContent, /0 di 6/);
+  items.push(
+    { file: "quota.pdf", title: "Deliberazione 2 - Quota", description: "Proposta", assemblyYear: year, assemblyType: "deliberazione" },
+    { file: "sede.pdf", title: "Deliberazione 1 - Sede", description: "Proposta", assemblyYear: year, assemblyType: "deliberazione" },
+  );
+  await elements["preparatory-retry"].onclick();
+  const cards = elements["preparatory-list"].children;
+  assert.deepEqual(cards.map(card => card.children[0].children[1].textContent), ["01", "02", "03", "04", "05", "06", "07"]);
+  assert.deepEqual(cards.slice(4, 6).map(card => card.children[2].textContent), ["Deliberazione 1 - Sede", "Deliberazione 2 - Quota"]);
+  assert.match(cards[4].children[1].textContent, /Assemblea · Le proposte da votare/);
+  assert.match(elements["preparatory-status"].textContent, /^2 di 7 documenti pubblicati/);
   fails = true;
   await elements["documents-retry"].onclick();
   assert.equal(elements["documents-retry"].hidden, false);

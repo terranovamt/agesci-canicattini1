@@ -159,9 +159,9 @@
     $("document-assembly-type").required = preparatory;
     let warning = "";
     if (!preparatory && editing && M.categoryOf(editing) === "preparatory")
-      warning = "Salvando in un'altra categoria, il documento non comparirà più tra i preparatori assemblea.";
+      warning = "Salvando in un'altra categoria, il documento non comparirà più tra i documenti dell’assemblea.";
     else if (preparatory && editing && editing.assemblyYear === undefined && editing.assemblyType !== undefined)
-      warning = "Questo documento ha un tipo preparatorio ma nessun anno: indica l’anno dell’assemblea.";
+      warning = "Questo documento ha un tipo assemblea ma nessun anno: indica l’anno dell’assemblea.";
     if (!preparatory) {
       $("document-assembly-year").value = "";
       $("document-assembly-type").value = "";
@@ -259,7 +259,7 @@
       setCategory("preparatory");
       $("document-assembly-year").value = currentYear;
       $("document-assembly-type").value = type;
-      $("edit-heading").textContent = "Nuovo preparatorio: " + typeLabel(type) + " " + currentYear;
+      $("edit-heading").textContent = "Nuovo documento assemblea: " + typeLabel(type) + " " + currentYear;
     }
     showPanel("documents-edit-panel");
     $("document-file").focus();
@@ -282,37 +282,46 @@
     $("preparatory-section").hidden = category !== "all" && category !== "preparatory";
     list.replaceChildren();
     const ready = loadState === "ready";
-    const slots = ready ? M.preparatorySlots(items, currentYear) : [];
+    const slots = ready
+      ? M.preparatorySlots(items, currentYear)
+      : M.assemblyTypes.map(([type, label]) => ({ type, label, document: null }));
     const available = ready ? M.preparatory(items, currentYear) : [];
-    M.assemblyTypes.forEach(([type, label], index) => {
+    slots.forEach(({ type, label, document: item }, index) => {
+      const repeatable = M.repeatableAssemblyTypes.includes(type);
       const slot = node("li", "slot");
       slot.dataset.type = type;
       slot.append(node("span", "slot-type", label));
       if (!ready) {
         slot.classList.add("is-unknown");
         slot.append(node("span", "slot-state", loadState === "error" ? "Non verificato" : "Verifica in corso…"));
-      } else if (slots[index].document) {
-        const item = slots[index].document;
+      } else if (item) {
         const link = node("a", "slot-document", item.title);
         link.href = pdfHref(item.file);
         link.target = "_blank";
         link.rel = "noopener";
         slot.append(link);
-        const versions = available.filter((other) => M.assemblyType(other) === type).length - 1;
+        const versions = repeatable ? 0 : available.filter((other) => M.assemblyType(other) === type).length - 1;
         if (versions > 0)
           slot.append(node("span", "slot-state", "+" + versions + (versions === 1 ? " versione" : " versioni") + " nell’elenco"));
-        slot.append(button("Modifica", "secondary", "Modifica " + label + " " + currentYear, () => startEdit(item)));
+        slot.append(button("Modifica", "secondary",
+          "Modifica " + label + (repeatable ? ": " + item.title : " " + currentYear), () => startEdit(item)));
       } else {
         slot.classList.add("is-missing");
         slot.append(node("span", "slot-state", "Mancante"));
         slot.append(button("Carica", "secondary", "Carica " + label + " " + currentYear, () => startNew(type)));
       }
       list.append(slot);
+      if (ready && repeatable && item && slots[index + 1]?.type !== type) {
+        const add = node("li", "slot-add");
+        add.append(button("Aggiungi " + label.toLocaleLowerCase("it"), "secondary",
+          "Aggiungi un’altra " + label.toLocaleLowerCase("it") + " " + currentYear, () => startNew(type)));
+        list.append(add);
+      }
     });
     const untyped = available.filter((item) => !M.assemblyType(item)).length;
     $("preparatory-untyped")?.remove();
     if (untyped) {
-      const note = node("p", "hint warning", untyped + " preparatori " + currentYear + " senza tipo: correggili dall’elenco.");
+      const note = node("p", "hint warning", untyped + " documenti dell’assemblea " + currentYear + " senza tipo: correggili dall’elenco.");
       note.id = "preparatory-untyped";
       list.after(note);
     }
@@ -333,7 +342,7 @@
     if (item.assemblyYear !== undefined) {
       const type = typeLabel(M.assemblyType(item));
       meta.append(
-        node("span", "chip chip-prep", "Preparatorio " + item.assemblyYear + " · " + (type || "tipo mancante")),
+        node("span", "chip chip-prep", "Assemblea " + item.assemblyYear + " · " + (type || "tipo mancante")),
       );
     } else if (item.assemblyType !== undefined) {
       meta.append(node("span", "chip chip-warn", typeLabel(item.assemblyType) + " senza anno assemblea"));
@@ -660,7 +669,7 @@
       const assemblyYear = $("document-assembly-year").value.trim();
       const assemblyType = $("document-assembly-type").value;
       if (preparatory && !assemblyYear) throw new Error("Indica l’anno dell’assemblea.");
-      if (preparatory && !assemblyType) throw new Error("Scegli il tipo di documento preparatorio.");
+      if (preparatory && !assemblyType) throw new Error("Scegli il tipo di documento dell’assemblea.");
       const originalVisibility = editingPrivate ? "private" : editing ? "public" : "";
       if (originalVisibility && originalVisibility !== visibility) {
         const document = { title, description, year: Number($("document-year").value),

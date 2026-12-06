@@ -76,6 +76,8 @@ button:disabled { opacity: .5; cursor: default }
 .slot.is-missing .slot-state { color: var(--o-strong); font-weight: 700 }
 .slot.is-unknown .slot-state { font-style: italic }
 .slot button { margin-left: auto; padding: 8px 14px }
+.slot-add { display: flex; justify-content: flex-end; padding: 0 4px }
+.slot-add button { padding: 8px 14px }
 
 .list-heading { margin-bottom: 4px }
 .count { color: var(--v2); font-weight: 400 }

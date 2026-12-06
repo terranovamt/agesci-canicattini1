@@ -32,7 +32,7 @@ pubblicazione GitHub Pages restano separati.
 │           ├── landscape/         Renderer e CSS orizzontali
 │           └── portrait/          Renderer e CSS verticali
 ├── assemblea/                     Sezione pubblica dell'assemblea
-│   └── index.html                 Quattro schede dei documenti preparatori
+│   └── index.html                 Schede dei documenti dell'assemblea per tipo
 ├── documenti/                     Archivio pubblico di tutti i documenti
 │   └── index.html                 Ricerca per anno e testo
 ├── canzoniere/                    Canzoniere pubblico
@@ -73,7 +73,7 @@ pubblicazione GitHub Pages restano separati.
 ```
 
 Le cartelle obsolete e gli HTML di compatibilita' sono stati rimossi.
-`assemblea/` contiene soltanto la pagina dei documenti preparatori;
+`assemblea/` contiene soltanto la pagina dei documenti dell'assemblea;
 il PEG esiste soltanto in `peg/`, con il nome minuscolo anche su Windows.
 I manifest restano alla radice e nella presentazione che li utilizza.
 Soltanto sul NAS Nginx mantiene i vecchi indirizzi con redirect HTTP.
@@ -83,7 +83,7 @@ sottocartelle.
 ## Come leggere la gerarchia
 
 **Le pagine sono organizzate per funzione**, non tutte alla radice.
-`assemblea/` raccoglie i documenti preparatori pubblici, senza login né
+`assemblea/` raccoglie i documenti pubblici dell'assemblea, senza login né
 dipendenze dall'area riservata; `peg/` conserva i progetti educativi pubblici per edizione.
 `documenti/` è l'archivio pubblico con filtro per anno e ricerca testuale.
 La home mostra solo i quattro documenti più recenti per data di pubblicazione.
@@ -123,14 +123,14 @@ raggruppato sotto l'area riservata: il percorso non è un vincolo di sicurezza.
 I PDF pubblicati sono nel database del NAS, non nel repository.
 `area-riservata/documenti.html` gestisce anche i PDF privati: i metadati e i
 contenuti sono conservati nel database persistente `site.sqlite`, non nella
-cartella pubblica. Le categorie sono **Pubblico**, **Preparatorio assemblea**,
+cartella pubblica. Le categorie sono **Pubblico**, **Assemblea**,
 **L/C**, **E/G**, **R/S** e **Gruppo**. La visibilità è scelta sul singolo
-documento, non sulla categoria. I preparatori sono sempre pubblici; le altre
+documento, non sulla categoria. I documenti dell'assemblea sono sempre pubblici; le altre
 categorie possono essere pubbliche o private, con il privato come default.
 Dall’editor si può cambiare visibilità per L/C, E/G, R/S e Gruppo: il PDF
 viene trasferito atomicamente tra gli archivi, senza ricaricarlo. Se un PDF
 privato viene reso pubblico senza sostituirlo, il NAS genera un nome file
-pubblico sicuro e univoco. Pubblico e Preparatorio assemblea restano sempre
+pubblico sicuro e univoco. Pubblico e Assemblea restano sempre
 pubblici.
 L'API `/api/private-documents` richiede una sessione capo: tutti i PDF privati
 sono visibili ai capi, indipendentemente dalla categoria. La categoria serve a
@@ -176,7 +176,7 @@ definisce redirect HTTP 308 con conservazione dei parametri; il browser
 mantiene il frammento. Questi indirizzi non sono piu' disponibili su Pages
 o nella preview. `peg/index.html` resta un ingresso funzionale che seleziona
 l'edizione corrente, non una copia storica del sito.
-`assemblea/index.html` ora mostra i documenti preparatori pubblici, non le
+`assemblea/index.html` ora mostra i documenti pubblici dell'assemblea, non le
 slide. La home continua ad aprire la presentazione durante la diretta, nel
 nuovo percorso `area-riservata/assemblea/index.html`.
 

@@ -1,10 +1,12 @@
 (function () {
   const assemblyTypes = [
     ['convocazione', 'Convocazione'], ['regolamento', 'Regolamento'], ['peg', 'PEG'],
-    ['bilancio', 'Bilancio'], ['verbale', 'Verbale'],
+    ['bilancio', 'Bilancio'], ['deliberazione', 'Deliberazione'], ['verbale', 'Verbale'],
   ];
+  // Every document of these types is shown, not only the latest one.
+  const repeatableAssemblyTypes = ['deliberazione'];
   const documentCategories = [
-    ['public', 'Pubblico'], ['preparatory', 'Preparatorio assemblea'],
+    ['public', 'Pubblico'], ['preparatory', 'Assemblea'],
     ['L/C', 'L/C'], ['E/G', 'E/G'], ['R/S', 'R/S'], ['group', 'Gruppo'],
   ];
   const branchCategories = ['L/C', 'E/G', 'R/S'];
@@ -24,8 +26,9 @@
     if (item.assemblyType) return item.assemblyType;
     const name = [item.title, item.file].join(' ').toLocaleLowerCase('it');
     return /convoc/.test(name) ? 'convocazione' : /regolament/.test(name) ? 'regolamento'
-      : /\bpeg(?:\b|\d)|progetto educativo/.test(name) ? 'peg' : /bilancio|rendiconto/.test(name) ? 'bilancio'
-        : /verbale/.test(name) ? 'verbale' : '';
+      : /\bpeg(?:\b|\d)|progetto educativo/.test(name) ? 'peg'
+        : /deliber/.test(name) && !/verbale/.test(name) ? 'deliberazione'
+          : /bilancio|rendiconto/.test(name) ? 'bilancio' : /verbale/.test(name) ? 'verbale' : '';
   }
   const safeName = name => typeof name === 'string' && !name.startsWith('.') && /^[^/\\\x00-\x1f]+\.pdf$/i.test(name);
   function safeExternalUrl(value) {
@@ -91,12 +94,17 @@
     });
   const preparatorySlots = (items, year) => {
     const available = preparatory(items, year);
-    return assemblyTypes.map(([type, label]) => ({
-      type, label, document: available.find(item => assemblyType(item) === type) || null,
-    }));
+    return assemblyTypes.flatMap(([type, label]) => {
+      const documents = available.filter(item => assemblyType(item) === type);
+      if (!repeatableAssemblyTypes.includes(type) || !documents.length)
+        return [{ type, label, document: documents[0] || null }];
+      return documents
+        .sort((a, b) => a.title.localeCompare(b.title, 'it', { numeric: true }) || a.file.localeCompare(b.file))
+        .map(document => ({ type, label, document }));
+    });
   };
   const model = {
-    apply, validate, safeName, preparatory, preparatorySlots, assemblyType, assemblyTypes,
+    apply, validate, safeName, preparatory, preparatorySlots, assemblyType, assemblyTypes, repeatableAssemblyTypes,
     documentCategories, branchCategories, privateCategories, categoryLabel, categoryOf,
     filterCategory, defaultCategory, editableCategories,
   };
