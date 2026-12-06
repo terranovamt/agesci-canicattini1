@@ -474,7 +474,7 @@
     } else visibleItems.forEach((item) => list.append(renderItem(item)));
     renderSlots();
     const files = loadState === "ready" ? items.map((item) => ({ file: item.file, removable: canManage(item) })) : [];
-    document.dispatchEvent(new CustomEvent("documents:published", { detail: { files } }));
+    document.dispatchEvent(new CustomEvent("documents:published", { detail: { files, ready: loadState === "ready" } }));
     syncDisabled();
   }
 

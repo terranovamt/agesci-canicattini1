@@ -1109,14 +1109,23 @@ test("public documents and management work in a browser at all required widths",
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
-test("shared archive offers only removal for PDFs already published on the site", { skip: !chrome }, () => {
+test("shared archive offers only removal for published PDFs and waits for a verified index", { skip: !chrome }, () => {
   const dir = fs.mkdtempSync(path.join(__dirname, ".shared-archive-"));
   const page = fixture("area-riservata/documenti.html", "assets/css/gestione-documenti.css", [
     "assets/js/documents-model.js",
     "assets/js/documents-store.js",
     "assets/js/gestione-documenti.js",
     "assets/js/archivio-condiviso.js",
-  ], { admin: false, serviceBranch: "E/G" });
+  ], { admin: false, serviceBranch: "E/G" }).replace("</head>", `<script>
+    const fetchDocuments = window.fetch;
+    window.fetch = (url, options) => url.endsWith('/documents/index.json')
+      ? new Promise(resolve => {
+        window.finishIndex = async (ok = true) => {
+          resolve(ok ? await fetchDocuments(url, options) : { ok: false, status: 500 });
+        };
+      })
+      : fetchDocuments(url, options);
+  </script></head>`);
   const html = `<!doctype html><meta charset="utf-8"><body><script>
     (async () => {
       const until = async (check) => {
@@ -1133,23 +1142,46 @@ test("shared archive offers only removal for PDFs already published on the site"
         .map(row => [row.querySelector('.archive-name').textContent, [...row.querySelectorAll('button')].map(button => button.textContent)]));
       const ready = () => doc.querySelector('#managed-documents').getAttribute('aria-busy') === 'false' &&
         doc.querySelectorAll('#archive-list .archive-item').length === 3;
+      await until(() => doc.querySelectorAll('#archive-list .archive-item').length === 3 &&
+        typeof frame.contentWindow.finishIndex === 'function');
+      const initialLoading = actions();
+      await frame.contentWindow.finishIndex();
       await until(ready);
       frame.contentWindow.eval('items.push({ file: "Caccia L-C.pdf", title: "Caccia L/C", description: "Materiale L/C.", year: 2026, publishedAt: "2026-02-01", category: "L/C", visibility: "public" })');
       doc.querySelector('#reload-documents').click();
+      await frame.contentWindow.finishIndex();
       await until(() => ready() && actions()['Caccia L-C.pdf'].length === 0);
       const before = actions();
+      doc.querySelector('#reload-documents').click();
+      const loading = actions();
+      await frame.contentWindow.finishIndex(false);
+      await until(ready);
+      const failed = { actions: actions(), message: doc.querySelector('#documents-message').textContent };
+      doc.querySelector('#reload-documents').click();
+      await frame.contentWindow.finishIndex();
+      await until(() => ready() && actions()['ConvocaAssemblea26.pdf'][0] === 'Rimuovi pubblicato');
       let asked = '';
       frame.contentWindow.confirm = text => { asked = text; return true; };
       [...doc.querySelectorAll('#archive-list button')].find(button => button.textContent === 'Rimuovi pubblicato').click();
       await until(() => actions()['ConvocaAssemblea26.pdf'][0] === 'Pubblica copia');
-      const results = [{ before, after: actions(), asked,
+      const result = { initialLoading, before, loading, failed, after: actions(), asked,
         removed: !frame.contentWindow.eval('items').some(item => item.file === 'ConvocaAssemblea26.pdf'),
-        message: doc.querySelector('#documents-message').textContent }];
-      const out = document.createElement('pre'); out.id = 'results'; out.textContent = JSON.stringify(results); document.body.append(out);
+        message: doc.querySelector('#documents-message').textContent };
+      frame.contentWindow.eval('items = []');
+      doc.querySelector('#reload-documents').click();
+      await frame.contentWindow.finishIndex();
+      await until(ready);
+      result.emptyIndex = actions();
+      const out = document.createElement('pre'); out.id = 'results'; out.textContent = JSON.stringify([result]); document.body.append(out);
     })().catch(error => { const out = document.createElement('pre'); out.id = 'error'; out.textContent = error.stack; document.body.append(out) });
   </script>`;
   try {
     const [result] = runBrowser(dir, html);
+    const noActions = { "ConvocaAssemblea26.pdf": [], "Caccia L-C.pdf": [], "Nuova proposta.pdf": [] };
+    assert.deepEqual(result.initialLoading, noActions);
+    assert.deepEqual(result.loading, noActions);
+    assert.deepEqual(result.failed.actions, noActions);
+    assert.match(result.failed.message, /Indice documenti NAS non disponibile/);
     assert.deepEqual(result.before, {
       "ConvocaAssemblea26.pdf": ["Rimuovi pubblicato"],
       "Caccia L-C.pdf": [],
@@ -1161,6 +1193,11 @@ test("shared archive offers only removal for PDFs already published on the site"
     assert.deepEqual(result.after, {
       "ConvocaAssemblea26.pdf": ["Pubblica copia"],
       "Caccia L-C.pdf": [],
+      "Nuova proposta.pdf": ["Pubblica copia"],
+    });
+    assert.deepEqual(result.emptyIndex, {
+      "ConvocaAssemblea26.pdf": ["Pubblica copia"],
+      "Caccia L-C.pdf": ["Pubblica copia"],
       "Nuova proposta.pdf": ["Pubblica copia"],
     });
   } finally {

@@ -11,6 +11,7 @@
     searching = "",
     busy = false,
     published = new Map(),
+    publishedReady = false,
     publishedKey = "",
     shown = null;
 
@@ -84,7 +85,7 @@
       const download = Object.assign(node("a", "doc-open", "Scarica"), { href: href(path, true) });
       download.setAttribute("aria-label", "Scarica " + item.name);
       actions.append(download);
-      if (/\.pdf$/i.test(item.name) && document.getElementById("document-form")) {
+      if (publishedReady && /\.pdf$/i.test(item.name) && document.getElementById("document-form")) {
         if (published.has(item.name)) {
           if (published.get(item.name))
             actions.append(button("Rimuovi pubblicato", "secondary", "Rimuovi dal sito la copia pubblicata di " + item.name, () =>
@@ -104,9 +105,10 @@
     $("archive-list").replaceChildren(...entries.map((item) => row(item, item.path || join(base, item.name))));
   }
   document.addEventListener("documents:published", (event) => {
-    const key = JSON.stringify(event.detail.files);
+    const key = JSON.stringify([event.detail.ready, event.detail.files]);
     if (key === publishedKey) return;
     publishedKey = key;
+    publishedReady = event.detail.ready;
     published = new Map(event.detail.files.map(({ file, removable }) => [file, removable]));
     if (shown && !busy && panel.isConnected) render(...shown);
   });

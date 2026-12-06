@@ -154,6 +154,8 @@ modulo documenti con un PDF dell'archivio. Se nei documenti pubblici del sito
 esiste già un PDF con lo stesso nome file, al suo posto compare solo “Rimuovi
 pubblicato” (per chi può eliminare quel documento): toglie la copia dal sito,
 mentre il file resta nell'archivio condiviso e su OneDrive.
+Queste azioni compaiono solo dopo aver caricato l'indice pubblico: un
+caricamento in corso o fallito non viene interpretato come assenza di pubblicazioni.
 
 ## Migrazione degli indirizzi
 
