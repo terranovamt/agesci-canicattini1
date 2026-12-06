@@ -12,6 +12,8 @@ deploy/synology/data/
 .env
 .preview-browser-*/
 tools/atti-assemblea/pdf/
+# I PDF pubblicati vivono nel database del NAS, i documenti condivisi su OneDrive
+/documents/
 .github/
 .vscode/
 .guide-browser-*/

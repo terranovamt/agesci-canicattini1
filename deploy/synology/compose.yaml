@@ -12,11 +12,15 @@ services:
       NAS_TELEMETRY_ENABLED: ${NAS_TELEMETRY_ENABLED:-true}
       NAS_HOST_PROC: ${NAS_HOST_PROC-/host/proc}
       NAS_RELEASE_REVISION: ${NAS_RELEASE_REVISION:-manual}
+      NAS_FILES_ENABLED: ${NAS_FILES_HOST_DIR:+true}
       NODE_OPTIONS: --max-old-space-size=384
     volumes:
       - ${NAS_DATA_DIR:-./data}:/data
+      - "${NAS_FILES_HOST_DIR:-./files}:/files"
       - /proc/stat:/host/proc/stat:ro
       - /proc/meminfo:/host/proc/meminfo:ro
+    group_add:
+      - "${NAS_FILES_GID:-1000}"
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777

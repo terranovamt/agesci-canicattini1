@@ -574,12 +574,40 @@ un backup e manutenzione del database, non cancellando l'intero sito.
 | `NAS_TELEMETRY_ENABLED=true/false` | Visite, schede e segnalazioni browser                                   |
 | `NAS_HOST_PROC=/host/proc`         | CPU/RAM dell'intero NAS tramite i due file readonly                     |
 | `NAS_HOST_PROC=`                   | Non leggere metriche host: restano backend/container                    |
+| `NAS_FILES_HOST_DIR`               | Cartella Cloud Sync da montare come archivio condiviso; vuota = disattivato |
+| `NAS_FILES_GID`                    | GID del gruppo DSM con lettura/scrittura su quella cartella             |
 
 Non fissare `NAS_RELEASE_REVISION` manualmente: viene fornita dall'updater.
 Per impedire anche il mount dei due file host, rimuovere le due righe relative
 a `/proc/stat` e `/proc/meminfo` dal Compose nel branch `NAS`, mantenendo la
 raccolta host disabilitata. Non usare `privileged`, rete host o Docker socket
 per fornire metriche al backend pubblico.
+
+### Archivio condiviso OneDrive (Cloud Sync)
+
+1. In **Cloud Sync** collegare l'account Microsoft del gruppo (OneDrive for
+   Business) in modalita' bidirezionale verso una cartella del NAS, per esempio
+   `/homes/AGESCI Canicattini1`. Attendere la fine della prima sincronizzazione
+   e fare un backup (Hyper Backup) prima di abilitare la scrittura dal sito.
+2. In **Pannello di controllo > Utente e gruppo** creare il gruppo
+   `sito-documenti` e dargli lettura/scrittura sulla sottocartella da esporre
+   (per esempio `Canicattini 1`), con ereditarieta' alle sottocartelle.
+3. Leggere il GID via SSH con `getent group sito-documenti` (terzo campo).
+4. In `nas.env` o `.env` impostare, con le virgolette per gli spazi:
+
+```sh
+NAS_FILES_HOST_DIR="/volume1/homes/AGESCI Canicattini1/Canicattini 1"
+NAS_FILES_GID=<GID letto al punto 3>
+```
+
+5. Pubblicare o rieseguire l'updater: il container `app` monta la cartella in
+   `/files` e l'area riservata mostra la sezione “Archivio condiviso”.
+
+Upload fino a 100 MiB (limiti in `nginx.conf` e `gate.nginx.conf`); se il
+reverse proxy DSM rifiuta file grandi, alzarne il limite. I file temporanei di
+caricamento iniziano con `~` e Cloud Sync li ignora. Evitare di rinominare
+cartelle mentre la sincronizzazione e' in corso. Un'eliminazione dal sito si
+propaga anche a OneDrive: per questo e' riservata all'amministratore.
 
 ### Solo LAN/VPN, senza Cloudflare
 
@@ -680,8 +708,10 @@ compose exec -T app node -e "const fs=require('node:fs');const {DatabaseSync,bac
 ```
 
 3. Salvare quella copia, `data/calendars`, `nas.env` e secret protetti/cifrati
-   sulla destinazione esterna. Il database contiene anche i PDF: non basta
-   copiare quelli iniziali dal repository. Non copiare soltanto il database
+   sulla destinazione esterna. Il database contiene anche i PDF pubblicati,
+   che non esistono in nessun'altra copia (il repository non li contiene).
+   L'archivio condiviso si salva a parte, includendo la cartella Cloud Sync
+   nel backup. Non copiare soltanto il database
    attivo mentre SQLite usa WAL.
 4. Pianificare il backup, applicare una politica di conservazione e controllare
    spazio/esito. Non lasciare accumulare copie e release senza limiti.

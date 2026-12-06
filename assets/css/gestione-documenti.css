@@ -103,12 +103,35 @@ button:disabled { opacity: .5; cursor: default }
 .state-error button { margin-top: 10px }
 .state-empty { padding: 14px 0; color: var(--v2) }
 
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.shared-archive .panel-head > div:first-child { flex: 1 1 320px; min-width: 0 }
+.archive-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.button-like { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 10px 16px; border-radius: var(--radius-md); background: var(--v); color: var(--w); font: 700 14px/1.4 system-ui, sans-serif; cursor: pointer }
+.button-like[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: none }
+.archive-search { display: flex; gap: 8px; margin-bottom: 12px }
+.archive-search input { flex: 1 }
+.archive-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-bottom: 4px; font-size: 14px }
+.archive-breadcrumb button { min-height: 36px; padding: 4px 8px; background: none; color: var(--v); text-decoration: underline }
+.archive-breadcrumb span { color: var(--v2) }
+#archive-status { margin-bottom: 8px; font-size: 14px; color: var(--v2); overflow-wrap: anywhere }
+#archive-status.error { color: var(--r-strong); font-weight: 700 }
+.archive-list { margin: 0; padding: 0; list-style: none }
+.archive-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--vl) }
+.archive-item:last-child { border-bottom: 0 }
+.archive-name { flex: 1 1 240px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; padding: 0; background: none; color: var(--vd); font-weight: 700; text-align: left; overflow-wrap: anywhere }
+.archive-name::before { content: "📄"; flex: none }
+.archive-item.is-folder .archive-name { color: var(--v) }
+.archive-item.is-folder .archive-name::before { content: "📁" }
+.archive-meta { color: var(--v2); font-size: 13px }
+.archive-item .doc-actions button { min-height: 40px; padding: 6px 12px }
+
 @media (min-width: 900px) {
   .managed-document { flex-wrap: nowrap }
   .doc-actions { flex: none; padding-top: 2px }
 }
 @media (min-width: 1100px) {
   .documents-workspace { grid-template-columns: minmax(0, 1.45fr) minmax(400px, 1fr); gap: 20px }
+  #shared-archive-panel { grid-column: 1 / -1; order: -1 }
   #documents-edit-panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain }
   #documents-edit-panel .actions { position: sticky; bottom: calc(-1 * clamp(16px, 3vw, 28px)); margin-inline: calc(-1 * clamp(16px, 3vw, 28px)); padding: 12px clamp(16px, 3vw, 28px); background: var(--w); border-top: 1px solid var(--vl) }
 }

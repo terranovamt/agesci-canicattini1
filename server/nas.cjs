@@ -12,6 +12,7 @@ const { createActivities } = require("./activities.cjs");
 const { createCanzoniere } = require("./canzoniere.cjs");
 const { createVotes } = require("./votes.cjs");
 const { createPrivateDocuments, decodePdf } = require("./private-documents.cjs");
+const { createSharedFiles } = require("./shared-files.cjs");
 const documents = require("../assets/js/documents-model.js");
 
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
@@ -47,6 +48,7 @@ async function body(request, limit = 1024 * 1024) {
 
 async function createNasServer({
   dataDir,
+  filesDir = "",
   siteRoot = path.resolve(__dirname, ".."),
   password,
   censusCodes = "",
@@ -96,13 +98,14 @@ async function createNasServer({
     if (!read("dati.js"))
       write("dati.js", fs.readFileSync(path.join(siteRoot, "area-riservata/assemblea/dati.js"), "utf8"));
     if (!read("documents")) {
-      const items = documents.validate(
-        JSON.parse(fs.readFileSync(path.join(siteRoot, "documents/index.json"), "utf8")),
-      );
+      const seed = path.join(siteRoot, "documents");
+      const items = fs.existsSync(path.join(seed, "index.json"))
+        ? documents.validate(JSON.parse(fs.readFileSync(path.join(seed, "index.json"), "utf8")))
+        : [];
       for (const item of items) {
         database
           .prepare("INSERT INTO pdf(name, value) VALUES (?, ?)")
-          .run(item.file, fs.readFileSync(path.join(siteRoot, "documents/pdf", item.file)));
+          .run(item.file, fs.readFileSync(path.join(seed, "pdf", item.file)));
       }
       write("documents", JSON.stringify(items));
     }
@@ -113,6 +116,7 @@ async function createNasServer({
   const canzoniere = createCanzoniere(database, people);
   const votes = createVotes(database, people);
   const privateDocuments = createPrivateDocuments(database);
+  const sharedFiles = createSharedFiles(filesDir, people);
   const streams = new Map();
   const presence = new Map();
   const attempts = new Map();
@@ -229,6 +233,7 @@ async function createNasServer({
       if (await members.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await activities.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await votes.handle(url.pathname, request, response, { body, send, sessionId, ip })) return;
+      if (await sharedFiles.handle(url.pathname, request, response, { body, send, sessionId, url })) return;
       if (url.pathname === "/api/private-documents") {
         const current = people.user(sessionId(request));
         if (!current) fail(401, "Sessione scaduta: accedi di nuovo");
@@ -546,6 +551,7 @@ module.exports = { createNasServer };
 if (require.main === module) {
   createNasServer({
     dataDir: process.env.NAS_DATA_DIR || "/data",
+    filesDir: process.env.NAS_FILES_ENABLED === "true" ? "/files" : "",
     password: process.env.NAS_ADMIN_PASSWORD,
     censusCodes: process.env.NAS_CAPO_CODES || "",
     publicOrigin: process.env.NAS_PUBLIC_ORIGIN,

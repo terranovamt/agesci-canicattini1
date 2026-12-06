@@ -249,9 +249,10 @@ La sezione pubblica **Documenti preparatori all'assemblea 2026**, in
 Bilancio 2026 - Modello D, Convocazione assemblea 2026 e Regolamento assembleare.
 Il PEG si legge anche nella pagina dedicata; tutte le schede permettono di
 scaricare il PDF. Le altre tre aprono il PDF in una nuova scheda.
-I file in `documents/pdf/` e l'indice nel repository inizializzano SQLite solo
-al primo avvio. Poi usare la gestione documenti: nuovi commit non sovrascrivono
-il database. L'archivio `documenti/index.html` mostra tutti i
+I PDF pubblicati e il loro indice vivono soltanto nel database SQLite del NAS:
+il repository non contiene più `documents/`. Il NAS li serve agli stessi URL
+`documents/index.json` e `documents/pdf/…`; un database nuovo parte vuoto e si
+popola dalla gestione documenti. L'archivio `documenti/index.html` mostra tutti i
 PDF, con filtro per anno di riferimento e ricerca in titolo e descrizione.
 La sezione «Gli ultimi documenti» della home mostra soltanto quattro PDF, ordinati per
 `publishedAt` (data ISO `YYYY-MM-DD`, decrescente). A parità di data rimane
@@ -268,7 +269,7 @@ precedenti un evento «Assemblea di Gruppo» del calendario del gruppo fino alla
 sua fine, in linea con l'invio del bilancio previsto dall'art. 3 del Regolamento
 assembleare; resta nascosta se i calendari non si caricano. Contiene anche la
 card «Cos'è l'Assemblea di Gruppo?», un breve testo in `index.html` che cita
-articolo e comma di `documents/pdf/RegolamentoAssembleaCanicattini1.pdf`, con
+articolo e comma del Regolamento assembleare (`documents/pdf/RegolamentoAssembleaCanicattini1.pdf` sul NAS), con
 «Scopri di più» che apre i quattro punti principali (artt. 1, 3, 10–11, 14–15).
 La stessa card compare in `assemblea/index.html`.
 Non caricare informazioni riservate: repository e documenti sono pubblici.
@@ -357,8 +358,9 @@ La home resta in `index.html`; le altre pagine sono raggruppate per funzione:
 progetti educativi pubblici, `area-riservata/` per dashboard e gestione PDF.
 Dentro `area-riservata/assemblea/` vivono setup, regia, guida e presentazione
 con il relativo motore. `config/` contiene
-la configurazione pubblica e `assets/` le risorse condivise. Calendari e PDF
-restano in `calendars/` e `documents/`, separati dalla logica che li legge.
+la configurazione pubblica e `assets/` le risorse condivise. I calendari
+restano in `calendars/`; i PDF pubblicati sono nel database del NAS e i
+documenti di lavoro nell'archivio condiviso OneDrive (vedi sotto).
 La [gerarchia completa](docs/struttura-repository.md) spiega anche la struttura
 interna, i criteri e i reindirizzamenti dai vecchi URL.
 
