@@ -197,6 +197,18 @@ test("NAS stores runtime data outside images and proxies dynamic content without
   assert.ok(read(".dockerignore").includes("**/nas.env"));
 });
 
+test("NAS proxies the shared archive listing without nginx's trailing-slash redirect", () => {
+  const nginx = read("deploy/synology/nginx.conf");
+  const uri = prefix + "/api/files";
+  // nginx answers 301 to URI + "/" when a proxied prefix location is exactly URI + "/".
+  const redirected = nginx.includes("location ^~ " + uri + "/ {") || nginx.includes("location " + uri + "/ {");
+  assert.ok(!redirected || nginx.includes("location = " + uri + " {"));
+  const selected = [...nginx.matchAll(/location (?:\^~ )?(\/\S*) \{([^}]*)\}/g)]
+    .filter(([, location]) => uri.startsWith(location))
+    .sort((a, b) => b[1].length - a[1].length)[0];
+  assert.match(selected[2], /proxy_pass http:\/\/app:3000;/);
+});
+
 test("NAS revalidates mutable content before generic static asset caching", () => {
   const nginx = read("deploy/synology/nginx.conf");
   const mutable = nginx.indexOf("location ~* /(?:config/site|dati)");
