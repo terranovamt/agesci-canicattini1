@@ -150,7 +150,10 @@ confinati nella cartella montata (anche contro link simbolici); file nascosti,
 file esistente. La pagina `area-riservata/documenti.html` mostra la sezione
 “Archivio condiviso” solo se l'archivio è configurato e apre la cartella della
 branca (`L-C`, `E-G`, `R-S`) quando esiste; “Pubblica copia” precompila il
-modulo documenti con un PDF dell'archivio.
+modulo documenti con un PDF dell'archivio. Se nei documenti pubblici del sito
+esiste già un PDF con lo stesso nome file, al suo posto compare solo “Rimuovi
+pubblicato” (per chi può eliminare quel documento): toglie la copia dal sito,
+mentre il file resta nell'archivio condiviso e su OneDrive.
 
 ## Migrazione degli indirizzi
 

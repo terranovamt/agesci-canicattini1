@@ -23,6 +23,10 @@
     formDirty = false;
   const pdfHref = (file) => "../documents/pdf/" + encodeURIComponent(file);
   const privatePdfHref = (id) => D.privatePdfHref(id);
+  const canManage = (item) => {
+    const category = M.categoryOf(item);
+    return currentUser.admin || !M.branchCategories.includes(category) || category === currentUser.serviceBranch;
+  };
   const sorted = (list) =>
     [...list].sort(
       (a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || "") || a.title.localeCompare(b.title, "it"),
@@ -375,7 +379,7 @@
     open.rel = "noopener";
     open.setAttribute("aria-label", "Apri PDF " + item.title);
     actions.append(open);
-    if (currentUser.admin || !M.branchCategories.includes(category) || category === currentUser.serviceBranch)
+    if (canManage(item))
       actions.append(
         button("Modifica", "secondary", "Modifica " + item.title, () => startEdit(item)),
         button("Elimina", "danger", "Elimina " + item.title, () => remove(item)),
@@ -469,6 +473,8 @@
       list.append(node("p", "state-empty", "Nessun PDF pubblicato. Usa “Nuovo documento” per caricare il primo."));
     } else visibleItems.forEach((item) => list.append(renderItem(item)));
     renderSlots();
+    const files = loadState === "ready" ? items.map((item) => ({ file: item.file, removable: canManage(item) })) : [];
+    document.dispatchEvent(new CustomEvent("documents:published", { detail: { files } }));
     syncDisabled();
   }
 
@@ -543,9 +549,8 @@
       render();
     }
   }
-  async function remove(item) {
-    if (busy || !confirm('Eliminare definitivamente "' + item.title + '"? Il PDF sparirà dall’archivio pubblico.'))
-      return;
+  async function remove(item, question = 'Eliminare definitivamente "' + item.title + '"? Il PDF sparirà dall’archivio pubblico.') {
+    if (busy || !confirm(question)) return;
     if (editing?.file === item.file && !discardDraft("Il modulo aperto su questo documento verrà chiuso. Continuare?"))
       return;
     await publish({ operation: "delete", previous: item });
@@ -749,6 +754,11 @@
     transfer.items.add(event.detail.file);
     $("document-file").files = transfer.files;
     $("document-file").dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  document.addEventListener("documents:unpublish-file", (event) => {
+    const item = items.find((entry) => entry.file === event.detail.file);
+    if (item && canManage(item))
+      remove(item, 'Rimuovere dal sito "' + item.title + '"? Il file resta nell’archivio condiviso e su OneDrive.');
   });
   $("new-private-document").onclick = startPrivateDocument;
   $("reload-documents").onclick = reload;

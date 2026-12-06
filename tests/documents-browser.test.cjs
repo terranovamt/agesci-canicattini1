@@ -83,6 +83,11 @@ function fixture(file, css, scripts, user) {
         }
         return { ok: true, json: async () => ({ visibility: saved.visibility, document: saved }) };
       }
+      if (url.startsWith('/api/files')) {
+        const entries = ['ConvocaAssemblea26.pdf', 'Caccia L-C.pdf', 'Nuova proposta.pdf']
+          .map(name => ({ name, type: 'file', size: 1024, modified: '2026-01-01T00:00:00Z' }));
+        return { ok: true, json: async () => ({ enabled: true, path: '', canDelete: false, entries }) };
+      }
       if (options?.method === 'POST') items = DOCUMENTS_MODEL.apply(items, JSON.parse(options.body));
       return { ok: true, text: async () => "", json: async () => JSON.parse(JSON.stringify(items)) };
     };
@@ -105,6 +110,35 @@ function fixture(file, css, scripts, user) {
       "</head>",
       "<style>" + read("assets/css/nas.css") + read("assets/css/theme.css") + read(css) + read("assets/css/section-nav.css") + "</style><script>" + mock + "</script></head>",
     );
+}
+
+function runBrowser(dir, html) {
+  const file = path.join(dir, "browser.html");
+  fs.writeFileSync(file, html);
+  const result = spawnSync(
+    chrome,
+    [
+      "--headless",
+      "--no-sandbox",
+      "--disable-gpu",
+      "--disable-dev-shm-usage",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--no-proxy-server",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--virtual-time-budget=20000",
+      "--timeout=120000",
+      "--user-data-dir=" + path.join(dir, "profile"),
+      "--dump-dom",
+      "file://" + file,
+    ],
+    { encoding: "utf8", timeout: 150000, maxBuffer: 5 * 1024 * 1024,
+      cwd: dir, env: { ...process.env, TMPDIR: "." } },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const match = result.stdout.match(/<pre id="results">([^<]+)<\/pre>/);
+  assert.ok(match, result.stdout.slice(-3000) + result.stderr.slice(-1500));
+  return JSON.parse(match[1]);
 }
 
 test("public documents and management work in a browser at all required widths", { skip: !chrome }, () => {
@@ -826,32 +860,7 @@ test("public documents and management work in a browser at all required widths",
     })().catch(error => { const out = document.createElement('pre'); out.id = 'error'; out.textContent = error.stack; document.body.append(out) });
   </script>`;
   try {
-    const file = path.join(dir, "browser.html");
-    fs.writeFileSync(file, html);
-    const result = spawnSync(
-      chrome,
-      [
-        "--headless",
-        "--no-sandbox",
-        "--disable-gpu",
-        "--disable-dev-shm-usage",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--no-proxy-server",
-        "--host-resolver-rules=MAP * ~NOTFOUND",
-        "--virtual-time-budget=20000",
-        "--timeout=120000",
-        "--user-data-dir=" + path.join(dir, "profile"),
-        "--dump-dom",
-        "file://" + file,
-      ],
-      { encoding: "utf8", timeout: 150000, maxBuffer: 5 * 1024 * 1024,
-        cwd: dir, env: { ...process.env, TMPDIR: "." } },
-    );
-    assert.equal(result.status, 0, result.stderr);
-    const match = result.stdout.match(/<pre id="results">([^<]+)<\/pre>/);
-    assert.ok(match, result.stdout.slice(-3000) + result.stderr.slice(-1500));
-    const results = JSON.parse(match[1]);
+    const results = runBrowser(dir, html);
     assert.deepEqual(results.find((item) => "documentsBranchMarker" in item), {
       documentsBranchMarker: true,
       documentsBranchPill: true,
@@ -1096,6 +1105,64 @@ test("public documents and management work in a browser at all required widths",
       assert.equal(item.dateTimeFields, 1);
       assert.equal(item.duplicateDate, false);
     }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("shared archive offers only removal for PDFs already published on the site", { skip: !chrome }, () => {
+  const dir = fs.mkdtempSync(path.join(__dirname, ".shared-archive-"));
+  const page = fixture("area-riservata/documenti.html", "assets/css/gestione-documenti.css", [
+    "assets/js/documents-model.js",
+    "assets/js/documents-store.js",
+    "assets/js/gestione-documenti.js",
+    "assets/js/archivio-condiviso.js",
+  ], { admin: false, serviceBranch: "E/G" });
+  const html = `<!doctype html><meta charset="utf-8"><body><script>
+    (async () => {
+      const until = async (check) => {
+        for (let attempt = 0; attempt < 200 && !check(); attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+        if (!check()) throw new Error("Timeout: " + check);
+      };
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const loaded = new Promise(resolve => frame.onload = resolve);
+      frame.srcdoc = ${JSON.stringify(page).replace(/</g, "\\u003c")};
+      await loaded;
+      const doc = frame.contentDocument;
+      const actions = () => Object.fromEntries([...doc.querySelectorAll('#archive-list .archive-item')]
+        .map(row => [row.querySelector('.archive-name').textContent, [...row.querySelectorAll('button')].map(button => button.textContent)]));
+      const ready = () => doc.querySelector('#managed-documents').getAttribute('aria-busy') === 'false' &&
+        doc.querySelectorAll('#archive-list .archive-item').length === 3;
+      await until(ready);
+      frame.contentWindow.eval('items.push({ file: "Caccia L-C.pdf", title: "Caccia L/C", description: "Materiale L/C.", year: 2026, publishedAt: "2026-02-01", category: "L/C", visibility: "public" })');
+      doc.querySelector('#reload-documents').click();
+      await until(() => ready() && actions()['Caccia L-C.pdf'].length === 0);
+      const before = actions();
+      let asked = '';
+      frame.contentWindow.confirm = text => { asked = text; return true; };
+      [...doc.querySelectorAll('#archive-list button')].find(button => button.textContent === 'Rimuovi pubblicato').click();
+      await until(() => actions()['ConvocaAssemblea26.pdf'][0] === 'Pubblica copia');
+      const results = [{ before, after: actions(), asked,
+        removed: !frame.contentWindow.eval('items').some(item => item.file === 'ConvocaAssemblea26.pdf'),
+        message: doc.querySelector('#documents-message').textContent }];
+      const out = document.createElement('pre'); out.id = 'results'; out.textContent = JSON.stringify(results); document.body.append(out);
+    })().catch(error => { const out = document.createElement('pre'); out.id = 'error'; out.textContent = error.stack; document.body.append(out) });
+  </script>`;
+  try {
+    const [result] = runBrowser(dir, html);
+    assert.deepEqual(result.before, {
+      "ConvocaAssemblea26.pdf": ["Rimuovi pubblicato"],
+      "Caccia L-C.pdf": [],
+      "Nuova proposta.pdf": ["Pubblica copia"],
+    });
+    assert.match(result.asked, /^Rimuovere dal sito "Convocazione assemblea 2026"\? Il file resta nell’archivio condiviso/);
+    assert.equal(result.removed, true);
+    assert.match(result.message, /Eliminato dal sito/);
+    assert.deepEqual(result.after, {
+      "ConvocaAssemblea26.pdf": ["Pubblica copia"],
+      "Caccia L-C.pdf": [],
+      "Nuova proposta.pdf": ["Pubblica copia"],
+    });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

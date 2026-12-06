@@ -9,7 +9,10 @@
   let current = "",
     canDelete = false,
     searching = "",
-    busy = false;
+    busy = false,
+    published = new Map(),
+    publishedKey = "",
+    shown = null;
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -81,8 +84,14 @@
       const download = Object.assign(node("a", "doc-open", "Scarica"), { href: href(path, true) });
       download.setAttribute("aria-label", "Scarica " + item.name);
       actions.append(download);
-      if (/\.pdf$/i.test(item.name) && item.size < publishLimit && document.getElementById("document-form"))
-        actions.append(button("Pubblica copia", "secondary", "Pubblica una copia di " + item.name + " nei documenti del sito", () => publishCopy(item, path)));
+      if (/\.pdf$/i.test(item.name) && document.getElementById("document-form")) {
+        if (published.has(item.name)) {
+          if (published.get(item.name))
+            actions.append(button("Rimuovi pubblicato", "secondary", "Rimuovi dal sito la copia pubblicata di " + item.name, () =>
+              document.dispatchEvent(new CustomEvent("documents:unpublish-file", { detail: { file: item.name } }))));
+        } else if (item.size < publishLimit)
+          actions.append(button("Pubblica copia", "secondary", "Pubblica una copia di " + item.name + " nei documenti del sito", () => publishCopy(item, path)));
+      }
       if (canDelete) actions.append(button("Elimina", "danger", "Elimina " + item.name, () => remove(item, path)));
       li.append(actions);
     }
@@ -90,9 +99,17 @@
   }
 
   function render(entries, base) {
+    shown = [entries, base];
     breadcrumb();
     $("archive-list").replaceChildren(...entries.map((item) => row(item, item.path || join(base, item.name))));
   }
+  document.addEventListener("documents:published", (event) => {
+    const key = JSON.stringify(event.detail.files);
+    if (key === publishedKey) return;
+    publishedKey = key;
+    published = new Map(event.detail.files.map(({ file, removable }) => [file, removable]));
+    if (shown && !busy && panel.isConnected) render(...shown);
+  });
 
   async function open(path, fallback) {
     searching = "";
