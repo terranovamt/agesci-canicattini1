@@ -809,6 +809,14 @@ Non occorrono asset del backend. La pagina controlla ogni cinque secondi
 che il backend funzioni. La pagina non sostituisce retroattivamente le schede
 gia' aperte e non reinvia operazioni di salvataggio.
 
+Per vederla a sito attivo, gate la serve anche su
+`/agesci-canicattini1/attesa.html` (`no-store`, `noindex`); in fondo alla card
+admin **Sito e server** della Home capi ci sono **Anteprima giorno** e
+**Anteprima notte**, che aprono `attesa.html?tema=giorno|notte&anteprima`.
+Con `anteprima` la pagina non controlla `/healthz` e non si ricarica, altrimenti
+a sito sano ricaricherebbe all'infinito. `tools/nas-dev.cjs` serve la stessa
+pagina in locale.
+
 In fondo a entrambe le varianti compare `commit precedente → nuovo commit`,
 con i primi **7 caratteri** di ogni hash. L'updater scrive atomicamente solo
 questi riferimenti in `NAS_ROOT/deployment/status.json`; gate monta questa

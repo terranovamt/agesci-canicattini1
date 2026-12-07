@@ -282,7 +282,8 @@
   </main>
   <script>
     (function () {
-      var forced = new URLSearchParams(location.search).get("tema");
+      var params = new URLSearchParams(location.search);
+      var forced = params.get("tema");
       var hour = Number(
         new Intl.DateTimeFormat("it-IT", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Rome" }).format(
           new Date(),
@@ -319,6 +320,8 @@
           });
       }
       updateRevisions();
+      // The admin preview is served while the site is healthy: reloading would loop forever.
+      if (params.has("anteprima")) return;
       setInterval(function () {
         updateRevisions();
         fetch("/agesci-canicattini1/healthz", { cache: "no-store" })

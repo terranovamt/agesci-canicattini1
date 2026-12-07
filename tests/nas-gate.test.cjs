@@ -65,6 +65,11 @@ test("NAS gate owns the public port independently of app and web", () => {
   assert.match(config, /error_page 502 503 504 =503 /);
   assert.match(config, /Cache-Control "no-store" always;/);
   assert.match(config, /Retry-After "30" always;/);
+  const preview = config.match(/location = \/agesci-canicattini1\/attesa\.html \{([^}]+)\}/);
+  assert.ok(preview, "The admin preview of the waiting page needs a public route");
+  assert.doesNotMatch(preview[1], /internal;/);
+  assert.match(preview[1], /alias \/usr\/share\/nginx\/waiting\/index\.html;/);
+  assert.match(preview[1], /X-Robots-Tag "noindex" always;/);
   assert.match(read("deploy/synology/gate.Dockerfile"), /COPY deploy\/synology\/maintenance\.html /);
 });
 
@@ -85,6 +90,17 @@ test("NAS waiting page is self-contained and reloads only when the backend recov
       await delay(0);
       assert.equal(browser.reloads, next.ok ? 1 : 0);
     }
+  }
+});
+
+test("NAS waiting page preview keeps the theme without polling or reloading a healthy site", async () => {
+  for (const [hour, search, theme] of [[12, "?tema=notte&anteprima", "notte"], [23, "?tema=giorno&anteprima", "giorno"]]) {
+    const browser = waitingPage(hour, search);
+    assert.equal(browser.document.body.dataset.t, theme);
+    await delay(0);
+    assert.equal(browser.revisions.textContent, "aaaaaaa \u2192 bbbbbbb");
+    assert.equal(browser.tick, undefined, "The preview must not poll /healthz");
+    assert.equal(browser.reloads, 0);
   }
 });
 
@@ -164,8 +180,8 @@ test("NAS gate serves real HTTP 503 during outages and resumes proxying after re
     const deployment = { previous: "a".repeat(40), next: "b".repeat(40) };
     fs.writeFileSync(statusPath, JSON.stringify(deployment));
     const serverConfig = config.replace("listen 8080;", `listen 127.0.0.1:${port};`)
-      .replace("http://web:8080", `http://127.0.0.1:${upstreamPort}`)
-      .replace("/usr/share/nginx/waiting/index.html", JSON.stringify(prefix + "index.html"))
+      .replaceAll("http://web:8080", `http://127.0.0.1:${upstreamPort}`)
+      .replaceAll("/usr/share/nginx/waiting/index.html", JSON.stringify(prefix + "index.html"))
       .replace("/usr/share/nginx/deployment/status.json", JSON.stringify(prefix + "status.json"));
     fs.writeFileSync(path.join(directory, "nginx.conf"), `
 worker_processes 1;
@@ -200,6 +216,11 @@ http {
     }
     assert.ok(ready, "Nginx did not become ready");
     assert.equal((await fetch(origin + "/_nas_waiting.html")).status, 404);
+    const preview = await fetch(origin + "/agesci-canicattini1/attesa.html?tema=notte&anteprima");
+    assert.equal(preview.status, 200);
+    assert.equal(preview.headers.get("cache-control"), "no-store");
+    assert.equal(preview.headers.get("x-robots-tag"), "noindex");
+    assert.match(await preview.text(), /Stiamo montando le tende!/);
     const statusUrl = origin + "/agesci-canicattini1/deployment.json";
     const metadata = await fetch(statusUrl);
     assert.equal(metadata.status, 200);

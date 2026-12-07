@@ -466,6 +466,11 @@ test("dashboard presents one operational layout without tabs or duplicate docume
   assert.match(html, /class="dashboard-publication-notice"/);
   assert.doesNotMatch(html, /Benvenuto|Il gruppo, a colpo|Dal lavoro alla presentazione/);
   assert.match(html, /<article id="dashboard-metrics"[^>]*hidden>/);
+  const metricsStart = html.indexOf('<article id="dashboard-metrics"');
+  const adminMetrics = html.slice(metricsStart, html.indexOf("</article>", metricsStart));
+  for (const theme of ["giorno", "notte"])
+    assert.match(adminMetrics, new RegExp(`<a id="dashboard-waiting-${theme === "giorno" ? "day" : "night"}"[^>]*href="\\.\\./attesa\\.html\\?tema=${theme}&amp;anteprima"[^>]*target="_blank"`),
+      "the admin-only card ends with the waiting page previews");
   assert.match(html, /Riepilogo dei dati pubblicati, non della diretta/);
   assert.match(html, /<section id="dashboard-overview"[^>]*aria-labelledby="dashboard-overview-title"/);
   assert.match(html, /id="dashboard-overview-title"[^>]*>Gestione e risorse/);

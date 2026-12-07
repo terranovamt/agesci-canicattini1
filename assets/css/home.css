@@ -383,6 +383,7 @@ body.dashboard-page .dashboard-intro h1 { font-size: clamp(23px, 3vw, 30px); mar
 .dashboard-page .dashboard-secondary { padding: 14px; margin: 0; border-radius: var(--radius-md); background: var(--w); min-width: 0 }
 .dashboard-page .metrics-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px }
 .dashboard-page .metrics-overview dd { font-size: 22px }
+.dashboard-page .dashboard-waiting-title { margin: 16px 0 4px; font-size: 15px }
 .dashboard-page :is(.dashboard-tool, .library-overview, .dashboard-secondary) h2 { font-size: 18px; line-height: 1.3; margin: 0 0 8px }
 .dashboard-page .dashboard-tool, .dashboard-page .library-overview { padding: 14px; box-shadow: none; border: 1px solid var(--vl); border-radius: var(--radius-md) }
 .dashboard-page .dashboard-tool .eyebrow { flex: none; margin: 0 0 8px; font-size: 11px }

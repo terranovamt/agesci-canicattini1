@@ -89,6 +89,12 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "" } = 
         response.end();
         return;
       }
+      if (url.pathname === "/attesa.html") {
+        const page = await fs.promises.readFile(path.join(root, "deploy/synology/maintenance.html"));
+        response.writeHead(200, { "Content-Type": mime[".html"], "Cache-Control": "no-store" });
+        response.end(request.method === "HEAD" ? undefined : page);
+        return;
+      }
       const pathname = decodeURIComponent(url.pathname);
       const allowed =
         pathname === "/" ||

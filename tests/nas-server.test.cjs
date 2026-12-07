@@ -138,6 +138,12 @@ test("NAS gateway serves pages, config, QR and PDFs only under the site prefix",
     assert.match(responsiveComparisonHtml, /createElement\("iframe"\)/);
     assert.equal((responsiveComparisonHtml.match(/\{ label: "/g) || []).length, 10);
     assert.equal((await fetch(root + "/design-system/proposte-area-riservata.html")).status, 404);
+    const waiting = await fetch(root + "/attesa.html?tema=notte&anteprima");
+    assert.equal(waiting.status, 200);
+    assert.match(await waiting.text(), /Stiamo montando le tende!/);
+    assert.equal((await fetch(root + "/deploy/synology/maintenance.html")).status, 404);
+    assert.match(reserved, /href="\.\.\/attesa\.html\?tema=giorno&amp;anteprima"/);
+    assert.match(reserved, /href="\.\.\/attesa\.html\?tema=notte&amp;anteprima"/);
     assert.equal((await fetch(app.origin + "/index.html")).status, 404);
     assert.equal((await fetch(app.origin + "/api/session")).status, 404);
     const redirect = await fetch(root, { redirect: "manual" });
