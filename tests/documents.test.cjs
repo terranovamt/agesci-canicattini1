@@ -52,12 +52,10 @@ test("every assembly deliberation gets its own slot, in natural title order", ()
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/documents-store.js"), "utf8");
 const document = { file: "Progetto.pdf", title: "Progetto educativo", description: "Il progetto del gruppo." };
 
-function store(fetch, basePath = "", request = async () => []) {
+function store(fetch, basePath = "") {
   const context = {
     window: {
       LIVE: { basePath },
-      NAS: { basePath },
-      ACCESSO: { request },
       DOCUMENTS_MODEL: model,
     },
     fetch,
@@ -81,38 +79,6 @@ test("document operations use only the NAS API and send metadata without credent
   assert.equal(calls[1].options.headers.Authorization, undefined);
   assert.equal(calls[1].options.method, "POST");
   assert.deepEqual(JSON.parse(calls[1].options.body), { operation: "save", document });
-});
-
-test("private document operations use the authenticated NAS API and private PDF route", async () => {
-  const calls = [];
-  const items = [{ id: "private-id", category: "L/C", visibility: "private" }];
-  const change = { operation: "delete", previous: items[0] };
-  const { api } = store(() => {}, "/agesci-canicattini1", async (...args) => {
-    calls.push(args);
-    return args[0] === "private-documents" && args.length === 1 ? items : null;
-  });
-  assert.deepEqual(await api.loadPrivate(), items);
-  assert.equal(await api.savePrivate(change), null);
-  assert.deepEqual(calls, [["private-documents"], ["private-documents", "POST", change]]);
-  assert.equal(api.privatePdfHref("private-id"), "/agesci-canicattini1/api/private-documents/private-id/pdf");
-});
-
-test("visibility changes use the transactional NAS endpoint", async () => {
-  const calls = [];
-  const result = { visibility: "private", document: { id: "private-id", category: "L/C", visibility: "private" } };
-  const change = {
-    source: "public",
-    previous: { file: "public.pdf", category: "L/C", visibility: "public" },
-    document: { category: "L/C", visibility: "private" },
-  };
-  const { api } = store(async (url, options) => {
-    calls.push({ url, options });
-    return { ok: true, json: async () => result };
-  }, "/agesci-canicattini1");
-
-  assert.deepEqual(await api.changeVisibility(change), result);
-  assert.deepEqual(calls.map(call => call.url), ["/agesci-canicattini1/api/documents/visibility"]);
-  assert.deepEqual(JSON.parse(calls[0].options.body), change);
 });
 
 test("document API respects the site prefix", async () => {
@@ -176,7 +142,7 @@ test("preparatory documents are an annual subset of the full archive", () => {
   assert.equal(updated[0].assemblyYear, undefined);
 });
 
-test("document categories default to the chief's branch and distinguish public from private storage", () => {
+test("document categories default to the chief's branch and the index rejects private entries", () => {
   const doc = (file, category, extra = {}) => ({
     file, title: file, description: "Test", year: 2026, publishedAt: "2026-01-01",
     category, visibility: "public", ...extra,

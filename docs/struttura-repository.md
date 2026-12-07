@@ -58,7 +58,6 @@ pubblicazione GitHub Pages restano separati.
 │   ├── nas.cjs                    Gateway HTTP, sessioni e dispatch delle API
 │   ├── members.cjs                Anagrafe e censimenti nel database esistente
 │   ├── canzoniere.cjs             Modello SQLite e API pubbliche/admin/capi del Canzoniere
-│   ├── private-documents.cjs      Archivio PDF privati per categoria e branca
 │   └── shared-files.cjs           Archivio condiviso OneDrive montato dal NAS
 ├── deploy/
 │   └── synology/                  Container, Nginx e aggiornamento dal branch NAS
@@ -121,22 +120,15 @@ Setup e regia mantengono i controlli di accesso già previsti. La presentazione
 resta leggibile dal pubblico durante la diretta anche se il suo codice è
 raggruppato sotto l'area riservata: il percorso non è un vincolo di sicurezza.
 I PDF pubblicati sono nel database del NAS, non nel repository.
-`area-riservata/documenti.html` gestisce anche i PDF privati: i metadati e i
-contenuti sono conservati nel database persistente `site.sqlite`, non nella
-cartella pubblica. Le categorie sono **Pubblico**, **Assemblea**,
-**L/C**, **E/G**, **R/S** e **Gruppo**. La visibilità è scelta sul singolo
-documento, non sulla categoria. I documenti dell'assemblea sono sempre pubblici; le altre
-categorie possono essere pubbliche o private, con il privato come default.
-Dall’editor si può cambiare visibilità per L/C, E/G, R/S e Gruppo: il PDF
-viene trasferito atomicamente tra gli archivi, senza ricaricarlo. Se un PDF
-privato viene reso pubblico senza sostituirlo, il NAS genera un nome file
-pubblico sicuro e univoco. Pubblico e Assemblea restano sempre
-pubblici.
-L'API `/api/private-documents` richiede una sessione capo: tutti i PDF privati
-sono visibili ai capi, indipendentemente dalla categoria. La categoria serve a
-raggruppare e filtrare, non è un vincolo di accesso. Il filtro iniziale
-seleziona la branca dell'utente;
-“Tutte le categorie” mostra anche le altre branche e Gruppo.
+`area-riservata/documenti.html` gestisce solo PDF pubblici, conservati con i
+loro metadati nel database persistente `site.sqlite`. Le categorie sono
+**Pubblico**, **Assemblea**, **L/C**, **E/G**, **R/S** e **Gruppo**: servono a
+raggruppare e filtrare, non limitano l'accesso. Il filtro iniziale seleziona la
+branca dell'utente; “Tutte le categorie” mostra anche le altre branche e Gruppo.
+I documenti riservati ai capi stanno nell'Archivio condiviso OneDrive. I vecchi
+documenti privati del sito sono stati dismessi: all'avvio il server elimina le
+tabelle `private_documents` e `private_documents_legacy`, poi esegue `VACUUM`
+per non lasciare copie dei PDF nel file del database.
 
 **Archivio condiviso OneDrive.** Synology Cloud Sync sincronizza in modo
 bidirezionale la cartella OneDrive del gruppo sul NAS. Se `NAS_FILES_HOST_DIR`

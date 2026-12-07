@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { once } = require("node:events");
+const { DatabaseSync } = require("node:sqlite");
 const { test } = require("node:test");
 const { createNasServer } = require("../server/nas.cjs");
 const { startNasDev } = require("../tools/nas-dev.cjs");
@@ -82,6 +83,36 @@ test("NAS subpath scopes APIs and session cookies without exposing root routes",
     assert.equal((await (await app.request(basePath + "/api/session")).json()).authenticated, false);
   } finally {
     await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("NAS startup deletes the retired private PDF tables without leaving their bytes in the database", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "nas-private-cleanup-"));
+  const marker = Buffer.from("%PDF-1.7 " + "documento-riservato-dismesso ".repeat(40000));
+  const legacy = new DatabaseSync(path.join(directory, "site.sqlite"));
+  legacy.exec(`CREATE TABLE private_documents (id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, pdf BLOB NOT NULL);
+    CREATE TABLE private_documents_legacy (id TEXT PRIMARY KEY, pdf BLOB NOT NULL);`);
+  legacy.prepare("INSERT INTO private_documents VALUES (?, ?, ?, ?)").run("a", "Riservato", "E/G", marker);
+  legacy.prepare("INSERT INTO private_documents_legacy VALUES (?, ?)").run("b", marker);
+  legacy.close();
+  const app = await start(directory);
+  try {
+    await app.login();
+    assert.equal((await app.request("/api/private-documents")).status, 404);
+    assert.equal((await app.request("/api/documents/visibility", "POST", {})).status, 404);
+  } finally {
+    await app.close();
+  }
+  try {
+    const database = new DatabaseSync(path.join(directory, "site.sqlite"));
+    const tables = database.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'private_documents%'").all();
+    database.close();
+    assert.deepEqual(tables, []);
+    for (const file of await fs.readdir(directory))
+      if (file.startsWith("site.sqlite"))
+        assert.equal((await fs.readFile(path.join(directory, file))).includes("documento-riservato-dismesso"), false, file);
+  } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
 });

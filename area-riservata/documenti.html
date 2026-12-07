@@ -20,8 +20,8 @@
     <main id="documents-app" hidden>
       <div class="top-bar">
         <p id="publish-destination" class="public-warning">
-          <strong>Documenti pubblici e privati.</strong> “Pubblico” e “Assemblea” sono sempre accessibili
-          a chiunque. L/C, E/G, R/S e Gruppo possono essere pubblici o privati; i privati sono consultabili solo dai capi.
+          <strong>Documenti pubblici.</strong> I PDF caricati qui sono accessibili a chiunque.
+          I documenti riservati ai capi vanno nell’Archivio condiviso.
         </p>
         <section class="source-bar" aria-label="Sorgente dei documenti">
           <div class="source-status">
@@ -50,18 +50,6 @@
             <select id="documents-category-filter" aria-describedby="documents-category-hint"></select>
             <p id="documents-category-hint" class="hint">La categoria iniziale è quella della tua branca; scegli “Tutte le categorie” per ampliare la ricerca.</p>
           </div>
-          <section id="private-library" class="private-library" aria-labelledby="private-documents-heading">
-            <div class="panel-head">
-              <div>
-                <h2 id="private-documents-heading">Documenti privati</h2>
-                <p class="hint">Visibili solo ai capi autorizzati e raggruppati per categoria.</p>
-              </div>
-              <button id="new-private-document" type="button">Nuovo documento privato</button>
-            </div>
-            <p id="private-documents-status" role="status" aria-live="polite">Caricamento documenti privati…</p>
-            <div id="private-documents-list" class="document-list" aria-busy="true"></div>
-            <button id="private-documents-retry" type="button" class="secondary" hidden>Ricarica documenti privati</button>
-          </section>
           <div class="panel-head">
             <h2 id="library-heading">Documenti pubblici</h2>
             <button id="new-document" type="button">Nuovo documento pubblico</button>
@@ -77,32 +65,15 @@
         <section id="documents-edit-panel" class="panel" data-section-panel aria-labelledby="edit-heading">
           <h2 id="edit-heading">Nuovo documento</h2>
           <form id="document-form">
-            <div id="document-category-row" class="document-category-row">
-              <div>
-                <label for="document-category">Categoria</label>
-                <select id="document-category">
-                  <option value="public">Pubblico</option>
-                  <option value="preparatory">Assemblea</option>
-                  <option value="L/C">L/C</option>
-                  <option value="E/G">E/G</option>
-                  <option value="R/S">R/S</option>
-                  <option value="group">Gruppo</option>
-                </select>
-              </div>
-              <div id="document-visibility-field" hidden>
-                <label for="document-visibility-toggle">Visibilità</label>
-                <input id="document-visibility" type="hidden" value="public" />
-                <button
-                  id="document-visibility-toggle"
-                  class="visibility-toggle"
-                  type="button"
-                  aria-label="Visibilità del documento"
-                  aria-pressed="false"
-                  aria-describedby="visibility-hint"
-                >Pubblico</button>
-                <p id="visibility-hint" class="hint">Privato è la scelta predefinita per i documenti di branca e Gruppo.</p>
-              </div>
-            </div>
+            <label for="document-category">Categoria</label>
+            <select id="document-category">
+              <option value="public">Pubblico</option>
+              <option value="preparatory">Assemblea</option>
+              <option value="L/C">L/C</option>
+              <option value="E/G">E/G</option>
+              <option value="R/S">R/S</option>
+              <option value="group">Gruppo</option>
+            </select>
             <div id="assembly-fields" class="field-pair" hidden>
               <div>
                 <label for="document-assembly-year">Anno assemblea</label>

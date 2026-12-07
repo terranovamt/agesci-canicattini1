@@ -10,7 +10,6 @@
     ['L/C', 'L/C'], ['E/G', 'E/G'], ['R/S', 'R/S'], ['group', 'Gruppo'],
   ];
   const branchCategories = ['L/C', 'E/G', 'R/S'];
-  const privateCategories = [...branchCategories, 'group'];
   const categoryValues = new Set(documentCategories.map(([value]) => value));
   const categoryLabel = category => documentCategories.find(([value]) => value === category)?.[1] || '';
   function categoryOf(item) {
@@ -51,6 +50,7 @@
         || (item.assemblyType !== undefined && !assemblyTypes.some(([type]) => type === item.assemblyType))
         || (item.category !== undefined && !categoryValues.has(item.category))
         || (item.url !== undefined && !safeExternalUrl(item.url))
+        // Entries saved before private documents were removed still carry visibility: 'public'.
         || (item.visibility !== undefined && item.visibility !== 'public')
         || (item.category === 'public' && (item.assemblyYear !== undefined || item.assemblyType !== undefined))
         || (item.category === 'preparatory' && item.assemblyYear === undefined && item.assemblyType === undefined)) {
@@ -105,7 +105,7 @@
   };
   const model = {
     apply, validate, safeName, preparatory, preparatorySlots, assemblyType, assemblyTypes, repeatableAssemblyTypes,
-    documentCategories, branchCategories, privateCategories, categoryLabel, categoryOf,
+    documentCategories, branchCategories, categoryLabel, categoryOf,
     filterCategory, defaultCategory, editableCategories,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;

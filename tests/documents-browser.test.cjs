@@ -28,14 +28,6 @@ function fixture(file, css, scripts, user) {
     window.DOCUMENTS_PREVIEW = true;
     history.replaceState = () => {};
     let items = ${index};
-    let privateItems = [
-      { id: "00000000-0000-4000-8000-000000000001", title: "Documento Gruppo", description: "Materiale di Gruppo.",
-        year: 2026, publishedAt: "2026-01-01", category: "group", visibility: "private", revision: 1 },
-      { id: "00000000-0000-4000-8000-000000000002", title: "Documento L/C", description: "Materiale L/C.",
-        year: 2026, publishedAt: "2026-01-02", category: "L/C", visibility: "private", revision: 1 },
-      { id: "00000000-0000-4000-8000-000000000003", title: "Documento E/G", description: "Materiale E/G.",
-        year: 2026, publishedAt: "2026-01-03", category: "E/G", visibility: "private", revision: 1 }
-    ];
     Object.defineProperty(window, 'localStorage', { value: { getItem: () => null, setItem() {}, removeItem() {} } });
     window.confirm = () => true;
     window.fetch = async (url, options) => {
@@ -50,38 +42,6 @@ function fixture(file, css, scripts, user) {
           location: 'Sede', start: day + 'T09:00:00Z', end: day + 'T10:00:00Z', allDay: false
         }));
         return { ok: true, json: async () => snapshot };
-      }
-      if (url.endsWith('/api/private-documents')) {
-        let saved = null;
-        if (options?.method === 'POST') {
-          const change = JSON.parse(options.body);
-          if (change.operation === "delete") {
-            privateItems = privateItems.filter(item => item.id !== change.previous.id);
-          } else {
-            saved = { ...change.document, id: change.document.id || "00000000-0000-4000-8000-000000000004",
-              visibility: "private", revision: 1 };
-            privateItems = [saved, ...privateItems.filter(item => item.id !== saved.id)];
-          }
-        }
-        const visible = privateItems;
-        return { ok: true, json: async () => JSON.parse(JSON.stringify(options?.method === "POST" ? saved : visible)) };
-      }
-      if (url.endsWith('/api/documents/visibility')) {
-        const change = JSON.parse(options.body);
-        let saved;
-        if (change.source === "public") {
-          items = DOCUMENTS_MODEL.apply(items, { operation: "delete", previous: change.previous });
-          saved = { ...change.document, id: "00000000-0000-4000-8000-000000000005",
-            visibility: "private", revision: 1 };
-          delete saved.file;
-          privateItems = [saved, ...privateItems];
-        } else {
-          const source = privateItems.find(item => item.id === change.previous.id);
-          saved = { ...change.document, file: "documento-" + source.id.slice(0, 8) + ".pdf", visibility: "public" };
-          items = DOCUMENTS_MODEL.apply(items, { operation: "save", document: saved });
-          privateItems = privateItems.filter(item => item.id !== source.id);
-        }
-        return { ok: true, json: async () => ({ visibility: saved.visibility, document: saved }) };
       }
       if (url.startsWith('/api/files')) {
         const entries = ['ConvocaAssemblea26.pdf', 'Caccia L-C.pdf', 'Nuova proposta.pdf']
@@ -223,23 +183,10 @@ test("public documents and management work in a browser at all required widths",
               .some(option => option.value === "all" && option.textContent === "Tutte le categorie"),
           });
           for (let attempt = 0; attempt < 100 &&
-            (doc.querySelector("#managed-documents").getAttribute("aria-busy") !== "false" ||
-             doc.querySelector("#private-documents-list").getAttribute("aria-busy") !== "false"); attempt++)
+            doc.querySelector("#managed-documents").getAttribute("aria-busy") !== "false"; attempt++)
             await new Promise(resolve => setTimeout(resolve, 10));
-          const egPrivateTitles = [...doc.querySelectorAll("#private-documents-list .managed-document h3")]
-            .map(heading => heading.textContent);
-          results.push({
-            egDefaultPrivateCategory: egPrivateTitles.includes("Documento E/G") &&
-              !egPrivateTitles.includes("Documento L/C") && !egPrivateTitles.includes("Documento Gruppo"),
-          });
           doc.querySelector("#documents-category-filter").value = "all";
           doc.querySelector("#documents-category-filter").dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
-          const egAllPrivateTitles = [...doc.querySelectorAll("#private-documents-list .managed-document h3")]
-            .map(heading => heading.textContent);
-          results.push({
-            egAllIncludesGroup: egAllPrivateTitles.includes("Documento E/G") &&
-              egAllPrivateTitles.includes("Documento L/C") && egAllPrivateTitles.includes("Documento Gruppo"),
-          });
         }
         if (page === 6) {
           const categoryFilter = doc.querySelector("#documents-category-filter");
@@ -248,23 +195,6 @@ test("public documents and management work in a browser at all required widths",
             lcAllCategoriesAvailable: [...categoryFilter.options]
               .some(option => option.value === "all" && option.textContent === "Tutte le categorie"),
           });
-          for (let attempt = 0; attempt < 100 &&
-            doc.querySelector("#private-documents-list").getAttribute("aria-busy") !== "false"; attempt++)
-            await new Promise(resolve => setTimeout(resolve, 10));
-          const branchTitles = [...doc.querySelectorAll("#private-documents-list .managed-document h3")]
-            .map(heading => heading.textContent);
-          categoryFilter.value = "all";
-          categoryFilter.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
-          const allPrivateTitles = [...doc.querySelectorAll("#private-documents-list .managed-document h3")]
-            .map(heading => heading.textContent);
-          results.push({
-            lcPrivateListingScoped: branchTitles.includes("Documento L/C") &&
-              !branchTitles.includes("Documento Gruppo") && !branchTitles.includes("Documento E/G"),
-            allPrivateCategoriesShown: allPrivateTitles.includes("Documento L/C") &&
-              allPrivateTitles.includes("Documento Gruppo") && allPrivateTitles.includes("Documento E/G"),
-          });
-          categoryFilter.value = "L/C";
-          categoryFilter.dispatchEvent(new frame.contentWindow.Event("change", { bubbles: true }));
         }
         for (const width of [375, 768, 1024, 1440]) {
           frame.style.width = width + 'px';
@@ -557,93 +487,6 @@ test("public documents and management work in a browser at all required widths",
             techSecondary: [...doc.querySelectorAll('#managed-documents .doc-tech')].every(details => !details.open),
             deleteDistinct: [...doc.querySelectorAll('#managed-documents .managed-document')].every(article =>
               article.querySelectorAll('.danger').length === 1 && article.querySelector('.danger').textContent === 'Elimina') });
-          const privateCount = doc.querySelectorAll('#private-documents-list .managed-document').length;
-          doc.querySelector('#new-private-document').click();
-          const privateCategoryDefault = doc.querySelector('#document-category').value;
-          const privateVisibilityDefault = doc.querySelector('#document-visibility').value;
-          const privateVisibilityShown = !doc.querySelector('#document-visibility-field').hidden;
-          const privateVisibilityButton = doc.querySelector('#document-visibility-toggle');
-          const privateVisibilityButtonDefault = privateVisibilityButton.textContent;
-          const privateVisibilityPressedDefault = privateVisibilityButton.getAttribute('aria-pressed');
-          const alignedWithCategory = () => {
-            const categoryBounds = doc.querySelector('#document-category').getBoundingClientRect();
-            const visibilityBounds = privateVisibilityButton.getBoundingClientRect();
-            return visibilityBounds.width > 0 &&
-              visibilityBounds.left >= categoryBounds.right - 1 &&
-              Math.abs(visibilityBounds.top - categoryBounds.top) <= 1;
-          };
-          frame.style.width = '375px';
-          const mobileVisibilityNextToCategory = alignedWithCategory();
-          frame.style.width = '1440px';
-          const desktopVisibilityNextToCategory = alignedWithCategory();
-          privateVisibilityButton.click();
-          const branchVisibilityCanBePublic = doc.querySelector('#document-visibility').value === 'public' &&
-            doc.querySelector('#document-category').value === 'E/G' &&
-            privateVisibilityButton.textContent === 'Pubblico' &&
-            privateVisibilityButton.getAttribute('aria-pressed') === 'false';
-          privateVisibilityButton.click();
-          const privateVisibilityRestored = doc.querySelector('#document-visibility').value === 'private' &&
-            privateVisibilityButton.textContent === 'Privato' &&
-            privateVisibilityButton.getAttribute('aria-pressed') === 'true';
-          const privatePrepFieldsHidden = doc.querySelector('#assembly-fields').hidden;
-          const privateFile = doc.querySelector('#document-file');
-          const privateTransfer = new win.DataTransfer();
-          privateTransfer.items.add(new win.File(['%PDF-1.7\\nprivate fixture'], 'privato.pdf', { type: 'application/pdf' }));
-          privateFile.files = privateTransfer.files;
-          privateFile.dispatchEvent(new win.Event('change', { bubbles: true }));
-          doc.querySelector('#document-title').value = 'Documento privato E/G';
-          doc.querySelector('#document-description').value = 'Materiale interno E/G.';
-          const privateSaved = saved();
-          doc.querySelector('#document-form').requestSubmit();
-          await privateSaved;
-          const privateCard = [...doc.querySelectorAll('#private-documents-list .managed-document')]
-            .find(article => article.querySelector('h3').textContent === 'Documento privato E/G');
-          privateCard.querySelector('.secondary').click();
-          const privateEditVisibilityEnabled = !doc.querySelector('#document-visibility-field').hidden &&
-            !doc.querySelector('#document-visibility-toggle').disabled &&
-            doc.querySelector('#document-visibility').value === 'private';
-          let movedToPublic = false;
-          let publicEditVisibilityEnabled = false;
-          let movedBackToPrivate = false;
-          if (privateEditVisibilityEnabled) {
-            doc.querySelector('#document-visibility-toggle').click();
-            const makePublic = saved();
-            doc.querySelector('#document-form').requestSubmit();
-            await makePublic;
-            const publicCard = [...doc.querySelectorAll('#managed-documents .managed-document')]
-              .find(article => article.querySelector('h3').textContent === 'Documento privato E/G');
-            movedToPublic = !!publicCard &&
-              ![...doc.querySelectorAll('#private-documents-list .managed-document h3')]
-                .some(heading => heading.textContent === 'Documento privato E/G');
-            publicCard?.querySelector('.secondary')?.click();
-            publicEditVisibilityEnabled = !!publicCard &&
-              !doc.querySelector('#document-visibility-field').hidden &&
-              !doc.querySelector('#document-visibility-toggle').disabled &&
-              doc.querySelector('#document-visibility').value === 'public';
-            if (publicEditVisibilityEnabled) {
-              doc.querySelector('#document-visibility-toggle').click();
-              const makePrivate = saved();
-              doc.querySelector('#document-form').requestSubmit();
-              await makePrivate;
-              movedBackToPrivate = [...doc.querySelectorAll('#private-documents-list .managed-document h3')]
-                .some(heading => heading.textContent === 'Documento privato E/G');
-            }
-          }
-          results.push({
-            privateCategoryDefault,
-            privateVisibilityDefault,
-            privateVisibilityShown,
-            privateVisibilityButtonDefault,
-            privateVisibilityPressedDefault,
-            mobileVisibilityNextToCategory,
-            desktopVisibilityNextToCategory,
-            privateVisibilityRestored,
-            privatePrepFieldsHidden,
-            privateSaved: doc.querySelectorAll('#private-documents-list .managed-document').length === privateCount + 1,
-            privateVisible: !!privateCard,
-            privatePdfRoute: privateCard?.querySelector('.doc-open')?.getAttribute('href')?.includes('/api/private-documents/'),
-          });
-          results.push({ privateEditVisibilityEnabled, movedToPublic, publicEditVisibilityEnabled, movedBackToPrivate });
           doc.querySelector('#new-document').click();
           const input = doc.querySelector('#document-file');
           const transfer = new win.DataTransfer();
@@ -660,10 +503,8 @@ test("public documents and management work in a browser at all required widths",
             doc.querySelector('#document-category').value === 'public';
           doc.querySelector('#document-category').value = 'preparatory';
           doc.querySelector('#document-category').dispatchEvent(new win.Event('change', { bubbles: true }));
-          const preparatoryAlwaysPublic = doc.querySelector('#document-visibility').value === 'public' &&
-            doc.querySelector('#document-visibility-field').hidden;
           doc.querySelector('#document-assembly-type').value = 'verbale';
-          results.push({ titlePrefilled, descriptionOptional, assemblyHiddenForGeneral, branchVisibilityCanBePublic, preparatoryAlwaysPublic,
+          results.push({ titlePrefilled, descriptionOptional, assemblyHiddenForGeneral,
             assemblyShown: !doc.querySelector('#assembly-fields').hidden,
             typeWithoutYearBlocked: !doc.querySelector('#document-form').checkValidity() &&
               doc.querySelector('#document-assembly-year').validity.valueMissing });
@@ -703,8 +544,6 @@ test("public documents and management work in a browser at all required widths",
             editedDate: doc.querySelector('#document-published-at').value,
             assemblyYear: doc.querySelector('#document-assembly-year').value,
             editPreparatory: doc.querySelector('#document-category').value === 'preparatory',
-            editPreparatoryVisibilityHidden: doc.querySelector('#document-visibility-field').hidden &&
-              doc.querySelector('#document-visibility-toggle').disabled,
             currentFile: doc.querySelector('#current-file-link').textContent,
             currentFileHref: doc.querySelector('#current-file-link').getAttribute('href'),
             replacementOptional: !doc.querySelector('#document-file').required && !doc.querySelector('#current-file').hidden,
@@ -869,12 +708,8 @@ test("public documents and management work in a browser at all required widths",
     });
     assert.equal(results.find((item) => "egCategoryDefault" in item).egCategoryDefault, true);
     assert.equal(results.find((item) => "egAllCategoriesAvailable" in item).egAllCategoriesAvailable, true);
-    assert.equal(results.find((item) => "egDefaultPrivateCategory" in item).egDefaultPrivateCategory, true);
-    assert.equal(results.find((item) => "egAllIncludesGroup" in item).egAllIncludesGroup, true);
     assert.equal(results.find((item) => "lcCategoryDefault" in item).lcCategoryDefault, true);
     assert.equal(results.find((item) => "lcAllCategoriesAvailable" in item).lcAllCategoriesAvailable, true);
-    assert.equal(results.find((item) => "lcPrivateListingScoped" in item).lcPrivateListingScoped, true);
-    assert.equal(results.find((item) => "allPrivateCategoriesShown" in item).allPrivateCategoriesShown, true);
     assert.deepEqual(results.find((item) => "latestTitles" in item).latestTitles, [
       "Nuovissimo",
       "Secondo",
@@ -936,34 +771,14 @@ test("public documents and management work in a browser at all required widths",
     assert.deepEqual(manage.initialSlots, ["Convocazione", "Regolamento", "PEG", "Bilancio", "Deliberazione", "Verbale"]);
     assert.deepEqual(manage.initialStates, expectedStates);
     assert.equal(manage.initialCount, 4);
-    const privateManage = results.find(item => "privateSaved" in item);
-    assert.deepEqual([
-      privateManage.privateCategoryDefault,
-      privateManage.privateVisibilityDefault,
-      privateManage.privateVisibilityShown,
-      privateManage.privateVisibilityButtonDefault,
-      privateManage.privateVisibilityPressedDefault,
-      privateManage.mobileVisibilityNextToCategory,
-      privateManage.desktopVisibilityNextToCategory,
-      privateManage.privateVisibilityRestored,
-      privateManage.privatePrepFieldsHidden,
-      privateManage.privateSaved,
-      privateManage.privateVisible,
-      privateManage.privatePdfRoute,
-    ], ["E/G", "private", true, "Privato", "true", true, true, true, true, true, true, true]);
-    assert.deepEqual(Object.values(results.find(item => "privateEditVisibilityEnabled" in item)),
-      [true, true, true, true]);
     assert.match(manage.source, /NAS del gruppo/);
     assert.equal(manage.legacyCredentialsAbsent, true);
-    assert.match(manage.publicWarning, /pubblici e privati/);
+    assert.match(manage.publicWarning, /Documenti pubblici[\s\S]*Archivio condiviso/);
     assert.equal(manage.techSecondary, true);
     assert.equal(manage.deleteDistinct, true);
     assert.equal(manage.titlePrefilled, "Nuovo", "title prefilled from the PDF file name");
     assert.equal(manage.descriptionOptional, true);
     assert.equal(manage.assemblyHiddenForGeneral, true);
-    assert.equal(manage.branchVisibilityCanBePublic, true);
-    assert.equal(manage.preparatoryAlwaysPublic, true);
-    assert.equal(manage.editPreparatoryVisibilityHidden, true);
     assert.equal(manage.assemblyShown, true);
     assert.equal(manage.typeWithoutYearBlocked, true, "a preparatory type without year must not be ignored");
     assert.equal(manage.pendingCount, 4, "no optimistic success-shaped list before the save completes");
