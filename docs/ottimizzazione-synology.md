@@ -426,8 +426,15 @@ e [certificati DSM](https://kb.synology.com/it-it/DSM/help/DSM/AdminCenter/conne
 Le condizioni della singola linea Sky e la configurazione reale di router/NAS
 non sono state verificate da questo ambiente.
 
-La sessione personale usa cookie HttpOnly, Secure e SameSite=Strict, dura otto ore e
-non conserva la password nel browser. Il reset revoca tutte le sessioni della persona;
+La sessione personale usa cookie HttpOnly, Secure e SameSite=Strict e dura otto ore.
+L'applicazione non salva la password nello storage del browser. Il login mostra
+prima il codice censimento, ma mantiene il campo password abilitato nello stesso
+form, con `autocomplete="current-password"`, per i gestori che compilano anche i
+campi nascosti. **Continua** verifica solo il codice e conserva la password
+precompilata per il passo **Accedi**; al primo accesso la scarta per richiedere
+una nuova password e la conferma. Cambiare un codice gia' verificato azzera le
+credenziali. I gestori che non compilano campi nascosti possono compilarla quando
+appare al secondo passo. Il reset revoca tutte le sessioni della persona;
 il pubblico riconnette lo stream. Slide e PDF sono pubblici. Il limite di upload
 e' inferiore a 20 MiB. Non esporre il backend direttamente: si fida dell'IP
 inoltrato da Nginx. Non pubblicare questo branch NAS su GitHub Pages.

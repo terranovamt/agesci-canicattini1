@@ -704,6 +704,59 @@ async function browser(directory) {
   };
 }
 
+test("username-first login accepts combined autofill without exposing the password early", { skip: !chrome, timeout: 30000 }, async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-login-autofill-"));
+  const app = await startNasDev({ basePath: "/agesci-canicattini1" });
+  let page;
+  try {
+    page = await browser(directory);
+    const wait = async expression => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        if (await page.evaluate(expression)) return;
+        await delay(25);
+      }
+      throw new Error("Timed out waiting for: " + expression);
+    };
+    for (const order of ["username-first", "password-first", "without-events", "manual"]) {
+      await page.send("Page.navigate", { url: app.origin + "/agesci-canicattini1/area-riservata/" });
+      await wait("document.readyState === 'complete' && !!window.ACCESSO && !document.getElementById('nas-login-form').hidden");
+      assert.deepEqual(await page.evaluate(`(() => {
+        const password = document.getElementById('nas-password');
+        return { visible: password.checkVisibility(), disabled: password.disabled,
+          required: password.required, method: password.form.method };
+      })()`), { visible: false, disabled: false, required: false, method: "post" });
+      await page.evaluate(`{
+        const code = document.getElementById('census-code'), password = document.getElementById('nas-password');
+        if (${JSON.stringify(order)} === 'password-first') password.value = ${JSON.stringify(app.password)};
+        code.value = '23816938';
+        if (${JSON.stringify(order)} !== 'without-events') code.dispatchEvent(new Event('input', { bubbles: true }));
+        if (!['password-first', 'manual'].includes(${JSON.stringify(order)})) password.value = ${JSON.stringify(app.password)};
+        if (${JSON.stringify(order)} !== 'without-events') code.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#nas-login-form button[type=submit]').click();
+      }`);
+      await wait("!document.getElementById('password-fields').hidden && !document.getElementById('census-code').disabled");
+      assert.equal(await page.evaluate("document.getElementById('nas-password').value"),
+        order === "manual" ? "" : app.password);
+      assert.equal(await page.evaluate("document.getElementById('riservata').hidden"), true);
+      if (order === "manual") {
+        await page.evaluate("document.querySelector('#nas-login-form button[type=submit]').click()");
+        assert.equal(await page.evaluate("document.getElementById('nas-password').validity.valueMissing"), true);
+        assert.equal(await page.evaluate("document.getElementById('riservata').hidden"), true);
+        await page.evaluate(`document.getElementById('nas-password').value = ${JSON.stringify(app.password)}`);
+      }
+      await page.evaluate("document.querySelector('#nas-login-form button[type=submit]').click()");
+      await wait("!document.getElementById('riservata').hidden");
+      assert.equal(await page.evaluate("document.getElementById('nas-password').value"), "");
+      await page.evaluate("ACCESSO.esci()");
+    }
+    assert.deepEqual(page.errors, []);
+  } finally {
+    if (page) await page.stop();
+    await app.stop();
+    await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
 test("login autofill, education dates, activities and progression work on four screen formats", { skip: !chrome, timeout: 120000 }, async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-activities-browser-"));
   const app = await startNasDev({ basePath: "/agesci-canicattini1" });

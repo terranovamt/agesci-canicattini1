@@ -604,7 +604,8 @@ test("changing census code clears password flow and feedback", async () => {
   get("census-code").oninput();
   assert.equal(get("accesso-stato").textContent, "");
   assert.equal(get("password-fields").hidden, true);
-  assert.equal(get("nas-password").disabled, true);
+  assert.equal(get("nas-password").disabled, false);
+  assert.equal(get("nas-password").required, false);
   assert.equal(get("nas-confirmation").disabled, true);
   assert.equal(get("nas-password").value, "");
 });

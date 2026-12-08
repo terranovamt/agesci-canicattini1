@@ -50,8 +50,12 @@
       temporary = undefined;
       password.removeAttribute('pattern');
       password.minLength = 1;
+      password.autocomplete = 'current-password';
+      password.title = '';
+      password.required = confirmation.required = false;
       fields.hidden = repeat.hidden = true;
-      password.disabled = confirmation.disabled = togglePassword.disabled = toggleConfirmation.disabled = true;
+      password.disabled = false;
+      confirmation.disabled = togglePassword.disabled = toggleConfirmation.disabled = true;
       password.value = confirmation.value = '';
       conceal(password, togglePassword);
       conceal(confirmation, toggleConfirmation);
@@ -67,9 +71,9 @@
       window.AREA_DASHBOARD.load();
     }
     code.oninput = () => {
-      // I gestori password possono emettere input anche senza cambiare il codice.
+      // L'autofill iniziale puo compilare entrambi i campi prima di emettere input sul codice.
       if (code.value.trim() === checkedCode) return;
-      resetFields();
+      if (checkedCode) resetFields();
       loginFeedback(form, '', '');
     };
     form.onsubmit = async e => {
@@ -84,14 +88,16 @@
           checkedCode = submittedCode;
           fields.hidden = false;
           password.disabled = false;
+          password.required = true;
           togglePassword.disabled = false;
           repeat.hidden = !result.firstAccess;
           confirmation.disabled = toggleConfirmation.disabled = !result.firstAccess;
           confirmation.required = result.firstAccess;
           password.minLength = result.firstAccess ? 8 : 1;
-          if (result.firstAccess)
+          if (result.firstAccess) {
+            password.value = confirmation.value = '';
             password.pattern = '(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,128}';
-          else
+          } else
             password.removeAttribute('pattern');
           password.title = result.firstAccess ? 'Almeno 8 caratteri, una maiuscola, una minuscola, un numero e un carattere speciale, come @' : '';
           password.autocomplete = result.firstAccess ? 'new-password' : 'current-password';
