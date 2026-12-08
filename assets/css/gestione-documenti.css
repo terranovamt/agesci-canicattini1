@@ -111,6 +111,12 @@ button:disabled { opacity: .5; cursor: default }
 .archive-item.is-folder .archive-name::before { content: "📁" }
 .archive-meta { color: var(--v2); font-size: 13px }
 .archive-item .doc-actions button { min-height: 40px; padding: 6px 12px }
+.archive-dialog { width: min(600px, calc(100% - 24px)); max-height: calc(100dvh - 32px); padding: 24px; border: 0; border-radius: var(--radius-lg); background: var(--w); color: var(--vd); box-shadow: var(--shadow-card); overflow: auto }
+.archive-dialog::backdrop { background: #21163899 }
+.archive-dialog p { margin-top: 12px; overflow-wrap: anywhere }
+.archive-dialog .archive-breadcrumb { margin-top: 16px }
+.archive-dialog .archive-list { max-height: 35dvh; overflow: auto; margin-top: 12px }
+.archive-dialog .actions { position: sticky; bottom: -24px; margin-inline: -24px; padding: 12px 24px; background: var(--w); border-top: 1px solid var(--vl) }
 
 @media (min-width: 900px) {
   .managed-document { flex-wrap: nowrap }

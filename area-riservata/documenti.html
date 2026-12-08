@@ -169,6 +169,32 @@
         </section>
       </div>
     </main>
+    <dialog id="archive-conflict-dialog" class="archive-dialog" aria-labelledby="archive-conflict-title" aria-describedby="archive-conflict-message">
+      <form method="dialog">
+        <h2 id="archive-conflict-title">Nome già presente</h2>
+        <p id="archive-conflict-message"></p>
+        <div class="actions">
+          <button id="archive-conflict-both" value="keep-both" autofocus>Mantieni entrambi</button>
+          <button id="archive-conflict-replace" value="replace" class="danger">Sostituisci</button>
+          <button id="archive-conflict-cancel" value="" class="secondary">Annulla</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="archive-move-dialog" class="archive-dialog" aria-labelledby="archive-move-title" aria-describedby="archive-move-name">
+      <form method="dialog">
+        <h2 id="archive-move-title">Scegli la destinazione</h2>
+        <p id="archive-move-name"></p>
+        <nav id="archive-move-breadcrumb" class="archive-breadcrumb" aria-label="Cartella di destinazione"></nav>
+        <p id="archive-move-current"></p>
+        <p id="archive-move-status" role="status" aria-live="polite"></p>
+        <button id="archive-move-retry" type="button" class="secondary" hidden>Riprova</button>
+        <ul id="archive-move-folders" class="archive-list" aria-label="Sottocartelle"></ul>
+        <div class="actions">
+          <button id="archive-move-submit" value="move" disabled>Sposta qui</button>
+          <button id="archive-move-cancel" value="" class="secondary" autofocus>Annulla</button>
+        </div>
+      </form>
+    </dialog>
     <script src="../config/site.js" defer></script>
     <script src="../assets/js/nas-nav.js" defer></script>
     <script src="../assets/js/nas-telemetry.js" defer></script>

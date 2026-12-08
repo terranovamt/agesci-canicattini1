@@ -954,7 +954,8 @@ test("shared archive offers only removal for published PDFs and waits for a veri
       await loaded;
       const doc = frame.contentDocument;
       const actions = () => Object.fromEntries([...doc.querySelectorAll('#archive-list .archive-item')]
-        .map(row => [row.querySelector('.archive-name').textContent, [...row.querySelectorAll('button')].map(button => button.textContent)]));
+        .map(row => [row.querySelector('.archive-name').textContent, [...row.querySelectorAll('button')]
+          .map(button => button.textContent).filter(text => text !== 'Sposta')]));
       const ready = () => doc.querySelector('#managed-documents').getAttribute('aria-busy') === 'false' &&
         doc.querySelectorAll('#archive-list .archive-item').length === 3;
       await until(() => doc.querySelectorAll('#archive-list .archive-item').length === 3 &&

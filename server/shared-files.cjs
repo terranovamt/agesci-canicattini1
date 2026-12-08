@@ -54,7 +54,8 @@ const normalize = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 
 function disposition(kind, name) {
   const fallback = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
-  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  const encoded = encodeURIComponent(name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16).toUpperCase());
+  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
 function createSharedFiles(directory, people) {
@@ -188,36 +189,138 @@ function createSharedFiles(directory, people) {
     return { directory: real, target: path.join(real, name), relative: [...parts, name].join("/") };
   }
 
-  async function upload(request, relative, name) {
+  function conflictMode(mode = "") {
+    if (!["", "replace", "keep-both"].includes(mode)) fail(400, "Scelta per i duplicati non valida");
+    return mode;
+  }
+
+  function existing(target) {
+    try {
+      return fs.lstatSync(target);
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
+  function conflict(name, stats, file) {
+    throw Object.assign(new Error("Esiste già un elemento con questo nome nella cartella"), {
+      status: 409,
+      conflict: { name, canReplace: file && stats.isFile() && !stats.isSymbolicLink() },
+    });
+  }
+
+  function numberedName(name, number, file, relative) {
+    const extension = file ? path.extname(name) : "";
+    const suffix = "_" + number + extension;
+    const maxLength = Math.min(128, 300 - (relative ? relative.length + 1 : 0));
+    const stem = name.slice(0, name.length - extension.length).slice(0, maxLength - suffix.length);
+    if (maxLength <= suffix.length || !stem) fail(400, "Nome troppo lungo per mantenere entrambe le copie");
+    return stem + suffix;
+  }
+
+  function install(relative, name, mode, file, write) {
+    conflictMode(mode);
+    let number = 0;
+    for (;;) {
+      const candidate = number ? numberedName(name, number, file, relative) : name;
+      const destination = parent(relative, candidate);
+      const stats = existing(destination.target);
+      if (stats) {
+        if (mode === "keep-both") { number++; continue; }
+        if (mode !== "replace" || !file || !stats.isFile() || stats.isSymbolicLink())
+          conflict(candidate, stats, file);
+      }
+      try {
+        write(destination.target, mode === "replace", destination.relative);
+        return destination.relative;
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        const appeared = existing(destination.target);
+        if (!appeared) continue;
+        if (mode === "keep-both") { number++; continue; }
+        conflict(candidate, appeared, file);
+      }
+    }
+  }
+
+  function copyExclusive(source, target) {
+    try {
+      fs.linkSync(source, target);
+    } catch (error) {
+      if (!["EXDEV", "ENOTSUP", "EPERM"].includes(error.code)) throw error;
+      fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+    }
+  }
+
+  async function upload(request, relative, name, mode = "") {
+    conflictMode(mode);
     const declared = Number(request.headers["content-length"]);
     if (declared > UPLOAD_LIMIT) fail(413, "File oltre il limite di 100 MiB");
-    const { directory, target, relative: saved } = parent(relative, name);
-    if (fs.existsSync(target)) fail(409, "Esiste già un file con questo nome nella cartella");
-    const temporary = path.join(directory, "~agesci-upload-" + crypto.randomUUID() + ".tmp");
+    const { target } = parent(relative, name);
+    const stats = existing(target);
+    if (stats && mode !== "keep-both" && (mode !== "replace" || !stats.isFile() || stats.isSymbolicLink()))
+      conflict(name, stats, true);
+    // Keep the staging file outside folders that another chief could move during the upload.
+    const temporary = path.join(root(), "~agesci-upload-" + crypto.randomUUID() + ".tmp");
     const handle = await fs.promises.open(temporary, "wx");
     let size = 0;
+    let saved;
     try {
       for await (const chunk of request) {
         size += chunk.length;
         if (size > UPLOAD_LIMIT) fail(413, "File oltre il limite di 100 MiB");
-        await handle.write(chunk);
+        await handle.writeFile(chunk);
       }
       if (!size) fail(400, "Il file è vuoto");
       await handle.close();
-      try {
-        fs.linkSync(temporary, target);
-      } catch (error) {
-        if (error.code === "EEXIST") fail(409, "Esiste già un file con questo nome nella cartella");
-        fs.copyFileSync(temporary, target, fs.constants.COPYFILE_EXCL);
-      }
-    } catch (error) {
-      if (error.code === "EEXIST") fail(409, "Esiste già un file con questo nome nella cartella");
-      throw error;
+      saved = install(relative, name, mode, true, (target, replace) => {
+        if (replace) fs.renameSync(temporary, target);
+        else copyExclusive(temporary, target);
+      });
     } finally {
-      await handle.close().catch(() => {});
+      await handle.close();
       fs.rmSync(temporary, { force: true });
     }
     return { path: saved, size };
+  }
+
+  function move(relative, destination, mode = "") {
+    conflictMode(mode);
+    if (!segments(relative).length) fail(400, "Non si può spostare la cartella principale");
+    const source = resolve(relative);
+    if (fs.lstatSync(path.join(source.base, ...source.parts)).isSymbolicLink())
+      fail(400, "Non si possono spostare collegamenti simbolici");
+    if (!source.stats.isDirectory() && !source.stats.isFile()) fail(400, "Elemento non spostabile");
+    const name = source.parts.at(-1);
+    const target = parent(destination, name);
+    if (target.directory === path.dirname(source.real)) fail(400, "L'elemento è già in questa cartella");
+    if (source.stats.isDirectory() && inside(source.real, target.directory))
+      fail(400, "Non si può spostare una cartella dentro se stessa");
+    const saved = install(destination, name, mode, source.stats.isFile(), (target, replace, saved) => {
+      if (source.stats.isDirectory()) {
+        const pending = [[source.real, saved]];
+        while (pending.length) {
+          const [directory, relative] = pending.pop();
+          for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+            const next = relative + "/" + entry.name;
+            if (next.length > 300) fail(400, "Lo spostamento creerebbe un percorso troppo lungo per OneDrive");
+            if (entry.isDirectory()) pending.push([path.join(directory, entry.name), next]);
+          }
+        }
+        fs.renameSync(source.real, target);
+      } else if (replace) fs.renameSync(source.real, target);
+      else {
+        copyExclusive(source.real, target);
+        try {
+          fs.unlinkSync(source.real);
+        } catch (error) {
+          fs.unlinkSync(target);
+          throw error;
+        }
+      }
+    });
+    return { path: saved };
   }
 
   function createFolder(relative, name) {
@@ -246,20 +349,30 @@ function createSharedFiles(directory, people) {
     if (!user) fail(401, "Sessione scaduta: accedi di nuovo");
     const method = request.method;
     const relative = url.searchParams.get("path") || "";
-    if (pathname === "/api/files" && method === "GET") {
-      if (!enabled) return send(response, 200, { enabled: false }), true;
-      send(response, 200, list(user, relative));
-    } else if (pathname === "/api/files" && method === "DELETE") send(response, 200, remove(user, relative));
-    else if (pathname === "/api/files/search" && method === "GET")
-      send(response, 200, search(user, url.searchParams.get("q")));
-    else if (pathname === "/api/files/content" && ["GET", "HEAD"].includes(method))
-      sendFile(request, response, relative, url.searchParams.get("download") === "1");
-    else if (pathname === "/api/files/upload" && method === "POST")
-      send(response, 200, await upload(request, relative, url.searchParams.get("name")));
-    else if (pathname === "/api/files/folder" && method === "POST") {
-      const change = await body(request, 8192);
-      send(response, 200, createFolder(change?.path || "", change?.name));
-    } else fail(405, "Metodo non consentito");
+    try {
+      if (pathname === "/api/files" && method === "GET") {
+        if (!enabled) return send(response, 200, { enabled: false }), true;
+        send(response, 200, list(user, relative));
+      } else if (pathname === "/api/files" && method === "DELETE") send(response, 200, remove(user, relative));
+      else if (pathname === "/api/files/search" && method === "GET")
+        send(response, 200, search(user, url.searchParams.get("q")));
+      else if (pathname === "/api/files/content" && ["GET", "HEAD"].includes(method))
+        sendFile(request, response, relative, url.searchParams.get("download") === "1");
+      else if (pathname === "/api/files/upload" && method === "POST")
+        send(response, 200, await upload(request, relative, url.searchParams.get("name"), url.searchParams.get("conflict") || ""));
+      else if (pathname === "/api/files/move" && method === "POST") {
+        const change = await body(request, 8192);
+        if (typeof change?.path !== "string" || typeof change?.destination !== "string")
+          fail(400, "Indica elemento e cartella di destinazione");
+        send(response, 200, move(change.path, change.destination, change.conflict));
+      } else if (pathname === "/api/files/folder" && method === "POST") {
+        const change = await body(request, 8192);
+        send(response, 200, createFolder(change?.path || "", change?.name));
+      } else fail(405, "Metodo non consentito");
+    } catch (error) {
+      if (!error.conflict) throw error;
+      send(response, 409, { message: error.message, conflict: error.conflict });
+    }
     return true;
   }
 
