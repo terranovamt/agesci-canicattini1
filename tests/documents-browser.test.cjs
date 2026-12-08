@@ -46,7 +46,7 @@ function fixture(file, css, scripts, user) {
       if (url.startsWith('/api/files')) {
         const entries = ['ConvocaAssemblea26.pdf', 'Caccia L-C.pdf', 'Nuova proposta.pdf']
           .map(name => ({ name, type: 'file', size: 1024, modified: '2026-01-01T00:00:00Z' }));
-        return { ok: true, json: async () => ({ enabled: true, path: '', canDelete: false, entries }) };
+        return { ok: true, json: async () => ({ enabled: true, path: '', canDelete: true, entries }) };
       }
       if (options?.method === 'POST') items = DOCUMENTS_MODEL.apply(items, JSON.parse(options.body));
       return { ok: true, text: async () => "", json: async () => JSON.parse(JSON.stringify(items)) };
@@ -955,7 +955,7 @@ test("shared archive offers only removal for published PDFs and waits for a veri
       const doc = frame.contentDocument;
       const actions = () => Object.fromEntries([...doc.querySelectorAll('#archive-list .archive-item')]
         .map(row => [row.querySelector('.archive-name').textContent, [...row.querySelectorAll('button')]
-          .map(button => button.textContent).filter(text => text !== 'Sposta')]));
+          .map(button => button.textContent).filter(text => ['Pubblica copia', 'Rimuovi pubblicato'].includes(text))]));
       const ready = () => doc.querySelector('#managed-documents').getAttribute('aria-busy') === 'false' &&
         doc.querySelectorAll('#archive-list .archive-item').length === 3;
       await until(() => doc.querySelectorAll('#archive-list .archive-item').length === 3 &&

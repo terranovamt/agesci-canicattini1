@@ -98,8 +98,9 @@
           actions.append(button("Pubblica copia", "secondary", "Pubblica una copia di " + item.name + " nei documenti del sito", () => publishCopy(item, path)));
       }
     }
+    actions.append(button("Rinomina", "secondary", "Rinomina " + item.name, () => rename(item, path)));
     actions.append(button("Sposta", "secondary", "Sposta " + item.name, () => move(item, path)));
-    if (item.type === "file" && canDelete)
+    if (canDelete)
       actions.append(button("Elimina", "danger", "Elimina " + item.name, () => remove(item, path)));
     li.append(actions);
     return li;
@@ -175,7 +176,7 @@
       (conflict.canReplace ? "Sostituisci cambia il file anche su OneDrive. " : "Le cartelle e i collegamenti esistenti non vengono sostituiti. ") +
       "Mantieni entrambi aggiunge _1, _2… al nome, prima dell’eventuale estensione.";
     $("archive-conflict-replace").hidden = !conflict.canReplace;
-    $("archive-conflict-cancel").textContent = skipping ? "Salta questo file" : "Annulla spostamento";
+    $("archive-conflict-cancel").textContent = skipping ? "Salta questo file" : "Annulla";
     dialog.returnValue = "";
     return new Promise((resolve) => {
       dialog.onclose = () => resolve(dialog.returnValue);
@@ -258,6 +259,48 @@
 
   const refresh = () => searching ? search(searching) : open(current);
 
+  function chooseName(item) {
+    const dialog = $("archive-rename-dialog"), input = $("archive-rename-name");
+    input.value = item.name;
+    input.setCustomValidity("");
+    input.oninput = () => input.setCustomValidity("");
+    dialog.returnValue = "";
+    dialog.querySelector("form").onsubmit = (event) => {
+      if (event.submitter?.value !== "rename" || input.value.trim()) return;
+      event.preventDefault();
+      input.setCustomValidity("Inserisci un nome.");
+      input.reportValidity();
+    };
+    return new Promise((resolve) => {
+      dialog.onclose = () => resolve(dialog.returnValue === "rename" ? input.value.trim() : null);
+      dialog.showModal();
+      const dot = item.type === "file" ? item.name.lastIndexOf(".") : -1;
+      input.setSelectionRange(0, dot > 0 ? dot : item.name.length);
+    });
+  }
+
+  async function rename(item, path) {
+    if (busy) return;
+    lock(true);
+    try {
+      const name = await chooseName(item);
+      if (name === null) return;
+      if (name === item.name) { status("Nome invariato."); return; }
+      status("Rinomina di " + item.name + "…");
+      const result = await withConflict((conflict) => request("/rename", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, name, conflict }),
+      }));
+      if (!result) { status("Rinomina annullata."); return; }
+      lock(false);
+      if (await refresh()) status("Rinominato: " + result.path.split("/").at(-1));
+    } catch (error) {
+      status("Non rinominato: " + error.message, true);
+    } finally {
+      lock(false);
+    }
+  }
+
   async function move(item, path) {
     if (busy) return;
     lock(true);
@@ -328,7 +371,9 @@
   }
 
   async function remove(item, path) {
-    if (busy || !confirm("Eliminare definitivamente “" + item.name + "”? Verrà eliminato anche da OneDrive.")) return;
+    if (busy || !confirm("Eliminare definitivamente “" + item.name + "”? " +
+      (item.type === "folder" ? "La cartella deve essere vuota, anche da elementi nascosti. " : "") +
+      "La rimozione avverrà anche su OneDrive.")) return;
     lock(true);
     try {
       await request("?path=" + encodeURIComponent(path), { method: "DELETE" });

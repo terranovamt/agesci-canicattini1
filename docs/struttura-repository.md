@@ -135,22 +135,27 @@ bidirezionale la cartella OneDrive del gruppo sul NAS. Se `NAS_FILES_HOST_DIR`
 è impostata, `deploy/synology/compose.yaml` la monta in `/files` nel container
 `app` (con il GID `NAS_FILES_GID` del gruppo DSM che ha lettura e scrittura) e
 `server/shared-files.cjs` espone `/api/files`: elenco, ricerca per nome,
-apertura/download, caricamento fino a 100 MiB, nuove cartelle, spostamenti e
-sostituzioni per tutti i capi; l'eliminazione di file è riservata
-all'amministratore. Il nome del file apre il documento, mentre **Scarica**
+apertura/download, caricamento fino a 100 MiB, nuove cartelle, spostamenti,
+rinomina, sostituzioni ed eliminazione per tutti i capi.
+**Elimina** richiede conferma ed elimina file o cartelle vuote; non cancella
+mai ricorsivamente. Anche i contenuti nascosti impediscono di eliminare una
+cartella. Il nome del file apre il documento, mentre **Scarica**
 avvia il download (`download` sul link e `Content-Disposition: attachment`).
 **Sposta** permette di scegliere una destinazione nell'archivio per file e
 intere cartelle; non permette di spostare la radice o una cartella dentro se
 stessa. I percorsi sono
 confinati nella cartella montata (anche contro link simbolici); file nascosti,
-`@eaDir` e temporanei `~…` non sono mostrati. Se un caricamento o spostamento
+`@eaDir` e temporanei `~…` non sono mostrati. Se un caricamento, spostamento o rinomina
 trova un nome già presente, propone **Sostituisci** (solo file, mai cartelle
 o collegamenti), **Mantieni entrambi** oppure **Salta/Annulla**. La copia
 aggiunge `_1`, `_2` e così via prima dell'estensione (`verbale_1.pdf`); per
 le cartelle aggiunge il numero al nome. Non fonde né sostituisce cartelle.
 L'API non sovrascrive senza una scelta esplicita (`conflict=replace`);
 `conflict=keep-both` sceglie un nome libero. Lo spostamento usa
-`POST /api/files/move` con `{path, destination, conflict?}`. Le modifiche
+`POST /api/files/move` con `{path, destination, conflict?}`; la rinomina usa
+`POST /api/files/rename` con `{path, name, conflict?}`.
+**Rinomina** preseleziona il nome senza estensione per i file.
+Le modifiche
 si sincronizzano su OneDrive, ma non cambiano le copie già pubblicate sul sito.
 La pagina `area-riservata/documenti.html` mostra la sezione
 “Archivio condiviso” solo se l'archivio è configurato e apre la cartella della

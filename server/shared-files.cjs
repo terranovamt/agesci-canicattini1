@@ -112,7 +112,7 @@ function createSharedFiles(directory, people) {
     (a.type === b.type ? 0 : a.type === "folder" ? -1 : 1) ||
     a.name.localeCompare(b.name, "it", { numeric: true, sensitivity: "base" });
 
-  function list(user, relative) {
+  function list(relative) {
     const { base, real, parts, stats } = resolve(relative);
     if (!stats.isDirectory()) fail(400, "Il percorso indicato non è una cartella");
     const entries = fs.readdirSync(real)
@@ -120,10 +120,10 @@ function createSharedFiles(directory, people) {
       .map((name) => entry(base, real, name))
       .filter(Boolean)
       .sort(compare);
-    return { enabled: true, path: parts.join("/"), entries, canDelete: !!user.admin };
+    return { enabled: true, path: parts.join("/"), entries, canDelete: true };
   }
 
-  function search(user, query) {
+  function search(query) {
     const terms = normalize(String(query || "")).split(/\s+/).filter(Boolean);
     if (!terms.length || terms.join(" ").length > 100) fail(400, "Ricerca non valida");
     const base = root();
@@ -158,7 +158,7 @@ function createSharedFiles(directory, people) {
         }
       }
     }
-    return { enabled: true, query: String(query), results: results.sort(compare), truncated, canDelete: !!user.admin };
+    return { enabled: true, query: String(query), results: results.sort(compare), truncated, canDelete: true };
   }
 
   function sendFile(request, response, relative, download) {
@@ -285,16 +285,31 @@ function createSharedFiles(directory, people) {
     return { path: saved, size };
   }
 
-  function move(relative, destination, mode = "") {
-    conflictMode(mode);
-    if (!segments(relative).length) fail(400, "Non si può spostare la cartella principale");
+  function editable(relative) {
+    if (!segments(relative).length) fail(400, "La cartella principale non può essere modificata");
     const source = resolve(relative);
     if (fs.lstatSync(path.join(source.base, ...source.parts)).isSymbolicLink())
-      fail(400, "Non si possono spostare collegamenti simbolici");
-    if (!source.stats.isDirectory() && !source.stats.isFile()) fail(400, "Elemento non spostabile");
-    const name = source.parts.at(-1);
+      fail(400, "Non si possono modificare collegamenti simbolici");
+    if (!source.stats.isDirectory() && !source.stats.isFile()) fail(400, "Elemento non modificabile");
+    return source;
+  }
+
+  function relocate(relative, destination, mode = "", newName) {
+    conflictMode(mode);
+    const source = editable(relative);
+    const name = newName === undefined ? source.parts.at(-1) : newName;
     const target = parent(destination, name);
-    if (target.directory === path.dirname(source.real)) fail(400, "L'elemento è già in questa cartella");
+    const sameFolder = target.directory === path.dirname(source.real);
+    if (sameFolder && (newName === undefined || name === source.parts.at(-1)))
+      fail(400, "L'elemento ha già questo nome in questa cartella");
+    const targetStats = sameFolder && existing(target.target);
+    // A case-only rename on a case-insensitive filesystem points to the source itself.
+    if (targetStats && !targetStats.isSymbolicLink() &&
+        targetStats.dev === source.stats.dev && targetStats.ino === source.stats.ino &&
+        !fs.readdirSync(target.directory).includes(name)) {
+      fs.renameSync(source.real, target.target);
+      return { path: target.relative };
+    }
     if (source.stats.isDirectory() && inside(source.real, target.directory))
       fail(400, "Non si può spostare una cartella dentro se stessa");
     const saved = install(destination, name, mode, source.stats.isFile(), (target, replace, saved) => {
@@ -334,12 +349,17 @@ function createSharedFiles(directory, people) {
     return { path: saved };
   }
 
-  function remove(user, relative) {
-    if (!user.admin) fail(403, "Solo l'amministratore può eliminare file dall'archivio condiviso");
-    if (!segments(relative).length) fail(400, "Percorso non valido");
-    const { real, stats } = resolve(relative);
-    if (!stats.isFile()) fail(400, "Si possono eliminare solo file");
-    fs.unlinkSync(real);
+  function remove(relative) {
+    const { real, stats } = editable(relative);
+    if (stats.isDirectory()) {
+      try {
+        fs.rmdirSync(real);
+      } catch (error) {
+        if (["ENOTEMPTY", "EEXIST"].includes(error.code))
+          fail(409, "La cartella non è vuota: sposta o elimina prima i contenuti, inclusi quelli nascosti");
+        throw error;
+      }
+    } else fs.unlinkSync(real);
     return { ok: true };
   }
 
@@ -352,10 +372,10 @@ function createSharedFiles(directory, people) {
     try {
       if (pathname === "/api/files" && method === "GET") {
         if (!enabled) return send(response, 200, { enabled: false }), true;
-        send(response, 200, list(user, relative));
-      } else if (pathname === "/api/files" && method === "DELETE") send(response, 200, remove(user, relative));
+        send(response, 200, list(relative));
+      } else if (pathname === "/api/files" && method === "DELETE") send(response, 200, remove(relative));
       else if (pathname === "/api/files/search" && method === "GET")
-        send(response, 200, search(user, url.searchParams.get("q")));
+        send(response, 200, search(url.searchParams.get("q")));
       else if (pathname === "/api/files/content" && ["GET", "HEAD"].includes(method))
         sendFile(request, response, relative, url.searchParams.get("download") === "1");
       else if (pathname === "/api/files/upload" && method === "POST")
@@ -364,7 +384,13 @@ function createSharedFiles(directory, people) {
         const change = await body(request, 8192);
         if (typeof change?.path !== "string" || typeof change?.destination !== "string")
           fail(400, "Indica elemento e cartella di destinazione");
-        send(response, 200, move(change.path, change.destination, change.conflict));
+        send(response, 200, relocate(change.path, change.destination, change.conflict));
+      } else if (pathname === "/api/files/rename" && method === "POST") {
+        const change = await body(request, 8192);
+        if (typeof change?.path !== "string" || typeof change?.name !== "string")
+          fail(400, "Indica elemento e nuovo nome");
+        const directory = segments(change.path).slice(0, -1).join("/");
+        send(response, 200, relocate(change.path, directory, change.conflict, change.name));
       } else if (pathname === "/api/files/folder" && method === "POST") {
         const change = await body(request, 8192);
         send(response, 200, createFolder(change?.path || "", change?.name));

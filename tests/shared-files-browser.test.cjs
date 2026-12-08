@@ -8,13 +8,14 @@ const chrome = require("./helpers/chrome.cjs");
 const browser = require("./helpers/browser.cjs");
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test("shared archive downloads without navigation and lets chiefs resolve uploads and moves", { skip: !chrome, timeout: 60000 }, async () => {
+test("shared archive lets chiefs download, upload, move, rename and delete with explicit choices", { skip: !chrome, timeout: 60000 }, async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-archive-browser-"));
   const filesDir = path.join(directory, "files"), downloads = path.join(directory, "downloads");
   const filename = "Verbale d'assemblea è pronto.pdf", original = "%PDF-1.7\noriginale";
   const copyName = number => filename.replace(/\.pdf$/, "_" + number + ".pdf");
   await fs.mkdir(path.join(filesDir, "Campo", "Foto"), { recursive: true });
   await fs.mkdir(path.join(filesDir, "Destinazione", "Campo"), { recursive: true });
+  await fs.mkdir(path.join(filesDir, "Vuota"));
   await fs.mkdir(downloads);
   await fs.writeFile(path.join(filesDir, filename), original);
   await fs.writeFile(path.join(filesDir, copyName(1)), "prima copia");
@@ -44,6 +45,12 @@ test("shared archive downloads without navigation and lets chiefs resolve upload
     const startMove = async name => {
       await page.evaluate(`${itemRow(name)}.querySelector('button[aria-label^="Sposta "]').click()`);
       await wait("document.getElementById('archive-move-dialog').open && !document.getElementById('archive-move-status').textContent.includes('Caricamento')");
+    };
+    const rename = async (oldName, newName) => {
+      await page.evaluate(`${itemRow(oldName)}.querySelector('button[aria-label^="Rinomina "]').click()`);
+      await wait("document.getElementById('archive-rename-dialog').open");
+      await page.evaluate(`document.getElementById('archive-rename-name').value = ${JSON.stringify(newName)}`);
+      await click("#archive-rename-submit");
     };
     const destination = async name => {
       await page.evaluate(`[...document.querySelectorAll('#archive-move-folders button')].find(button => button.textContent === ${JSON.stringify(name)}).click()`);
@@ -77,7 +84,7 @@ test("shared archive downloads without navigation and lets chiefs resolve upload
     await wait("document.readyState === 'complete' && !!document.querySelector('#archive-list .archive-item')");
     await click('[data-section-target="shared-archive-panel"]');
     await ready();
-    assert.equal(await page.evaluate("!!document.querySelector('#archive-list button.danger')"), false, "delete remains admin-only");
+    assert.equal(await page.evaluate("!!document.querySelector('#archive-list button.danger')"), true, "chiefs can delete");
     await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
     assert.equal(await page.evaluate(`${itemRow(filename)}.querySelector('a[download]').download`), filename);
     await page.evaluate(`${itemRow(filename)}.querySelector('a[download]').click()`);
@@ -161,6 +168,54 @@ test("shared archive downloads without navigation and lets chiefs resolve upload
     await ready();
     assert.equal(await fs.readFile(path.join(filesDir, "prova.txt"), "utf8"), "contenuto cartella");
     assert.equal(await page.evaluate(`${rows}.length`), 1, "search refreshes after moving");
+    await rename("prova.txt", "Documento.txt");
+    await ready();
+    assert.equal(await page.evaluate(`${rows}.length`), 0, "search refreshes after renaming");
+    assert.equal(await fs.readFile(path.join(filesDir, "Documento.txt"), "utf8"), "contenuto cartella");
+    await click("#archive-breadcrumb button");
+    await ready();
+
+    await page.evaluate(`${itemRow("Nuovo.txt")}.querySelector('button[aria-label^="Rinomina "]').click()`);
+    await wait("document.getElementById('archive-rename-dialog').open");
+    await dialogFits();
+    assert.deepEqual(await page.evaluate(`(() => {
+      const input = document.getElementById('archive-rename-name');
+      return [input.selectionStart, input.selectionEnd];
+    })()`), [0, 5], "rename selects only the basename");
+    await page.evaluate("document.getElementById('archive-rename-name').value = ''");
+    await click("#archive-rename-submit");
+    assert.equal(await page.evaluate("document.getElementById('archive-rename-dialog').open"), true);
+    await click("#archive-rename-cancel");
+    await ready();
+    assert.equal(await fs.readFile(path.join(filesDir, "Nuovo.txt"), "utf8"), "nuovo");
+    await rename("Nuovo.txt", "Documento.txt");
+    await wait("document.getElementById('archive-conflict-dialog').open");
+    await click("#archive-conflict-both");
+    await ready();
+    assert.equal(await fs.readFile(path.join(filesDir, "Documento_1.txt"), "utf8"), "nuovo");
+    await rename("Documento_1.txt", "Documento.txt");
+    await wait("document.getElementById('archive-conflict-dialog').open");
+    await click("#archive-conflict-replace");
+    await ready();
+    assert.equal(await fs.readFile(path.join(filesDir, "Documento.txt"), "utf8"), "nuovo");
+    await rename("Destinazione", "Archivio 2026");
+    await ready();
+    assert.equal(await fs.readFile(path.join(filesDir, "Archivio 2026", "Campo", "altro.txt"), "utf8"), "da conservare");
+
+    await page.evaluate("window.confirm = text => { window.deleteConfirmation = text; return false; }");
+    await page.evaluate(`${itemRow("Documento.txt")}.querySelector('button.danger').click()`);
+    assert.equal(await fs.readFile(path.join(filesDir, "Documento.txt"), "utf8"), "nuovo");
+    assert.match(await page.evaluate("window.deleteConfirmation"), /anche su OneDrive/);
+    await page.evaluate("window.confirm = () => true");
+    for (const name of ["Documento.txt", "Vuota"]) {
+      await page.evaluate(`${itemRow(name)}.querySelector('button.danger').click()`);
+      await ready();
+      assert.equal((await fs.readdir(filesDir)).includes(name), false);
+    }
+    await page.evaluate(`${itemRow("Archivio 2026")}.querySelector('button.danger').click()`);
+    await ready();
+    assert.match(await page.evaluate("document.getElementById('archive-status').textContent"), /Non eliminato:.*non è vuota/);
+    assert.equal(await fs.readFile(path.join(filesDir, "Archivio 2026", "Campo", "altro.txt"), "utf8"), "da conservare");
     assert.deepEqual(page.errors, []);
   } finally {
     if (page) await page.stop();

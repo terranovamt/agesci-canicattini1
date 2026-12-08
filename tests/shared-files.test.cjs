@@ -38,6 +38,8 @@ test("shared archive is disabled without a configured folder", async () => {
   try {
     const { request, login } = await session(app);
     assert.equal((await request("/api/files")).status, 401);
+    assert.equal((await request("/api/files?path=a.txt", "DELETE")).status, 401);
+    assert.equal((await request("/api/files/rename", "POST", { path: "a.txt", name: "b.txt" })).status, 401);
     await login("23816938");
     assert.deepEqual(await (await request("/api/files")).json(), { enabled: false });
     assert.equal((await request("/api/files/content?path=a.pdf")).status, 409);
@@ -72,7 +74,7 @@ test("shared archive lists, serves, uploads and deletes real files inside the sy
 
     const root = await (await chief.request("/api/files")).json();
     assert.equal(root.enabled, true);
-    assert.equal(root.canDelete, false);
+    assert.equal(root.canDelete, true);
     assert.deepEqual(root.entries.map((entry) => [entry.name, entry.type]), [["L-C", "folder"], ["Verbale CoCa.docx", "file"]]);
 
     const nested = await (await chief.request("/api/files?path=" + encodeURIComponent("L-C/Caccia 2026"))).json();
@@ -125,9 +127,10 @@ test("shared archive lists, serves, uploads and deletes real files inside the sy
     assert.ok(fs.statSync(path.join(filesDir, "L-C", "Campi")).isDirectory());
     assert.equal((await chief.request("/api/files/folder", "POST", { path: "L-C", name: "Campi" })).status, 409);
 
-    assert.equal((await chief.request("/api/files?path=" + encodeURIComponent("L-C/Uscita.heic"), "DELETE")).status, 403);
-    assert.ok(fs.existsSync(path.join(filesDir, "L-C", "Uscita.heic")));
-    assert.equal((await admin.request("/api/files?path=L-C", "DELETE")).status, 400);
+    assert.equal((await chief.request("/api/files?path=" + encodeURIComponent("L-C/Uscita.heic"), "DELETE")).status, 200);
+    assert.equal(fs.existsSync(path.join(filesDir, "L-C", "Uscita.heic")), false);
+    assert.equal((await chief.request("/api/files/upload?path=L-C&name=Uscita.heic", "POST", photo)).status, 200);
+    assert.equal((await admin.request("/api/files?path=L-C", "DELETE")).status, 409);
     assert.equal((await admin.request("/api/files?path=" + encodeURIComponent("L-C/Uscita.heic"), "DELETE")).status, 200);
     assert.equal(fs.existsSync(path.join(filesDir, "L-C", "Uscita.heic")), false);
     assert.ok(fs.existsSync(path.join(outside, "segreto.txt")));
@@ -265,4 +268,77 @@ test("moves reject root, traversal, self descendants, invalid destinations and e
   assert.equal(response.status, 409);
   assert.equal((await response.json()).conflict.canReplace, false);
   assert.equal(fs.readFileSync(path.join(outside, "note.txt"), "utf8"), "esterno");
+});
+
+test("chiefs rename files and folders with the same explicit duplicate choices as moves", async t => {
+  const { filesDir, request } = await archive(t);
+  fs.mkdirSync(path.join(filesDir, "Campo"));
+  fs.writeFileSync(path.join(filesDir, "Campo", "Note.txt"), "note");
+  fs.writeFileSync(path.join(filesDir, "Altro.txt"), "altro");
+  fs.writeFileSync(path.join(filesDir, "Prova.txt"), "prova");
+  const rename = (source, name, conflict) => request("/api/files/rename", "POST", { path: source, name, conflict });
+  let response = await rename("Campo", "Campo rinominato");
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal((await response.json()).path, "Campo rinominato");
+  assert.equal(fs.existsSync(path.join(filesDir, "Campo")), false);
+  assert.equal(fs.readFileSync(path.join(filesDir, "Campo rinominato", "Note.txt"), "utf8"), "note");
+  response = await rename("Campo rinominato", "campo rinominato");
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.ok(fs.readdirSync(filesDir).includes("campo rinominato"), "case-only folder rename is not a conflict with itself");
+  response = await rename("campo rinominato/Note.txt", "note.txt");
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual(fs.readdirSync(path.join(filesDir, "campo rinominato")), ["note.txt"]);
+  response = await rename("Prova.txt", "Altro.txt");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).conflict.canReplace, true);
+  assert.equal(fs.readFileSync(path.join(filesDir, "Prova.txt"), "utf8"), "prova");
+  response = await rename("Prova.txt", "Altro.txt", "keep-both");
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).path, "Altro_1.txt");
+  assert.equal(fs.existsSync(path.join(filesDir, "Prova.txt")), false);
+  assert.equal(fs.readFileSync(path.join(filesDir, "Altro.txt"), "utf8"), "altro");
+  response = await rename("Altro_1.txt", "Altro.txt", "replace");
+  assert.equal(response.status, 200);
+  assert.equal(fs.readFileSync(path.join(filesDir, "Altro.txt"), "utf8"), "prova");
+  assert.equal(fs.existsSync(path.join(filesDir, "Altro_1.txt")), false);
+  fs.mkdirSync(path.join(filesDir, "Esistente"));
+  response = await rename("campo rinominato", "Esistente", "replace");
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).conflict.canReplace, false);
+  response = await rename("campo rinominato", "Esistente", "keep-both");
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).path, "Esistente_1");
+  assert.equal(fs.readFileSync(path.join(filesDir, "Esistente_1", "note.txt"), "utf8"), "note");
+  for (const name of ["", "../fuori", "sotto/nome", "~nascosto", "con.txt", "Altro.txt"])
+    assert.equal((await rename("Altro.txt", name)).status, 400, name);
+  assert.equal((await rename("", "Nuova radice")).status, 400);
+  assert.equal((await rename("../fuori", "Nuovo")).status, 400);
+  assert.equal(fs.readFileSync(path.join(filesDir, "Altro.txt"), "utf8"), "prova");
+});
+
+test("chiefs delete files and empty folders but never roots, nonempty folders or link targets", async t => {
+  const { filesDir, request } = await archive(t);
+  fs.mkdirSync(path.join(filesDir, "Vuota"));
+  fs.mkdirSync(path.join(filesDir, "Piena"));
+  fs.mkdirSync(path.join(filesDir, "Nascosti"));
+  fs.writeFileSync(path.join(filesDir, "Piena", "note.txt"), "da conservare");
+  fs.writeFileSync(path.join(filesDir, "Nascosti", "~temporaneo"), "nascosto");
+  fs.writeFileSync(path.join(filesDir, "File.txt"), "da eliminare");
+  const remove = source => request("/api/files?path=" + encodeURIComponent(source), "DELETE");
+  assert.equal((await remove("File.txt")).status, 200);
+  assert.equal(fs.existsSync(path.join(filesDir, "File.txt")), false);
+  assert.equal((await remove("Vuota")).status, 200);
+  assert.equal(fs.existsSync(path.join(filesDir, "Vuota")), false);
+  for (const folder of ["Piena", "Nascosti"]) {
+    const response = await remove(folder);
+    assert.equal(response.status, 409);
+    assert.match(await response.text(), /non è vuota/);
+  }
+  assert.equal((await remove("")).status, 400);
+  assert.equal((await remove("../fuori")).status, 400);
+  fs.symlinkSync(path.join(filesDir, "Piena"), path.join(filesDir, "Collegamento"), "junction");
+  assert.equal((await remove("Collegamento")).status, 400);
+  assert.equal((await request("/api/files/rename", "POST", { path: "Collegamento", name: "Link" })).status, 400);
+  assert.equal(fs.readFileSync(path.join(filesDir, "Piena", "note.txt"), "utf8"), "da conservare");
+  assert.equal(fs.readFileSync(path.join(filesDir, "Nascosti", "~temporaneo"), "utf8"), "nascosto");
 });

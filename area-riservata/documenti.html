@@ -195,6 +195,18 @@
         </div>
       </form>
     </dialog>
+    <dialog id="archive-rename-dialog" class="archive-dialog" aria-labelledby="archive-rename-title" aria-describedby="archive-rename-hint">
+      <form method="dialog">
+        <h2 id="archive-rename-title">Rinomina</h2>
+        <p id="archive-rename-hint">Il nome cambierà anche su OneDrive. Per i file conserva l’estensione, ad esempio .pdf. Le copie pubblicate sul sito non cambiano.</p>
+        <label for="archive-rename-name">Nuovo nome</label>
+        <input id="archive-rename-name" type="text" maxlength="128" required autofocus autocomplete="off" spellcheck="false" />
+        <div class="actions">
+          <button id="archive-rename-submit" value="rename">Salva nome</button>
+          <button id="archive-rename-cancel" value="" class="secondary" formnovalidate>Annulla</button>
+        </div>
+      </form>
+    </dialog>
     <script src="../config/site.js" defer></script>
     <script src="../assets/js/nas-nav.js" defer></script>
     <script src="../assets/js/nas-telemetry.js" defer></script>
