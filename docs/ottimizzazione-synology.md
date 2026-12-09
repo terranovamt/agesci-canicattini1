@@ -428,13 +428,16 @@ non sono state verificate da questo ambiente.
 
 La sessione personale usa cookie HttpOnly, Secure e SameSite=Strict e dura otto ore.
 L'applicazione non salva la password nello storage del browser. Il login mostra
-prima il codice censimento, ma mantiene il campo password abilitato nello stesso
-form, con `autocomplete="current-password"`, per i gestori che compilano anche i
-campi nascosti. **Continua** verifica solo il codice e conserva la password
-precompilata per il passo **Accedi**; al primo accesso la scarta per richiedere
-una nuova password e la conferma. Cambiare un codice gia' verificato azzera le
-credenziali. I gestori che non compilano campi nascosti possono compilarla quando
-appare al secondo passo. Il reset revoca tutte le sessioni della persona;
+codice censimento e password insieme, nello stesso form, con
+`autocomplete="username"` e `autocomplete="current-password"`: i gestori
+password non devono compilare campi nascosti, anche su iPhone.
+**Accedi** invia direttamente le credenziali all'API di login. La password
+provvisoria valida apre il passo per scegliere e confermare quella personale
+(`new-password`), senza creare prima una sessione. Cambiare il codice durante
+quel passo azzera le credenziali e richiede un nuovo accesso.
+Su iPhone il suggerimento del gestore puo' richiedere un tocco e Face ID:
+il sito non puo' forzare l'autorizzazione o le impostazioni di AutoFill.
+Il reset revoca tutte le sessioni della persona;
 il pubblico riconnette lo stream. Slide e PDF sono pubblici. Il limite di upload
 e' inferiore a 20 MiB. Non esporre il backend direttamente: si fida dell'IP
 inoltrato da Nginx. Non pubblicare questo branch NAS su GitHub Pages.

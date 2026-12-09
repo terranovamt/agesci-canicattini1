@@ -64,7 +64,8 @@ function fixture(file, css, scripts, user) {
     .replace(/<iframe\b[\s\S]*?<\/iframe>/g, (original) => (file === "index.html" ? "" : original))
     .replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, src) => {
       const source = path.normalize(path.join(path.dirname(file), src.split("?")[0])).replace(/\\/g, "/");
-      return scripts.includes(source) || source === "assets/js/shared/section-nav.js" ? "<script>" + read(source) + "</script>" : "";
+      return scripts.includes(source) || ["assets/js/shared/section-nav.js", "assets/js/shared/document-actions.js"].includes(source)
+        ? "<script>" + read(source) + "</script>" : "";
     })
     .replace(
       "</head>",
@@ -471,6 +472,13 @@ test("public documents and management work in a browser at all required widths",
           const originalFetch = win.fetch;
           const tick = () => new Promise(resolve => setTimeout(resolve, 5));
           const texts = selector => [...doc.querySelectorAll(selector)].map(node => node.textContent.trim());
+          const itemAction = (selector, action) => {
+            const row = doc.querySelector(selector);
+            row.querySelector('.document-menu-toggle').click();
+            const control = row.querySelector('[data-document-icon="' + action + '"]');
+            if (!control.checkVisibility()) throw new Error('Action hidden: ' + action);
+            control.click();
+          };
           const slotStates = () => [...doc.querySelectorAll('#preparatory-slots .slot')].map(slot =>
             slot.classList.contains('is-missing') ? 'missing' : slot.classList.contains('is-unknown') ? 'unknown' : 'ok');
           const saved = () => new Promise(resolve => {
@@ -486,7 +494,7 @@ test("public documents and management work in a browser at all required widths",
             publicWarning: doc.querySelector('#publish-destination').textContent,
             techSecondary: [...doc.querySelectorAll('#managed-documents .doc-tech')].every(details => !details.open),
             deleteDistinct: [...doc.querySelectorAll('#managed-documents .managed-document')].every(article =>
-              article.querySelectorAll('.danger').length === 1 && article.querySelector('.danger').textContent === 'Elimina') });
+              article.querySelectorAll('.danger').length === 1 && article.querySelector('.danger').dataset.documentIcon === 'delete') });
           doc.querySelector('#new-document').click();
           const input = doc.querySelector('#document-file');
           const transfer = new win.DataTransfer();
@@ -535,7 +543,7 @@ test("public documents and management work in a browser at all required widths",
           await uploaded;
           results.push({ uploaded: doc.querySelectorAll('#managed-documents .managed-document').length, posts,
             status: doc.querySelector('#documents-message').textContent, uploadedStates: slotStates() });
-          doc.querySelector('#managed-documents .managed-document[data-file="nuovo.pdf"] button').click();
+          itemAction('#managed-documents .managed-document[data-file="nuovo.pdf"]', 'edit');
           const yearBox = doc.querySelector('#document-year').getBoundingClientRect();
           const dateBox = doc.querySelector('#document-published-at').getBoundingClientRect();
           const assemblyYearBox = doc.querySelector('#document-assembly-year').getBoundingClientRect();
@@ -561,7 +569,7 @@ test("public documents and management work in a browser at all required widths",
           await edited;
           results.push({ edited: doc.querySelector('#managed-documents .managed-document[data-file="nuovo.pdf"] h3').textContent });
           const deleted = saved();
-          doc.querySelector('#managed-documents .managed-document[data-file="nuovo.pdf"] .danger').click();
+          itemAction('#managed-documents .managed-document[data-file="nuovo.pdf"]', 'delete');
           await deleted;
           results.push({ remaining: doc.querySelectorAll('#managed-documents .managed-document').length });
           win.fetch = async () => ({ ok: false, status: 503 });
@@ -579,7 +587,7 @@ test("public documents and management work in a browser at all required widths",
             prefillVisible: !doc.querySelector('#documents-edit-panel').hidden });
           win.fetch = originalFetch;
           await doc.querySelector('#reload-documents').onclick();
-          doc.querySelector('#managed-documents .managed-document button').click();
+          itemAction('#managed-documents .managed-document', 'edit');
           for (const [width, height] of [[1920, 1080], [1366, 768], [820, 1180], [1180, 820], [390, 844], [844, 390]]) {
             frame.style.width = width + 'px';
             frame.style.height = height + 'px';
@@ -924,6 +932,115 @@ test("public documents and management work in a browser at all required widths",
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+test("icon-only document menus keep editing, deletion and branch permissions", { skip: !chrome }, () => {
+  const dir = fs.mkdtempSync(path.join(__dirname, ".document-icons-"));
+  const page = fixture("area-riservata/documenti.html", "assets/css/gestione-documenti.css", [
+    "assets/js/documents-model.js", "assets/js/documents-store.js", "assets/js/gestione-documenti.js",
+  ], { admin: false, serviceBranch: "E/G" }).replace("</head>", `<script>
+    window.iconErrors = [];
+    addEventListener('error', event => iconErrors.push(event.message));
+    items.push({ file: "capi-lc.pdf", title: "Documento L/C", description: "Materiale L/C.",
+      year: 2026, publishedAt: "2026-01-01", category: "L/C" });
+  </script></head>`);
+  const html = `<!doctype html><meta charset="utf-8"><body><script>
+    (async () => {
+      const tick = () => new Promise(resolve => setTimeout(resolve, 20));
+      const until = async check => {
+        for (let attempt = 0; attempt < 200 && !check(); attempt++) await tick();
+        if (!check()) throw new Error('Timeout: ' + check);
+      };
+      const frame = document.createElement('iframe');
+      frame.style.height = '800px';
+      document.body.append(frame);
+      const loaded = new Promise(resolve => frame.onload = resolve);
+      frame.srcdoc = ${JSON.stringify(page).replace(/</g, "\\u003c")};
+      await loaded;
+      const doc = frame.contentDocument, win = frame.contentWindow;
+      const ready = () => doc.querySelector('#managed-documents').getAttribute('aria-busy') === 'false';
+      await until(ready);
+      doc.querySelector('#documents-category-filter').value = 'all';
+      doc.querySelector('#documents-category-filter').dispatchEvent(new win.Event('change'));
+      const row = file => [...doc.querySelectorAll('.managed-document')].find(row => row.dataset.file === file);
+      const open = async file => {
+        const trigger = row(file).querySelector('.document-menu-toggle');
+        trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+        await tick();
+        trigger.click();
+      };
+      const activate = async (file, name) => {
+        await open(file);
+        const control = row(file).querySelector('[data-document-icon="' + name + '"]');
+        if (!control.checkVisibility()) throw new Error('Hidden action: ' + name);
+        control.click();
+      };
+      const file = 'ConvocaAssemblea26.pdf';
+      const widths = [];
+      for (const width of [320, 390, 844, 1280, 1920]) {
+        frame.style.width = width + 'px';
+        await tick();
+        doc.querySelector('#documents-section-nav').dispatchEvent(new win.CustomEvent('section-select',
+          { detail: 'documents-library-panel' }));
+        await open(file);
+        const menu = row(file).querySelector('[role="menu"]'), box = menu.getBoundingClientRect();
+        widths.push({ width, fits: box.left >= 0 && box.right <= win.innerWidth &&
+          box.top >= 0 && box.bottom <= win.innerHeight && doc.documentElement.scrollWidth <= win.innerWidth,
+          icons: [...doc.querySelectorAll('[data-document-icon]')].every(control => !control.textContent.trim() &&
+            !!control.querySelector('svg[aria-hidden="true"]') && !!control.getAttribute('aria-label') &&
+            control.title === control.getAttribute('aria-label')),
+          touch: [...menu.children].every(control => control.getBoundingClientRect().width >= 44 &&
+            control.getBoundingClientRect().height >= 44),
+          actions: [...menu.children].map(control => control.dataset.documentIcon),
+          debug: { menu: box.toJSON(), style: menu.getAttribute('style'), hidden: menu.hidden,
+            viewport: win.innerWidth, height: doc.documentElement.clientHeight, pageWidth: doc.documentElement.scrollWidth,
+            overflowing: [...doc.querySelectorAll('main *')].filter(element => element.checkVisibility() &&
+              element.getBoundingClientRect().right > win.innerWidth).slice(0, 5)
+              .map(element => element.tagName + '#' + element.id + '.' + element.className) } });
+        menu.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      }
+      const restricted = [...row('capi-lc.pdf').querySelectorAll('[role="menuitem"]')]
+        .map(control => control.dataset.documentIcon);
+      const titleLink = row(file).querySelector('h3 a').getAttribute('href');
+      await activate(file, 'edit');
+      const editing = doc.querySelector('#current-file-link').textContent === file &&
+        doc.querySelector('#document-title').value === 'Convocazione assemblea 2026';
+      doc.querySelector('#document-title').value = 'Convocazione aggiornata';
+      doc.querySelector('#document-title').dispatchEvent(new win.Event('input', { bubbles: true }));
+      doc.querySelector('#document-form').requestSubmit();
+      await until(() => ready() && row(file).querySelector('h3').textContent === 'Convocazione aggiornata');
+      let question = '';
+      win.confirm = text => { question = text; return false; };
+      await activate(file, 'delete');
+      const cancelled = !!row(file);
+      win.confirm = () => true;
+      await activate(file, 'delete');
+      await until(() => ready() && !row(file));
+      doc.querySelector('#preparatory-slots [data-type="convocazione"] [data-document-icon="upload"]').click();
+      const assemblyUpload = doc.querySelector('#document-category').value === 'preparatory' &&
+        doc.querySelector('#document-assembly-type').value === 'convocazione';
+      doc.querySelector('#new-document').click();
+      const newDocument = !doc.querySelector('#document-title').value && doc.querySelector('#current-file').hidden;
+      const result = { widths, restricted, titleLink, editing, cancelled, question, assemblyUpload, newDocument, errors: win.iconErrors };
+      const out = document.createElement('pre'); out.id = 'results'; out.textContent = JSON.stringify([result]); document.body.append(out);
+    })().catch(error => { const out = document.createElement('pre'); out.id = 'error'; out.textContent = error.stack; document.body.append(out); });
+  </script>`;
+  try {
+    const [result] = runBrowser(dir, html);
+    assert.deepEqual(result.errors, []);
+    for (const { debug, ...layout } of result.widths)
+      assert.deepEqual(layout, { width: layout.width, fits: true, icons: true, touch: true,
+        actions: ["open", "edit", "delete"] }, JSON.stringify(debug));
+    assert.deepEqual(result.restricted, ["open"]);
+    assert.match(result.titleLink, /ConvocaAssemblea26\.pdf$/);
+    assert.equal(result.editing, true);
+    assert.equal(result.cancelled, true);
+    assert.match(result.question, /Eliminare definitivamente "Convocazione aggiornata"/);
+    assert.equal(result.assemblyUpload, true);
+    assert.equal(result.newDocument, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("shared archive offers only removal for published PDFs and waits for a verified index", { skip: !chrome }, () => {
   const dir = fs.mkdtempSync(path.join(__dirname, ".shared-archive-"));
   const page = fixture("area-riservata/documenti.html", "assets/css/gestione-documenti.css", [
@@ -955,7 +1072,7 @@ test("shared archive offers only removal for published PDFs and waits for a veri
       const doc = frame.contentDocument;
       const actions = () => Object.fromEntries([...doc.querySelectorAll('#archive-list .archive-item')]
         .map(row => [row.querySelector('.archive-name').textContent, [...row.querySelectorAll('button')]
-          .map(button => button.textContent).filter(text => ['Pubblica copia', 'Rimuovi pubblicato'].includes(text))]));
+          .map(button => button.dataset.documentIcon).filter(icon => ['publish', 'unpublish'].includes(icon))]));
       const ready = () => doc.querySelector('#managed-documents').getAttribute('aria-busy') === 'false' &&
         doc.querySelectorAll('#archive-list .archive-item').length === 3;
       await until(() => doc.querySelectorAll('#archive-list .archive-item').length === 3 &&
@@ -975,11 +1092,15 @@ test("shared archive offers only removal for published PDFs and waits for a veri
       const failed = { actions: actions(), message: doc.querySelector('#documents-message').textContent };
       doc.querySelector('#reload-documents').click();
       await frame.contentWindow.finishIndex();
-      await until(() => ready() && actions()['ConvocaAssemblea26.pdf'][0] === 'Rimuovi pubblicato');
+      await until(() => ready() && actions()['ConvocaAssemblea26.pdf'][0] === 'unpublish');
       let asked = '';
       frame.contentWindow.confirm = text => { asked = text; return true; };
-      [...doc.querySelectorAll('#archive-list button')].find(button => button.textContent === 'Rimuovi pubblicato').click();
-      await until(() => actions()['ConvocaAssemblea26.pdf'][0] === 'Pubblica copia');
+      doc.querySelector('[data-section-target="shared-archive-panel"]').click();
+      const remove = doc.querySelector('#archive-list [data-document-icon="unpublish"]');
+      remove.closest('.archive-item').querySelector('.document-menu-toggle').click();
+      if (!remove.checkVisibility()) throw new Error('Published copy removal is not visible');
+      remove.click();
+      await until(() => actions()['ConvocaAssemblea26.pdf'][0] === 'publish');
       const result = { initialLoading, before, loading, failed, after: actions(), asked,
         removed: !frame.contentWindow.eval('items').some(item => item.file === 'ConvocaAssemblea26.pdf'),
         message: doc.querySelector('#documents-message').textContent };
@@ -999,22 +1120,22 @@ test("shared archive offers only removal for published PDFs and waits for a veri
     assert.deepEqual(result.failed.actions, noActions);
     assert.match(result.failed.message, /Indice documenti NAS non disponibile/);
     assert.deepEqual(result.before, {
-      "ConvocaAssemblea26.pdf": ["Rimuovi pubblicato"],
+      "ConvocaAssemblea26.pdf": ["unpublish"],
       "Caccia L-C.pdf": [],
-      "Nuova proposta.pdf": ["Pubblica copia"],
+      "Nuova proposta.pdf": ["publish"],
     });
     assert.match(result.asked, /^Rimuovere dal sito "Convocazione assemblea 2026"\? Il file resta nell’archivio condiviso/);
     assert.equal(result.removed, true);
     assert.match(result.message, /Eliminato dal sito/);
     assert.deepEqual(result.after, {
-      "ConvocaAssemblea26.pdf": ["Pubblica copia"],
+      "ConvocaAssemblea26.pdf": ["publish"],
       "Caccia L-C.pdf": [],
-      "Nuova proposta.pdf": ["Pubblica copia"],
+      "Nuova proposta.pdf": ["publish"],
     });
     assert.deepEqual(result.emptyIndex, {
-      "ConvocaAssemblea26.pdf": ["Pubblica copia"],
-      "Caccia L-C.pdf": ["Pubblica copia"],
-      "Nuova proposta.pdf": ["Pubblica copia"],
+      "ConvocaAssemblea26.pdf": ["publish"],
+      "Caccia L-C.pdf": ["publish"],
+      "Nuova proposta.pdf": ["publish"],
     });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

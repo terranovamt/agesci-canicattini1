@@ -6,6 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const D = window.DOCUMENTS;
   const M = window.DOCUMENTS_MODEL;
+  const actionsUI = window.DOCUMENT_ACTIONS;
   const limitMiB = 20;
   const currentYear = new Date().getFullYear();
   const currentUser = window.NAS?.user || {};
@@ -99,6 +100,7 @@
   }
   function lock(value) {
     busy = value;
+    if (value) actionsUI.close();
     syncDisabled();
   }
   function showPanel(id) {
@@ -217,18 +219,18 @@
         const versions = repeatable ? 0 : available.filter((other) => M.assemblyType(other) === type).length - 1;
         if (versions > 0)
           slot.append(node("span", "slot-state", "+" + versions + (versions === 1 ? " versione" : " versioni") + " nell’elenco"));
-        slot.append(button("Modifica", "secondary",
-          "Modifica " + label + (repeatable ? ": " + item.title : " " + currentYear), () => startEdit(item)));
+        slot.append(actionsUI.icon(button("Modifica", "",
+          "Modifica " + label + (repeatable ? ": " + item.title : " " + currentYear), () => startEdit(item)), "edit"));
       } else {
         slot.classList.add("is-missing");
         slot.append(node("span", "slot-state", "Mancante"));
-        slot.append(button("Carica", "secondary", "Carica " + label + " " + currentYear, () => startNew(type)));
+        slot.append(actionsUI.icon(button("Carica", "", "Carica " + label + " " + currentYear, () => startNew(type)), "upload"));
       }
       list.append(slot);
       if (ready && repeatable && item && slots[index + 1]?.type !== type) {
         const add = node("li", "slot-add");
-        add.append(button("Aggiungi " + label.toLocaleLowerCase("it"), "secondary",
-          "Aggiungi un’altra " + label.toLocaleLowerCase("it") + " " + currentYear, () => startNew(type)));
+        add.append(actionsUI.icon(button("Aggiungi " + label.toLocaleLowerCase("it"), "",
+          "Aggiungi un’altra " + label.toLocaleLowerCase("it") + " " + currentYear, () => startNew(type)), "add"));
         list.append(add);
       }
     });
@@ -244,7 +246,13 @@
     const article = node("article", "managed-document");
     article.dataset.file = item.file;
     const main = node("div", "doc-main");
-    main.append(node("h3", "", item.title));
+    const title = node("h3");
+    const titleLink = node("a", "doc-title-link", item.title);
+    titleLink.href = pdfHref(item.file);
+    titleLink.target = "_blank";
+    titleLink.rel = "noopener";
+    title.append(titleLink);
+    main.append(title);
     const meta = node("p", "doc-meta");
     const category = M.categoryOf(item);
     meta.append(node("span", category === "preparatory" ? "chip chip-prep" : "chip chip-category",
@@ -280,22 +288,22 @@
     ].forEach(([term, value]) => facts.append(node("dt", "", term), node("dd", "", value)));
     tech.append(facts);
     main.append(tech);
-    const actions = node("div", "doc-actions");
-    const open = node("a", "doc-open", "Apri PDF");
+    const open = node("a", "", "Apri PDF");
     open.href = pdfHref(item.file);
     open.target = "_blank";
     open.rel = "noopener";
     open.setAttribute("aria-label", "Apri PDF " + item.title);
-    actions.append(open);
+    const actions = [actionsUI.icon(open, "open")];
     if (canManage(item))
-      actions.append(
-        button("Modifica", "secondary", "Modifica " + item.title, () => startEdit(item)),
-        button("Elimina", "danger", "Elimina " + item.title, () => remove(item)),
+      actions.push(
+        actionsUI.icon(button("Modifica", "", "Modifica " + item.title, () => startEdit(item)), "edit"),
+        actionsUI.icon(button("Elimina", "danger", "Elimina " + item.title, () => remove(item)), "delete"),
       );
-    article.append(main, actions);
+    article.append(main, actionsUI.menu(item.title, actions));
     return article;
   }
   function render() {
+    actionsUI.close();
     const list = $("managed-documents");
     const category = selectedCategory();
     const visibleItems = M.filterCategory(items, category);
@@ -318,7 +326,7 @@
       );
       list.append(box);
     } else if (!visibleItems.length) {
-      list.append(node("p", "state-empty", "Nessun PDF pubblicato. Usa “Nuovo documento” per caricare il primo."));
+      list.append(node("p", "state-empty", "Nessun PDF pubblicato. Usa l'icona + per caricare il primo."));
     } else visibleItems.forEach((item) => list.append(renderItem(item)));
     renderSlots();
     const files = loadState === "ready" ? items.map((item) => ({ file: item.file, removable: canManage(item) })) : [];

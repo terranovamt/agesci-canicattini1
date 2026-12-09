@@ -42,10 +42,6 @@ function load(authenticated = false, loginFailure = false) {
     AREA_DASHBOARD: { load() { calls.push("dashboard"); } },
     ACCESSO: {
       verificata: () => !!window.NAS.user,
-      async request(route, method, data) {
-        calls.push({ route, method, data });
-        return { firstAccess: false };
-      },
       async entra(password, code) {
         calls.push({ password, code });
         if (loginFailure) throw new Error("Credenziali non valide");
@@ -71,22 +67,18 @@ test("returning to the reserved area reuses the authenticated NAS session", () =
   assert.equal(t.get("esci").hidden, false);
 });
 
-test("a new login verifies the census code before authenticating", async () => {
+test("a new login submits census code and password together", async () => {
   const t = load();
   assert.equal(t.get("nas-login-form").hidden, false);
   assert.equal(t.get("riservata").hidden, true);
   const form = t.get("nas-login-form");
   t.get("census-code").value = "12345";
-  await form.onsubmit({ preventDefault() {} });
-  assert.equal(t.calls[0].route, "auth/status");
-  assert.equal(t.calls[0].method, "POST");
-  assert.equal(t.calls[0].data.code, "12345");
   assert.equal(t.get("password-fields").hidden, false);
   t.get("nas-password").value = "password";
   await form.onsubmit({ preventDefault() {} });
-  assert.equal(t.calls[1].password, "password");
-  assert.equal(t.calls[1].code, "12345");
-  assert.equal(t.calls[2], "dashboard");
+  assert.equal(t.calls[0].password, "password");
+  assert.equal(t.calls[0].code, "12345");
+  assert.equal(t.calls[1], "dashboard");
   assert.equal(t.get("login").hidden, true);
   assert.equal(t.get("riservata").hidden, false);
 });
@@ -95,7 +87,6 @@ test("failed NAS login reports an error without opening reserved tools", async (
   const t = load(false, true);
   t.get("census-code").value = "12345";
   const form = t.get("nas-login-form");
-  await form.onsubmit({ preventDefault() {} });
   t.get("nas-password").value = "wrong";
   await form.onsubmit({ preventDefault() {} });
   assert.equal(t.calls.includes("dashboard"), false);

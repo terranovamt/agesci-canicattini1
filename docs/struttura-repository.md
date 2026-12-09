@@ -137,6 +137,14 @@ bidirezionale la cartella OneDrive del gruppo sul NAS. Se `NAS_FILES_HOST_DIR`
 `server/shared-files.cjs` espone `/api/files`: elenco, ricerca per nome,
 apertura/download, caricamento fino a 100 MiB, nuove cartelle, spostamenti,
 rinomina, sostituzioni ed eliminazione per tutti i capi.
+Le righe mostrano nome e metadati; un solo **⋯** apre una barra di icone
+senza etichette visibili, con il cestino separato dalle altre azioni.
+Documenti pubblici e archivio usano lo stesso componente
+`assets/js/shared/document-actions.js`: ogni icona mantiene nome accessibile
+e suggerimento al passaggio del mouse. Anche gli strumenti degli elenchi e
+dell'assemblea sono a icone; moduli e conferme conservano il testo.
+Il menu supporta tastiera (frecce, Home/Fine, Esc e Tab),
+si chiude al clic esterno e resta entro lo schermo.
 **Elimina** richiede conferma ed elimina file o cartelle vuote; non cancella
 mai ricorsivamente. Anche i contenuti nascosti impediscono di eliminare una
 cartella. Il nome del file apre il documento, mentre **Scarica**

@@ -28,7 +28,7 @@
             <p id="documents-source" class="source-name">Sorgente: …</p>
             <p id="documents-message" role="status" aria-live="polite">Caricamento…</p>
           </div>
-          <button id="reload-documents" type="button" class="secondary">Ricarica</button>
+          <button id="reload-documents" type="button" data-document-icon="reload">Ricarica documenti</button>
         </section>
       </div>
       <div class="documents-workspace">
@@ -52,7 +52,7 @@
           </div>
           <div class="panel-head">
             <h2 id="library-heading">Documenti pubblici</h2>
-            <button id="new-document" type="button">Nuovo documento pubblico</button>
+            <button id="new-document" type="button" data-document-icon="add">Nuovo documento pubblico</button>
           </div>
           <section id="preparatory-section" class="preparatory" aria-labelledby="preparatory-heading">
             <h3 id="preparatory-heading">Documenti dell’assemblea <span id="preparatory-year"></span></h3>
@@ -152,16 +152,16 @@
               <h2 id="archive-heading">Archivio condiviso</h2>
               <p class="hint">Cartella OneDrive del gruppo sincronizzata sul NAS: visibile a tutti i capi. Le modifiche arrivano anche su OneDrive.</p>
             </div>
-            <div class="archive-actions">
-              <label class="button-like" for="archive-upload">Carica file</label>
+            <div class="archive-actions" role="group" aria-label="Aggiungi all’archivio">
+              <button id="archive-upload-button" type="button" data-document-icon="upload">Carica file</button>
               <input id="archive-upload" type="file" multiple hidden />
-              <button id="archive-new-folder" type="button" class="secondary">Nuova cartella</button>
+              <button id="archive-new-folder" type="button" data-document-icon="folder">Nuova cartella</button>
             </div>
           </div>
           <form id="archive-search" class="archive-search" role="search">
             <label for="archive-query" class="visually-hidden">Cerca nell’archivio</label>
             <input id="archive-query" type="search" placeholder="Cerca per nome in tutto l’archivio" maxlength="100" />
-            <button type="submit" class="secondary">Cerca</button>
+            <button type="submit" data-document-icon="search">Cerca nell’archivio</button>
           </form>
           <nav id="archive-breadcrumb" class="archive-breadcrumb" aria-label="Percorso"></nav>
           <p id="archive-status" role="status" aria-live="polite">Caricamento archivio…</p>
@@ -213,6 +213,7 @@
     <script src="../assets/js/shared/accesso.js" defer></script>
     <script src="../assets/js/documents-model.js" defer></script>
     <script src="../assets/js/documents-store.js" defer></script>
+    <script src="../assets/js/shared/document-actions.js" defer></script>
     <script src="../assets/js/gestione-documenti.js" defer></script>
     <script src="../assets/js/archivio-condiviso.js" defer></script>
     <script src="../assets/js/shared/section-nav.js" defer></script>

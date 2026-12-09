@@ -493,7 +493,7 @@ test("dashboard presents one operational layout without tabs or duplicate docume
   assert.equal((html.match(/href="documenti.html"/g) || []).length, 1);
 });
 
-function loginHarness({ firstAccess = false, admin = false, serviceBranch = "LC" } = {}) {
+function loginHarness({ admin = false, serviceBranch = "LC" } = {}) {
   const elements = new Map();
   const get = id => {
     if (!elements.has(id)) elements.set(id, {
@@ -513,17 +513,13 @@ function loginHarness({ firstAccess = false, admin = false, serviceBranch = "LC"
   get("accesso-stato").parent = get("nas-login-form");
   get("esci").hidden = get("riservata").hidden = true;
   const calls = [];
-  let releaseStatus, releaseLogin, loadCount = 0;
+  let releaseLogin, loadCount = 0;
   const access = {
     verificata: () => false,
-    request(route, method, data) {
-      calls.push({ route, method, data });
-      return new Promise(resolve => { releaseStatus = () => resolve({ firstAccess }); });
-    },
     entra(...args) {
       calls.push({ args });
       return new Promise((resolve, reject) => {
-        releaseLogin = error => error ? reject(new Error(error)) : resolve();
+        releaseLogin = (error, result) => error ? reject(new Error(error)) : resolve(result);
       });
     },
     esci: async () => { throw new Error("Server non raggiungibile"); },
@@ -536,35 +532,35 @@ function loginHarness({ firstAccess = false, admin = false, serviceBranch = "LC"
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/js/area-riservata.js"), "utf8"), {
     window, document: { getElementById: get }, location: { replace() {} },
   });
-  return { get, calls, status: () => releaseStatus(), login: error => releaseLogin(error), loads: () => loadCount };
+  return { get, calls, login: (error, result) => releaseLogin(error, result), loads: () => loadCount };
 }
 
 for (const firstAccess of [false, true]) {
   test(`NAS login keeps local feedback, password visibility and ${firstAccess ? "first access" : "password"} flow`, async () => {
-    const app = loginHarness({ firstAccess });
+    const app = loginHarness();
     const get = app.get, form = get("nas-login-form"), status = get("accesso-stato");
     assert.equal(status.parent, form);
     get("census-code").value = "1234567";
-    const check = form.onsubmit({ preventDefault() {} });
-    assert.equal(status.dataset.state, "pending");
-    assert.equal(form.attributes["aria-busy"], "true");
-    assert.equal(get("census-code").disabled, true);
-    app.status();
-    await check;
-    assert.equal(status.dataset.state, "");
-    assert.equal(status.textContent, "");
-    assert.equal(form.attributes["aria-busy"], "false");
+    if (firstAccess) {
+      get("nas-password").value = "Canicattini1";
+      const check = form.onsubmit({ preventDefault() {} });
+      app.login(null, { mustChange: true });
+      await check;
+      assert.equal(get("nas-password").focused, true);
+    }
     assert.equal(get("password-fields").hidden, false);
     assert.equal(get("confirmation-field").hidden, !firstAccess);
     assert.equal(get("nas-confirmation").required, firstAccess);
     assert.equal(get("nas-password").autocomplete, firstAccess ? "new-password" : "current-password");
-    assert.equal(get("nas-password").focused, true);
     get("nas-password").value = "Password1!";
     get("nas-confirmation").value = "Password1!";
     get("toggle-nas-password").onclick();
     assert.equal(get("nas-password").type, "text");
     const failure = form.onsubmit({ preventDefault() {} });
     assert.match(status.textContent, /Accesso in corso/);
+    assert.equal(status.dataset.state, "pending");
+    assert.equal(form.attributes["aria-busy"], "true");
+    assert.equal(get("census-code").disabled, true);
     app.login("Credenziali non valide");
     await failure;
     assert.equal(status.dataset.state, "error");
@@ -593,19 +589,20 @@ for (const firstAccess of [false, true]) {
 }
 
 test("changing census code clears password flow and feedback", async () => {
-  const app = loginHarness({ firstAccess: true });
+  const app = loginHarness();
   const get = app.get;
   get("census-code").value = "1234567";
+  get("nas-password").value = "Canicattini1";
   const pending = get("nas-login-form").onsubmit({ preventDefault() {} });
-  app.status();
+  app.login(null, { mustChange: true });
   await pending;
   get("nas-password").value = get("nas-confirmation").value = "Password1!";
   get("census-code").value = "1234568";
   get("census-code").oninput();
   assert.equal(get("accesso-stato").textContent, "");
-  assert.equal(get("password-fields").hidden, true);
+  assert.equal(get("password-fields").hidden, false);
   assert.equal(get("nas-password").disabled, false);
-  assert.equal(get("nas-password").required, false);
+  assert.equal(get("nas-password").required, true);
   assert.equal(get("nas-confirmation").disabled, true);
   assert.equal(get("nas-password").value, "");
 });
@@ -619,9 +616,7 @@ for (const role of [
   test(`verified NAS role admin=${role.admin}, branch=${role.serviceBranch || "none"} keeps its permitted tools`, async () => {
     const app = loginHarness(role);
     app.get("census-code").value = "1234567";
-    const check = app.get("nas-login-form").onsubmit({ preventDefault() {} });
-    app.status();
-    await check;
+    app.get("nas-password").value = "Password1!";
     const login = app.get("nas-login-form").onsubmit({ preventDefault() {} });
     app.login();
     await login;

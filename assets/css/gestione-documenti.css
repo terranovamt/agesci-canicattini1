@@ -62,16 +62,19 @@ button:disabled { opacity: .5; cursor: default }
 .slot-state { flex: 1 1 120px; color: var(--v2); font-size: 13px }
 .slot.is-missing .slot-state { color: var(--o-strong); font-weight: 700 }
 .slot.is-unknown .slot-state { font-style: italic }
-.slot button { margin-left: auto; padding: 8px 14px }
+.slot button { margin-left: auto }
 .slot-add { display: flex; justify-content: flex-end; padding: 0 4px }
-.slot-add button { padding: 8px 14px }
 
 .list-heading { margin-bottom: 4px }
 .count { color: var(--v2); font-weight: 400 }
-.managed-document { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--vl) }
+.managed-document { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: start; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid var(--vl) }
+/* Il menu aperto deve uscire dal contenimento della riga definito in theme.css. */
+.managed-document:has(.document-menu-toggle[aria-expanded="true"]) { content-visibility: visible }
 .managed-document:last-child { border-bottom: 0 }
 .managed-document.is-pending { opacity: .65 }
-.doc-main { flex: 1 1 320px; min-width: 0 }
+.doc-main { min-width: 0 }
+.doc-title-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none }
+.doc-title-link:hover { text-decoration: underline }
 .doc-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 }
 .chip { padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--v2); font-size: 12px; font-weight: 700 }
 .chip-category { background: #eee8f4; color: var(--v) }
@@ -83,18 +86,13 @@ button:disabled { opacity: .5; cursor: default }
 .doc-tech dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; font-size: 13px }
 .doc-tech dt { font-weight: 700 }
 .doc-tech dd { margin: 0; font-family: ui-monospace, monospace; overflow-wrap: anywhere }
-.doc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
-.doc-open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-weight: 700 }
-.doc-actions .danger { margin-left: 12px }
 .state-error { padding: 14px; border-left: 4px solid var(--r-strong); background: #fdeceb; color: var(--r-strong); overflow-wrap: anywhere }
 .state-error button { margin-top: 10px }
 .state-empty { padding: 14px 0; color: var(--v2) }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .shared-archive .panel-head > div:first-child { flex: 1 1 320px; min-width: 0 }
-.archive-actions { display: flex; flex-wrap: wrap; gap: 8px }
-.button-like { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 10px 16px; border-radius: var(--radius-md); background: var(--v); color: var(--w); font: 700 14px/1.4 system-ui, sans-serif; cursor: pointer }
-.button-like[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: none }
+.archive-actions { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--vl); border-radius: var(--radius-md) }
 .archive-search { display: flex; gap: 8px; margin-bottom: 12px }
 .archive-search input { flex: 1 }
 .archive-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-bottom: 4px; font-size: 14px }
@@ -110,7 +108,17 @@ button:disabled { opacity: .5; cursor: default }
 .archive-item.is-folder .archive-name { color: var(--v) }
 .archive-item.is-folder .archive-name::before { content: "📁" }
 .archive-meta { color: var(--v2); font-size: 13px }
-.archive-item .doc-actions button { min-height: 40px; padding: 6px 12px }
+#archive-list > .archive-item { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 12px; padding: 10px 8px }
+#archive-list > .archive-item:hover { background: var(--bg) }
+.archive-info { min-width: 0 }
+.archive-info .archive-name { width: 100%; font-size: 15px; line-height: 1.5 }
+.archive-info .archive-meta { display: block; padding-left: 28px; margin-top: 2px; overflow-wrap: anywhere }
+.document-icon-action { display: inline-flex; justify-content: center; align-items: center; flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--v); box-shadow: none; text-decoration: none }
+.document-icon-action svg { display: block; width: 22px; height: 22px; pointer-events: none }
+.document-icon-action:hover, .document-icon-action:focus-visible, .document-icon-action[aria-expanded="true"] { background: #eee8f4 }
+.document-action-menu { position: fixed; z-index: 1000; display: flex; width: max-content; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid var(--vl); border-radius: var(--radius-md); background: var(--w); box-shadow: 0 8px 28px #21163826 }
+.document-action-menu > .danger { margin-left: 6px; border-left: 1px solid var(--vl); border-radius: 0; background: transparent; box-shadow: none; color: var(--r-strong) }
+.document-action-menu > .danger:hover, .document-action-menu > .danger:focus-visible { background: #fdeceb }
 .archive-dialog { width: min(600px, calc(100% - 24px)); max-height: calc(100dvh - 32px); padding: 24px; border: 0; border-radius: var(--radius-lg); background: var(--w); color: var(--vd); box-shadow: var(--shadow-card); overflow: auto }
 .archive-dialog::backdrop { background: #21163899 }
 .archive-dialog p { margin-top: 12px; overflow-wrap: anywhere }
@@ -118,10 +126,6 @@ button:disabled { opacity: .5; cursor: default }
 .archive-dialog .archive-list { max-height: 35dvh; overflow: auto; margin-top: 12px }
 .archive-dialog .actions { position: sticky; bottom: -24px; margin-inline: -24px; padding: 12px 24px; background: var(--w); border-top: 1px solid var(--vl) }
 
-@media (min-width: 900px) {
-  .managed-document { flex-wrap: nowrap }
-  .doc-actions { flex: none; padding-top: 2px }
-}
 @media (min-width: 1100px) {
   .documents-workspace { grid-template-columns: minmax(0, 1.45fr) minmax(400px, 1fr); gap: 20px }
   #shared-archive-panel { grid-column: 1 / -1; order: -1 }
@@ -130,9 +134,6 @@ button:disabled { opacity: .5; cursor: default }
 }
 @media (min-width: 1100px) and (max-width: 1440px) {
   .doc-meta + .doc-description { -webkit-line-clamp: 1; line-clamp: 1 }
-  .managed-document { flex-wrap: wrap }
-  .doc-actions { width: 100% }
-  .doc-actions .danger { margin-left: auto }
 }
 @media (min-width: 761px) and (max-width: 1099px) {
   .documents-workspace { gap: 16px }
@@ -152,6 +153,4 @@ button:disabled { opacity: .5; cursor: default }
   input, textarea, select { font-size: 16px; padding: 9px }
   .actions button { flex: 1 1 auto; min-width: 0 }
   .slot-type { flex-basis: 100% }
-  .doc-actions { width: 100% }
-  .doc-actions .danger { margin-left: auto }
 }

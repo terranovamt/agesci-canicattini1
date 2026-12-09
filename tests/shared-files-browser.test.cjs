@@ -42,12 +42,36 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
     const rows = "[...document.querySelectorAll('#archive-list .archive-item')]";
     const itemRow = name => `${rows}.find(row => row.querySelector('.archive-name').textContent === ${JSON.stringify(name)})`;
     const ready = () => wait("document.getElementById('archive-list').getAttribute('aria-busy') === 'false'");
+    const openActions = async name => {
+      await page.evaluate(`(async () => {
+        const trigger = ${itemRow(name)}.querySelector('.document-menu-toggle');
+        trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (!trigger.checkVisibility() || trigger.disabled) throw new Error('Menu unavailable');
+        trigger.click();
+      })()`);
+      await wait(`${itemRow(name)}.querySelector('.document-menu-toggle').getAttribute('aria-expanded') === 'true'`);
+    };
+    const action = async (name, selector) => {
+      await openActions(name);
+      await page.evaluate(`{
+        const control = ${itemRow(name)}.querySelector(${JSON.stringify(selector)});
+        if (!control?.checkVisibility() || control.disabled) throw new Error('Action unavailable');
+        control.click();
+      }`);
+    };
+    const key = async value => {
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: value, code: value,
+        ...(value === "Enter" ? { text: "\r" } : {}),
+        windowsVirtualKeyCode: { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[value] });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: value, code: value });
+    };
     const startMove = async name => {
-      await page.evaluate(`${itemRow(name)}.querySelector('button[aria-label^="Sposta "]').click()`);
+      await action(name, 'button[aria-label^="Sposta "]');
       await wait("document.getElementById('archive-move-dialog').open && !document.getElementById('archive-move-status').textContent.includes('Caricamento')");
     };
     const rename = async (oldName, newName) => {
-      await page.evaluate(`${itemRow(oldName)}.querySelector('button[aria-label^="Rinomina "]').click()`);
+      await action(oldName, 'button[aria-label^="Rinomina "]');
       await wait("document.getElementById('archive-rename-dialog').open");
       await page.evaluate(`document.getElementById('archive-rename-name').value = ${JSON.stringify(newName)}`);
       await click("#archive-rename-submit");
@@ -85,9 +109,65 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
     await click('[data-section-target="shared-archive-panel"]');
     await ready();
     assert.equal(await page.evaluate("!!document.querySelector('#archive-list button.danger')"), true, "chiefs can delete");
+    await page.evaluate(`{
+      document.getElementById('archive-upload').addEventListener('click', event => {
+        event.preventDefault(); window.filePickerRequested = true;
+      }, { once: true });
+      document.getElementById('archive-upload-button').focus();
+    }`);
+    await key("Enter");
+    assert.equal(await page.evaluate("window.filePickerRequested"), true, "the upload icon works with the keyboard; focus: " +
+      await page.evaluate("document.activeElement.tagName + '#' + document.activeElement.id"));
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+      assert.equal(await page.evaluate(`${rows}.every(row => {
+        const visible = [...row.querySelectorAll('button,a')].filter(control => control.checkVisibility());
+        return visible.length === 2 && visible[1].classList.contains('document-menu-toggle') && !visible[1].textContent.trim();
+      })`), true, "only the name and dots are visible");
+      await openActions(filename);
+      assert.deepEqual(await page.evaluate(`(() => {
+        const menu = document.querySelector('.document-action-menu:not([hidden])'), rect = menu.getBoundingClientRect();
+        return { fits: rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight,
+          touch: [...menu.children].every(control => control.getBoundingClientRect().height >= 44 && control.getBoundingClientRect().width >= 44),
+          icons: [...menu.children].every(control => !control.textContent.trim() && !!control.querySelector('svg[aria-hidden="true"]') &&
+            !!control.getAttribute('aria-label') && control.title === control.getAttribute('aria-label')),
+          last: menu.lastElementChild.dataset.documentIcon, focused: document.activeElement.dataset.documentIcon,
+          pageFits: document.documentElement.scrollWidth <= innerWidth };
+      })()`), { fits: true, touch: true, icons: true, last: "delete", focused: "download", pageFits: true }, width + "px menu");
+      if (process.env.ARCHIVE_SCREENSHOTS) {
+        await fs.mkdir(process.env.ARCHIVE_SCREENSHOTS, { recursive: true });
+        const image = await page.send("Page.captureScreenshot", { format: "png" });
+        await fs.writeFile(path.join(process.env.ARCHIVE_SCREENSHOTS, `archive-${width}.png`), Buffer.from(image.data, "base64"));
+      }
+      await key("End");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "delete");
+      await key("Home");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "download");
+      await key("ArrowRight");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "edit");
+      await key("ArrowLeft");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "download");
+      await key("ArrowUp");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "delete");
+      await key("ArrowDown");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "download");
+      await key("Escape");
+      assert.equal(await page.evaluate(`${itemRow(filename)}.querySelector('.document-menu-toggle') === document.activeElement`), true);
+      assert.equal(await page.evaluate("!!document.querySelector('.document-action-menu:not([hidden])')"), false);
+      await key("ArrowDown");
+      assert.equal(await page.evaluate("document.activeElement.dataset.documentIcon"), "download");
+      await key("Tab");
+      assert.equal(await page.evaluate("!!document.querySelector('.document-action-menu:not([hidden])')"), false);
+      assert.equal(await page.evaluate("!!document.activeElement.closest('.document-action-menu')"), false);
+      await openActions("Vuota");
+      await page.evaluate(`${itemRow("Campo")}.querySelector('.document-menu-toggle').click()`);
+      assert.equal(await page.evaluate("document.querySelectorAll('.document-action-menu:not([hidden])').length"), 1);
+      await page.evaluate("document.getElementById('archive-status').click()");
+      assert.equal(await page.evaluate("!!document.querySelector('.document-action-menu:not([hidden])')"), false);
+    }
     await page.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
     assert.equal(await page.evaluate(`${itemRow(filename)}.querySelector('a[download]').download`), filename);
-    await page.evaluate(`${itemRow(filename)}.querySelector('a[download]').click()`);
+    await action(filename, "a[download]");
     let downloaded = false;
     for (let attempt = 0; attempt < 200; attempt++) {
       if ((await fs.readdir(downloads)).includes(filename)) { downloaded = true; break; }
@@ -175,7 +255,7 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
     await click("#archive-breadcrumb button");
     await ready();
 
-    await page.evaluate(`${itemRow("Nuovo.txt")}.querySelector('button[aria-label^="Rinomina "]').click()`);
+    await action("Nuovo.txt", 'button[aria-label^="Rinomina "]');
     await wait("document.getElementById('archive-rename-dialog').open");
     await dialogFits();
     assert.deepEqual(await page.evaluate(`(() => {
@@ -187,6 +267,8 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
     assert.equal(await page.evaluate("document.getElementById('archive-rename-dialog').open"), true);
     await click("#archive-rename-cancel");
     await ready();
+    assert.equal(await page.evaluate(`${itemRow("Nuovo.txt")}.querySelector('.document-menu-toggle') === document.activeElement`), true,
+      "cancel returns focus to the menu trigger, not " + await page.evaluate("document.activeElement.tagName + '#' + document.activeElement.id"));
     assert.equal(await fs.readFile(path.join(filesDir, "Nuovo.txt"), "utf8"), "nuovo");
     await rename("Nuovo.txt", "Documento.txt");
     await wait("document.getElementById('archive-conflict-dialog').open");
@@ -203,16 +285,16 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
     assert.equal(await fs.readFile(path.join(filesDir, "Archivio 2026", "Campo", "altro.txt"), "utf8"), "da conservare");
 
     await page.evaluate("window.confirm = text => { window.deleteConfirmation = text; return false; }");
-    await page.evaluate(`${itemRow("Documento.txt")}.querySelector('button.danger').click()`);
+    await action("Documento.txt", "button.danger");
     assert.equal(await fs.readFile(path.join(filesDir, "Documento.txt"), "utf8"), "nuovo");
     assert.match(await page.evaluate("window.deleteConfirmation"), /anche su OneDrive/);
     await page.evaluate("window.confirm = () => true");
     for (const name of ["Documento.txt", "Vuota"]) {
-      await page.evaluate(`${itemRow(name)}.querySelector('button.danger').click()`);
+      await action(name, "button.danger");
       await ready();
       assert.equal((await fs.readdir(filesDir)).includes(name), false);
     }
-    await page.evaluate(`${itemRow("Archivio 2026")}.querySelector('button.danger').click()`);
+    await action("Archivio 2026", "button.danger");
     await ready();
     assert.match(await page.evaluate("document.getElementById('archive-status').textContent"), /Non eliminato:.*non è vuota/);
     assert.equal(await fs.readFile(path.join(filesDir, "Archivio 2026", "Campo", "altro.txt"), "utf8"), "da conservare");

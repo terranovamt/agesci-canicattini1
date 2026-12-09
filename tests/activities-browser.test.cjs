@@ -647,9 +647,9 @@ test("E/G attendance groups show the patrol guidon and role badges without extra
   }
 });
 
-test("username-first login accepts combined autofill without exposing the password early", { skip: !chrome, timeout: 30000 }, async () => {
+test("combined login accepts autofill in one submit and preserves mandatory password setup", { skip: !chrome, timeout: 30000 }, async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-login-autofill-"));
-  const app = await startNasDev({ basePath: "/agesci-canicattini1" });
+  const app = await startNasDev({ basePath: "/agesci-canicattini1", censusCodes: "7654321" });
   let page;
   try {
     page = await browser(directory);
@@ -660,15 +660,28 @@ test("username-first login accepts combined autofill without exposing the passwo
       }
       throw new Error("Timed out waiting for: " + expression);
     };
-    for (const order of ["username-first", "password-first", "without-events", "manual"]) {
+    const orders = ["username-first", "password-first", "without-events", "manual"];
+    for (const [width, order] of [390, 1280].flatMap(width => orders.map(order => [width, order]))) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 500 });
       await page.send("Page.navigate", { url: app.origin + "/agesci-canicattini1/area-riservata/" });
       await wait("document.readyState === 'complete' && !!window.ACCESSO && !document.getElementById('nas-login-form').hidden");
       assert.deepEqual(await page.evaluate(`(() => {
         const password = document.getElementById('nas-password');
         return { visible: password.checkVisibility(), disabled: password.disabled,
           required: password.required, method: password.form.method };
-      })()`), { visible: false, disabled: false, required: false, method: "post" });
+      })()`), { visible: true, disabled: false, required: true, method: "post" });
+      if (order === "username-first" && process.env.ACTIVITIES_SCREENSHOTS) {
+        await fs.mkdir(process.env.ACTIVITIES_SCREENSHOTS, { recursive: true });
+        const image = await page.send("Page.captureScreenshot", { format: "png" });
+        await fs.writeFile(path.join(process.env.ACTIVITIES_SCREENSHOTS, `login-${width}.png`), Buffer.from(image.data, "base64"));
+      }
       await page.evaluate(`{
+        window.authRequests = [];
+        const fetch = window.fetch;
+        window.fetch = (url, options) => {
+          if (url.includes('/api/auth/')) window.authRequests.push(url.split('/api/')[1]);
+          return fetch(url, options);
+        };
         const code = document.getElementById('census-code'), password = document.getElementById('nas-password');
         if (${JSON.stringify(order)} === 'password-first') password.value = ${JSON.stringify(app.password)};
         code.value = '23816938';
@@ -677,21 +690,49 @@ test("username-first login accepts combined autofill without exposing the passwo
         if (${JSON.stringify(order)} !== 'without-events') code.dispatchEvent(new Event('input', { bubbles: true }));
         document.querySelector('#nas-login-form button[type=submit]').click();
       }`);
-      await wait("!document.getElementById('password-fields').hidden && !document.getElementById('census-code').disabled");
-      assert.equal(await page.evaluate("document.getElementById('nas-password').value"),
-        order === "manual" ? "" : app.password);
-      assert.equal(await page.evaluate("document.getElementById('riservata').hidden"), true);
       if (order === "manual") {
-        await page.evaluate("document.querySelector('#nas-login-form button[type=submit]').click()");
         assert.equal(await page.evaluate("document.getElementById('nas-password').validity.valueMissing"), true);
         assert.equal(await page.evaluate("document.getElementById('riservata').hidden"), true);
-        await page.evaluate(`document.getElementById('nas-password').value = ${JSON.stringify(app.password)}`);
+        assert.deepEqual(await page.evaluate("window.authRequests"), []);
+        await page.evaluate(`{
+          document.getElementById('nas-password').value = ${JSON.stringify(app.password)};
+          document.querySelector('#nas-login-form button[type=submit]').click();
+        }`);
       }
-      await page.evaluate("document.querySelector('#nas-login-form button[type=submit]').click()");
       await wait("!document.getElementById('riservata').hidden");
+      assert.deepEqual(await page.evaluate("window.authRequests"), ["auth/login"]);
       assert.equal(await page.evaluate("document.getElementById('nas-password').value"), "");
       await page.evaluate("ACCESSO.esci()");
     }
+    await page.send("Page.navigate", { url: app.origin + "/agesci-canicattini1/area-riservata/" });
+    await wait("document.readyState === 'complete' && !!window.ACCESSO && !document.getElementById('nas-login-form').hidden");
+    await page.evaluate(`{
+      document.getElementById('census-code').value = '7654321';
+      document.getElementById('nas-password').value = 'Canicattini1';
+      document.querySelector('#nas-login-form button[type=submit]').click();
+    }`);
+    await wait("!document.getElementById('confirmation-field').hidden");
+    assert.deepEqual(await page.evaluate(`({
+      authenticated: ACCESSO.verificata(), hidden: document.getElementById('riservata').hidden,
+      password: document.getElementById('nas-password').value,
+      autocomplete: document.getElementById('nas-password').autocomplete,
+      required: document.getElementById('nas-confirmation').required
+    })`), { authenticated: false, hidden: true, password: "", autocomplete: "new-password", required: true });
+    await page.evaluate(`{
+      document.getElementById('nas-password').value = 'Password-personale1!';
+      document.getElementById('nas-confirmation').value = 'Diversa1!';
+      document.querySelector('#nas-login-form button[type=submit]').click();
+    }`);
+    await wait("document.getElementById('accesso-stato').dataset.state === 'error'");
+    assert.match(await page.evaluate("document.getElementById('accesso-stato').textContent"), /non coincidono/);
+    assert.equal(await page.evaluate("document.getElementById('nas-password').value"), "Password-personale1!");
+    await page.evaluate(`{
+      document.getElementById('nas-confirmation').value = 'Password-personale1!';
+      document.querySelector('#nas-login-form button[type=submit]').click();
+    }`);
+    await wait("!document.getElementById('riservata').hidden");
+    assert.equal(await page.evaluate("ACCESSO.verificata()"), true);
+    assert.equal(await page.evaluate("document.getElementById('nas-password').value"), "");
     assert.deepEqual(page.errors, []);
   } finally {
     if (page) await page.stop();
@@ -775,8 +816,6 @@ test("login autofill, education dates, activities and progression work on four s
       await wait("!document.getElementById('nas-login-form').hidden");
       await fill("#census-code", "23816938");
       await shot(label + "-01-login-codice");
-      await click('#nas-login-form button[type="submit"]');
-      await wait("!document.getElementById('password-fields').hidden && !document.getElementById('census-code').disabled");
       await fill("#nas-password", app.password);
       await fill("#census-code", "23816938");
       assert.equal(await page.evaluate("document.getElementById('password-fields').hidden"), false, "same-code autofill must not reset");
@@ -1285,10 +1324,11 @@ test("login autofill, education dates, activities and progression work on four s
       // Capture the first-access layout without creating or changing any credentials.
       await page.evaluate("window.ACCESSO.esci()"); await go("");
       await page.evaluate(`{
-        const original = window.ACCESSO.request;
-        window.ACCESSO.request = (route,...args) => route === 'auth/status' ? Promise.resolve({firstAccess:true}) : original(route,...args);
+        window.ACCESSO.entra = async () => ({ mustChange: true });
       }`);
-      await fill("#census-code", "7654321"); await click('#nas-login-form button[type=submit]');
+      await fill("#census-code", "7654321");
+      await fill("#nas-password", "Canicattini1");
+      await click('#nas-login-form button[type=submit]');
       await wait("!document.getElementById('confirmation-field').hidden");
       await shot(label + "-11-primo-accesso");
       assert.deepEqual(page.errors, [], label + ": browser exceptions");

@@ -23,7 +23,7 @@
     const fields = document.getElementById('password-fields');
     const repeat = document.getElementById('confirmation-field');
     const button = form.querySelector('button[type="submit"]');
-    let checkedCode = '';
+    let changingCode = '';
     let temporary;
     function visibilityLabel(input, visible) {
       return (visible ? 'Nascondi ' : 'Mostra ') +
@@ -45,24 +45,29 @@
     togglePassword.onclick = () => toggleVisibility(password, togglePassword);
     toggleConfirmation.onclick = () => toggleVisibility(confirmation, toggleConfirmation);
     form.hidden = false;
-    function resetFields() {
-      checkedCode = '';
+    function resetFields(clear = true) {
+      changingCode = '';
       temporary = undefined;
       password.removeAttribute('pattern');
       password.minLength = 1;
       password.autocomplete = 'current-password';
       password.title = '';
-      password.required = confirmation.required = false;
-      fields.hidden = repeat.hidden = true;
-      password.disabled = false;
-      confirmation.disabled = togglePassword.disabled = toggleConfirmation.disabled = true;
-      password.value = confirmation.value = '';
+      password.required = true;
+      confirmation.required = false;
+      fields.hidden = false;
+      repeat.hidden = true;
+      password.disabled = togglePassword.disabled = false;
+      confirmation.disabled = toggleConfirmation.disabled = true;
+      if (clear) password.value = confirmation.value = '';
       conceal(password, togglePassword);
       conceal(confirmation, toggleConfirmation);
       form.querySelector('label[for="nas-password"]').textContent = 'Password';
-      button.textContent = 'Continua';
+      button.textContent = 'Accedi';
     }
+    resetFields(false);
     function showTools() {
+      temporary = undefined;
+      changingCode = '';
       password.value = confirmation.value = '';
       document.getElementById('login').hidden = true;
       document.getElementById('riservata').hidden = false;
@@ -71,66 +76,47 @@
       window.AREA_DASHBOARD.load();
     }
     code.oninput = () => {
-      // L'autofill iniziale puo compilare entrambi i campi prima di emettere input sul codice.
-      if (code.value.trim() === checkedCode) return;
-      if (checkedCode) resetFields();
+      if (button.disabled) return;
+      // Non cancellare la coppia compilata dal gestore; il cambio password resta legato al codice verificato.
+      if (changingCode && code.value.trim() !== changingCode) resetFields();
       loginFeedback(form, '', '');
     };
     form.onsubmit = async e => {
       e.preventDefault();
       if (button.disabled) return;
+      const submittedCode = code.value.trim();
+      if (changingCode && submittedCode !== changingCode) {
+        resetFields();
+        loginFeedback(form, 'error', 'Codice cambiato: inserisci la password del nuovo account.', password);
+        return;
+      }
       button.disabled = code.disabled = true;
-      loginFeedback(form, 'pending', checkedCode ? 'Accesso in corso…' : 'Verifica del codice in corso…');
+      loginFeedback(form, 'pending', 'Accesso in corso…');
       try {
-        if (!checkedCode) {
-          const submittedCode = code.value.trim();
-          const result = await A.request('auth/status', 'POST', { code: submittedCode });
-          checkedCode = submittedCode;
-          fields.hidden = false;
-          password.disabled = false;
-          password.required = true;
-          togglePassword.disabled = false;
-          repeat.hidden = !result.firstAccess;
-          confirmation.disabled = toggleConfirmation.disabled = !result.firstAccess;
-          confirmation.required = result.firstAccess;
-          password.minLength = result.firstAccess ? 8 : 1;
-          if (result.firstAccess) {
-            password.value = confirmation.value = '';
-            password.pattern = '(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,128}';
-          } else
-            password.removeAttribute('pattern');
-          password.title = result.firstAccess ? 'Almeno 8 caratteri, una maiuscola, una minuscola, un numero e un carattere speciale, come @' : '';
-          password.autocomplete = result.firstAccess ? 'new-password' : 'current-password';
-          button.textContent = result.firstAccess ? 'Imposta password e accedi' : 'Accedi';
-          form.querySelector('label[for="nas-password"]').textContent = result.firstAccess ? 'Scegli una password' : 'Password';
+        const changing = !!changingCode;
+        const typed = password.value;
+        const result = await A.entra(typed, submittedCode, changing ? confirmation.value : undefined, changing ? temporary : undefined);
+        password.value = confirmation.value = '';
+        conceal(password, togglePassword);
+        conceal(confirmation, toggleConfirmation);
+        if (result && result.mustChange) {
+          temporary = typed;
+          changingCode = submittedCode;
+          repeat.hidden = false;
+          confirmation.disabled = toggleConfirmation.disabled = false;
+          confirmation.required = true;
+          password.minLength = 8;
+          password.pattern = '(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,128}';
+          password.title = 'Almeno 8 caratteri, una maiuscola, una minuscola, un numero e un carattere speciale, come @';
+          password.autocomplete = 'new-password';
+          button.textContent = 'Imposta password e accedi';
+          form.querySelector('label[for="nas-password"]').textContent = 'Scegli una nuova password';
           loginFeedback(form, '', '');
           password.focus();
-        } else {
-          const changing = !confirmation.disabled;
-          const typed = password.value;
-          const result = await A.entra(password.value, checkedCode, changing ? confirmation.value : undefined, changing ? temporary : undefined);
-          password.value = confirmation.value = '';
-          conceal(password, togglePassword);
-          conceal(confirmation, toggleConfirmation);
-          if (result && result.mustChange) {
-            // Password provvisoria corretta: nessuna sessione finché non ne viene scelta una personale.
-            temporary = typed;
-            repeat.hidden = false;
-            confirmation.disabled = toggleConfirmation.disabled = false;
-            confirmation.required = true;
-            password.minLength = 8;
-            password.pattern = '(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\\s]).{8,128}';
-            password.title = 'Almeno 8 caratteri, una maiuscola, una minuscola, un numero e un carattere speciale, come @';
-            password.autocomplete = 'new-password';
-            button.textContent = 'Imposta password e accedi';
-            form.querySelector('label[for="nas-password"]').textContent = 'Scegli una nuova password';
-            loginFeedback(form, '', '');
-            password.focus();
-          } else showTools();
-        }
+        } else showTools();
       } catch (error) {
         const mismatch = !confirmation.disabled && password.value !== confirmation.value;
-        const target = !checkedCode ? code : mismatch ? confirmation : password;
+        const target = mismatch ? confirmation : password;
         if (!mismatch) password.value = confirmation.value = '';
         conceal(password, togglePassword);
         conceal(confirmation, toggleConfirmation);

@@ -43,7 +43,7 @@ test('NAS expired sessions and failed requests are explicit errors', async () =>
   assert.equal(c.window.ACCESSO.verificata(), false);
 });
 
-function loginPage(firstAccess) {
+function loginPage(mustChange) {
   const elements = new Map(), calls = [];
   const get = id => {
     if (!elements.has(id)) elements.set(id, {
@@ -64,8 +64,11 @@ function loginPage(firstAccess) {
       AREA_DASHBOARD: { load() { calls.push(['dashboard']) } },
       ACCESSO: {
         verificata: () => false,
-        request: async (...args) => { calls.push(args); return { firstAccess } },
-        entra: async (...args) => { calls.push(['login', ...args]); c.window.NAS.user = { admin: false } },
+        entra: async (...args) => {
+          calls.push(['login', ...args]);
+          if (mustChange && args[2] === undefined) return { mustChange: true };
+          c.window.NAS.user = { admin: false };
+        },
         esci: async () => {}
       }
     }
@@ -74,13 +77,16 @@ function loginPage(firstAccess) {
   return { get, calls };
 }
 
-test('NAS first access shows password and required confirmation only after code lookup', async () => {
+test('NAS first access requires a verified temporary password before choosing a personal one', async () => {
   const t = loginPage(true);
   assert.equal(t.get('nas-login-form').hidden, false);
   assert.equal(t.get('login-form').hidden, true);
-  assert.equal(t.get('password-fields').hidden, true);
+  assert.equal(t.get('password-fields').hidden, false);
   t.get('census-code').value = '7654321';
+  t.get('nas-password').value = 'Canicattini1';
   await t.get('nas-login-form').onsubmit({ preventDefault() {} });
+  assert.deepEqual(t.calls, [['login', 'Canicattini1', '7654321', undefined, undefined]]);
+  assert.equal(t.get('riservata').hidden, true);
   assert.equal(t.get('password-fields').hidden, false);
   assert.equal(t.get('confirmation-field').hidden, false);
   assert.equal(t.get('nas-confirmation').required, true);
@@ -108,30 +114,24 @@ test('NAS first access shows password and required confirmation only after code 
   assert.equal(t.get('nas-password').autocomplete, 'new-password');
   t.get('nas-password').value = t.get('nas-confirmation').value = 'A-long-password!';
   await t.get('nas-login-form').onsubmit({ preventDefault() {} });
-  assert.deepEqual(t.calls[1], ['login', 'A-long-password!', '7654321', 'A-long-password!', undefined]);
+  assert.deepEqual(t.calls[1], ['login', 'A-long-password!', '7654321', 'A-long-password!', 'Canicattini1']);
   assert.equal(t.get('riservata').hidden, false);
   assert.equal(t.get('nas-password').value, '');
   assert.equal(t.get('nas-password').type, 'password');
 });
 
-test('NAS returning access shows only password; changing code clears both credentials', async () => {
+test('NAS returning access submits the current code without requiring input events', async () => {
   const t = loginPage(false);
-  t.get('census-code').value = '7654321';
-  await t.get('nas-login-form').onsubmit({ preventDefault() {} });
   assert.equal(t.get('confirmation-field').hidden, true);
   assert.equal(t.get('nas-confirmation').disabled, true);
   assert.equal(t.get('toggle-nas-confirmation').disabled, true);
   assert.equal(t.get('nas-password').autocomplete, 'current-password');
   assert.equal(t.get('nas-password').pattern, undefined);
   t.get('nas-password').value = 'A-long-password!';
+  t.get('census-code').value = '7654321';
   t.get('census-code').value = '7654322';
-  t.get('census-code').oninput();
-  assert.equal(t.get('password-fields').hidden, true);
-  assert.equal(t.get('nas-password').value, '');
-  assert.equal(t.get('nas-password').type, 'password');
-  assert.equal(t.get('toggle-nas-password').disabled, true);
   await t.get('nas-login-form').onsubmit({ preventDefault() {} });
-  assert.equal(t.calls[1][0], 'auth/status');
+  assert.deepEqual(t.calls[0], ['login', 'A-long-password!', '7654322', undefined, undefined]);
 });
 
 for (const firstAccess of [false, true]) {
@@ -139,15 +139,18 @@ for (const firstAccess of [false, true]) {
     const t = loginPage(firstAccess);
     t.get('nas-login-form-submit').disabled = false;
     t.get('census-code').value = '7654321';
-    await t.get('nas-login-form').onsubmit({ preventDefault() {} });
+    if (firstAccess) {
+      t.get('nas-password').value = 'Canicattini1';
+      await t.get('nas-login-form').onsubmit({ preventDefault() {} });
+    }
     t.get('nas-password').value = 'Autofill-password1!';
     if (firstAccess) t.get('nas-confirmation').value = 'Autofill-password1!';
     t.get('census-code').oninput();
     assert.equal(t.get('password-fields').hidden, false);
     assert.equal(t.get('nas-password').value, 'Autofill-password1!');
     await t.get('nas-login-form').onsubmit({ preventDefault() {} });
-    assert.deepEqual(t.calls[1], ['login', 'Autofill-password1!', '7654321',
-      firstAccess ? 'Autofill-password1!' : undefined, undefined]);
+    assert.deepEqual(t.calls[firstAccess ? 1 : 0], ['login', 'Autofill-password1!', '7654321',
+      firstAccess ? 'Autofill-password1!' : undefined, firstAccess ? 'Canicattini1' : undefined]);
     assert.equal(t.get('riservata').hidden, false);
   });
 }
@@ -161,38 +164,39 @@ for (const order of ['username-first', 'password-first', 'without-events']) {
     if (order !== 'without-events') code.oninput();
     if (order !== 'password-first') password.value = 'Autofill-password1!';
     if (order !== 'without-events') code.oninput();
-    assert.equal(t.get('password-fields').hidden, true);
+    assert.equal(t.get('password-fields').hidden, false);
     assert.equal(password.value, 'Autofill-password1!');
     await t.get('nas-login-form').onsubmit({ preventDefault() {} });
-    assert.equal(t.calls.length, 1, 'Continue only checks the code, without logging in');
-    assert.deepEqual(JSON.parse(JSON.stringify(t.calls[0])), ['auth/status', 'POST', { code: '7654321' }]);
-    assert.equal(password.value, 'Autofill-password1!');
+    assert.equal(t.calls.length, 2, 'one submit logs in and loads the dashboard');
     assert.equal(password.required, true);
-    await t.get('nas-login-form').onsubmit({ preventDefault() {} });
-    assert.deepEqual(t.calls[1], ['login', 'Autofill-password1!', '7654321', undefined, undefined]);
+    assert.deepEqual(t.calls[0], ['login', 'Autofill-password1!', '7654321', undefined, undefined]);
     assert.equal(password.value, '', 'the password is cleared after login');
   });
 }
 
-test('NAS first access discards a stored password and resets autofill semantics when the code changes', async () => {
-  const t = loginPage(true);
-  t.get('census-code').value = '7654321';
-  t.get('nas-password').value = 'Old-saved-password1!';
-  await t.get('nas-login-form').onsubmit({ preventDefault() {} });
-  assert.equal(t.get('nas-password').value, '');
-  assert.equal(t.get('nas-password').autocomplete, 'new-password');
-  assert.equal(t.get('nas-password').required, true);
-  assert.equal(t.get('nas-confirmation').required, true);
-  t.get('nas-password').value = t.get('nas-confirmation').value = 'New-password1!';
-  t.get('census-code').value = '7654322';
-  t.get('census-code').oninput();
-  assert.equal(t.get('nas-password').value, '');
-  assert.equal(t.get('nas-password').disabled, false);
-  assert.equal(t.get('nas-password').required, false);
-  assert.equal(t.get('nas-password').autocomplete, 'current-password');
-  assert.equal(t.get('nas-confirmation').required, false);
-  assert.equal(t.get('nas-confirmation').disabled, true);
-});
+for (const withEvent of [true, false]) {
+  test(`NAS changing the code during password setup clears credentials (input event: ${withEvent})`, async () => {
+    const t = loginPage(true);
+    t.get('census-code').value = '7654321';
+    t.get('nas-password').value = 'Canicattini1';
+    await t.get('nas-login-form').onsubmit({ preventDefault() {} });
+    assert.equal(t.get('nas-password').value, '');
+    assert.equal(t.get('nas-password').autocomplete, 'new-password');
+    assert.equal(t.get('nas-password').required, true);
+    assert.equal(t.get('nas-confirmation').required, true);
+    t.get('nas-password').value = t.get('nas-confirmation').value = 'New-password1!';
+    t.get('census-code').value = '7654322';
+    if (withEvent) t.get('census-code').oninput();
+    else await t.get('nas-login-form').onsubmit({ preventDefault() {} });
+    assert.equal(t.calls.length, 1, 'never use a verified temporary password with another account');
+    assert.equal(t.get('nas-password').value, '');
+    assert.equal(t.get('nas-password').disabled, false);
+    assert.equal(t.get('nas-password').required, true);
+    assert.equal(t.get('nas-password').autocomplete, 'current-password');
+    assert.equal(t.get('nas-confirmation').required, false);
+    assert.equal(t.get('nas-confirmation').disabled, true);
+  });
+}
 
 test('NAS login validates census codes and access management exposes no account-creation form', () => {
   const login = fs.readFileSync(path.join(__dirname, '../area-riservata/index.html'), 'utf8');

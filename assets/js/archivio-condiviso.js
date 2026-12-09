@@ -1,6 +1,7 @@
 (function () {
   if (!window.ACCESSO?.verificata()) return;
   const $ = (id) => document.getElementById(id);
+  const actionsUI = window.DOCUMENT_ACTIONS;
   const panel = $("shared-archive-panel");
   const navButton = document.querySelector('[data-section-target="shared-archive-panel"]');
   const api = (route) => (window.NAS.basePath || "") + "/api/files" + route;
@@ -34,10 +35,10 @@
   }
   function lock(value) {
     busy = value;
+    if (value) actionsUI.close();
     panel.querySelectorAll("input,button").forEach((element) => {
       element.disabled = value;
     });
-    panel.querySelector('label[for="archive-upload"]').setAttribute("aria-disabled", String(value));
     $("archive-list").setAttribute("aria-busy", String(value));
   }
   async function request(route, options) {
@@ -83,30 +84,35 @@
     if (searching && path.includes("/")) meta.push(path.slice(0, path.lastIndexOf("/")));
     if (item.type === "file") meta.push(formatSize(item.size));
     if (item.modified) meta.push(formatDate(item.modified));
-    li.append(main, node("span", "archive-meta", meta.join(" · ")));
-    const actions = node("div", "doc-actions");
+    const info = node("div", "archive-info");
+    info.append(main, node("span", "archive-meta", meta.join(" · ")));
+    li.append(info);
+    const actions = [];
     if (item.type === "file") {
-      const download = Object.assign(node("a", "doc-open", "Scarica"), { href: href(path, true), download: item.name });
+      const download = Object.assign(node("a", "", "Scarica"), { href: href(path, true), download: item.name });
       download.setAttribute("aria-label", "Scarica " + item.name);
-      actions.append(download);
+      actions.push(actionsUI.icon(download, "download"));
+    }
+    actions.push(actionsUI.icon(button("Rinomina", "", "Rinomina " + item.name, () => rename(item, path)), "edit"));
+    actions.push(actionsUI.icon(button("Sposta", "", "Sposta " + item.name, () => move(item, path)), "move"));
+    if (item.type === "file") {
       if (publishedReady && /\.pdf$/i.test(item.name) && document.getElementById("document-form")) {
         if (published.has(item.name)) {
           if (published.get(item.name))
-            actions.append(button("Rimuovi pubblicato", "secondary", "Rimuovi dal sito la copia pubblicata di " + item.name, () =>
-              document.dispatchEvent(new CustomEvent("documents:unpublish-file", { detail: { file: item.name } }))));
+            actions.push(actionsUI.icon(button("Rimuovi pubblicato", "", "Rimuovi dal sito la copia pubblicata di " + item.name, () =>
+              document.dispatchEvent(new CustomEvent("documents:unpublish-file", { detail: { file: item.name } }))), "unpublish"));
         } else if (item.size < publishLimit)
-          actions.append(button("Pubblica copia", "secondary", "Pubblica una copia di " + item.name + " nei documenti del sito", () => publishCopy(item, path)));
+          actions.push(actionsUI.icon(button("Pubblica copia", "", "Pubblica una copia di " + item.name + " nei documenti del sito", () => publishCopy(item, path)), "publish"));
       }
     }
-    actions.append(button("Rinomina", "secondary", "Rinomina " + item.name, () => rename(item, path)));
-    actions.append(button("Sposta", "secondary", "Sposta " + item.name, () => move(item, path)));
     if (canDelete)
-      actions.append(button("Elimina", "danger", "Elimina " + item.name, () => remove(item, path)));
-    li.append(actions);
+      actions.push(actionsUI.icon(button("Elimina", "danger", "Elimina " + item.name, () => remove(item, path)), "delete"));
+    li.append(actionsUI.menu(item.name, actions));
     return li;
   }
 
   function render(entries, base) {
+    actionsUI.close();
     shown = [entries, base];
     breadcrumb();
     $("archive-list").replaceChildren(...entries.map((item) => row(item, item.path || join(base, item.name))));
@@ -406,6 +412,7 @@
     event.target.value = "";
     upload(files);
   };
+  $("archive-upload-button").onclick = () => $("archive-upload").click();
   $("archive-new-folder").onclick = newFolder;
   $("archive-search").onsubmit = (event) => {
     event.preventDefault();
