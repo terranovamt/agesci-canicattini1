@@ -82,18 +82,26 @@
     }).formatToParts(now).map(part => [part.type, part.value]));
     return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}` };
   }
+  function massWindow(now = new Date()) {
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Rome', weekday: 'short',
+    }).format(now);
+    const time = clock(now).time;
+    return weekday === 'Sun' || weekday === 'Sat' && time >= '17:00';
+  }
   function liveProgram(event, now = new Date()) {
     const local = clock(now);
     const inDateRange = event.date <= local.date && (event.endDate || event.date) >= local.date;
-    const finished = event.kind === 'riunione' && event.date === local.date &&
+    const finished = ['riunione', 'messa'].includes(event.kind) && event.date === local.date &&
       event.endTime && local.time >= event.endTime;
     const active = inDateRange && !finished;
     const moments = (event.program || []).filter(item => item.date && item.time)
       .slice().sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
     const timedMoments = moments.map((item, index) => {
       const next = moments[index + 1];
-      const endDate = next?.date || (event.kind === 'riunione' && item.date === event.date ? event.date : '');
-      const endTime = next?.time || (event.kind === 'riunione' && item.date === event.date ? event.endTime || '' : '');
+      const timedMeeting = ['riunione', 'messa'].includes(event.kind);
+      const endDate = next?.date || (timedMeeting && item.date === event.date ? event.date : '');
+      const endTime = next?.time || (timedMeeting && item.date === event.date ? event.endTime || '' : '');
       return { ...item, endDate, endTime };
     });
     const todayMoments = timedMoments.filter(item => item.date === local.date);
@@ -124,7 +132,7 @@
         return a.date.localeCompare(b.date) || a.id - b.id;
       })[0] || null;
   }
-  const model = { maxCents, money, cents, totals, materialSummary, clock, liveProgram, nextEvent };
+  const model = { maxCents, money, cents, totals, materialSummary, clock, massWindow, liveProgram, nextEvent };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   else root.ACTIVITIES_MODEL = model;
 })(typeof window !== 'undefined' ? window : globalThis);

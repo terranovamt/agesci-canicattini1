@@ -1,0 +1,18 @@
+.messa-content { max-width: 860px; margin: 0 auto; padding: 24px 20px 48px; }
+.messa-content > h1 { margin: 6px 0; }
+.messa-date { margin: 8px 0 20px; color: #625269; font-weight: 700; }
+.messa-source-note { padding: 14px; border-left: 4px solid #795699; background: #f5f1f8; }
+.messa-sources, .messa-preparation, .messa-order { margin: 22px 0; padding: 18px; border: 1px solid #ddd3e7; border-radius: 14px; background: #fff; }
+.messa-sources { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.messa-sources h2 { flex: 0 0 100%; margin: 0; }
+.messa-preparation ul, .messa-order ol { display: grid; gap: 8px; padding-left: 24px; }
+.messa-preparation li, .messa-order li { padding-left: 3px; }
+.messa-order details { margin: 10px 0; border-top: 1px solid #e6dfed; }
+.messa-order summary { min-height: 48px; display: flex; align-items: center; color: #50336a; font-weight: 800; cursor: pointer; }
+.messa-order details[open] ol { margin: 0 0 14px; }
+.messa-guide-link { display: inline-flex; align-items: center; min-height: 44px; margin: 8px 0; text-decoration: none; }
+@media (max-width: 600px) {
+  .messa-content { padding: 16px 12px 32px; }
+  .messa-sources, .messa-preparation, .messa-order { padding: 14px; }
+  .messa-sources > a { width: 100%; text-align: center; }
+}

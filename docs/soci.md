@@ -195,6 +195,16 @@ restano nell'incontro anche dopo un passaggio. I nuovi soci vengono proposti
 come assenti quando si apre l'incontro; i soci senza uno stato salvato partono
 anch'essi assenti.
 
+Il tipo **Messa** registra solo presenze e orari di inizio/fine, senza quote,
+programma o cose da fare. Le attività di tipo riunione intitolate esattamente
+«Messa» vengono convertite al primo avvio del server, mantenendo presenze e
+dettagli storici. Ogni salvataggio mostra prima un riepilogo completo e richiede
+conferma. La sezione **Messa oggi** è sempre disponibile all'amministratore per
+la verifica; per gli altri utenti compare da sabato alle 17:00 a domenica a
+mezzanotte, ora italiana. La guida elenca l'ordine della celebrazione e collega
+alle letture CEI, alla preghiera dei fedeli su La Domenica e al Canzoniere del
+gruppo.
+
 Le viste **Presenze**, **Quote**, **Programma** e, nelle riunioni e cacce L/C,
 **Torneo** mostrano solo i controlli pertinenti, senza ricreare il modulo.
 Le presenze L/C sono raggruppate per sestiglia e quelle E/G per squadriglia,

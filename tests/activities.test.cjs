@@ -414,6 +414,66 @@ test("branch activities persist dates, attendance and tasks; scoped paths enforc
   } finally { await app.close(); await fs.rm(directory, { recursive: true, force: true }); }
 });
 
+test("Messa events use fixed title, dates and times, and legacy Messa meetings migrate without data loss", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-"));
+  let app = await start(directory);
+  try {
+    let r = (...args) => app.request(...args);
+    await r("auth/login", "POST", { code: "23816938", password });
+    const member = (await r("members", "POST", { code: "49201", branch: "L/C",
+      profile: { givenName: "Socio", surname: "Messa" } }, 201)).member;
+    const legacy = await r("activities/events", "POST", {
+      branch: "L/C", kind: "riunione", title: "Messa", date: "2026-11-15",
+      startTime: "15:00", endTime: "17:00", feeCents: 0,
+      attendance: [{ personId: member.id, status: "presente" }],
+      program: [{ date: "2026-11-15", time: "15:30", title: "Dettaglio storico" }],
+      tasks: [{ title: "Attività storica", done: true }],
+      materials: [{ title: "Materiale storico", done: true }],
+    });
+    await app.close();
+    app = await start(directory);
+    r = (...args) => app.request(...args);
+    await r("auth/login", "POST", { code: "23816938", password });
+    let events = (await r("activities")).events;
+    let migrated = events.find(event => event.id === legacy.id);
+    assert.equal(migrated.kind, "messa");
+    assert.equal(migrated.title, "Messa");
+    assert.equal(migrated.revision, legacy.revision + 1);
+    assert.deepEqual(migrated.attendance.map(person => person.personId), [member.id]);
+    assert.equal(migrated.startTime, "15:00");
+    assert.equal(migrated.endTime, "17:00");
+    assert.equal(migrated.program[0].title, "Dettaglio storico");
+
+    const created = await r("activities/events", "POST", {
+      branch: "L/C", kind: "messa", title: "Altro titolo", date: "2026-11-22",
+      startTime: "18:00", endTime: "19:00", feeCents: 0,
+      attendance: [{ personId: member.id, status: "presente" }],
+      program: [], tasks: [], materials: [], shopping: [],
+    });
+    assert.equal(created.title, "Messa");
+    assert.equal(created.endDate, created.date);
+    assert.equal(created.feeCents, 0);
+    assert.deepEqual(created.program, []);
+    assert.deepEqual(created.tasks, []);
+    await r("activities/events", "POST", {
+      branch: "L/C", kind: "messa", title: "Messa", date: "2026-11-22",
+      startTime: "18:00", endTime: "19:00",
+      attendance: [], tasks: [{ title: "Non ammessa", done: false }],
+    }, 400);
+    migrated = await r("activities/events/" + migrated.id, "PATCH", {
+      ...migrated, title: "Messa", feeCents: 0, program: [], tasks: [], materials: [], shopping: [],
+    });
+    assert.equal(migrated.program[0].title, "Dettaglio storico");
+    assert.equal(migrated.tasks[0].title, "Attività storica");
+    assert.equal(migrated.materials[0].title, "Materiale storico");
+    events = (await r("activities")).events;
+    assert.equal(events.find(event => event.id === created.id).kind, "messa");
+  } finally {
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("event rows summarise attendance and fees, with dense desktop layout", () => {
   const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/attivita.js"), "utf8");
   const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/css/attivita.css"), "utf8");

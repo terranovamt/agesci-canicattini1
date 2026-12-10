@@ -99,6 +99,10 @@
 .activities-dialog input[type="date"] { max-width: 100%; min-inline-size: 0; }
 .activities-page [data-tone="error"] { color: #7c2949; }
 #activities-status:empty { display: none; }
+#event-confirm-dialog { width: min(760px, calc(100% - 24px)); }
+#event-confirm-summary { display: grid; gap: 8px; max-height: 48dvh; overflow: auto; padding-left: 22px; }
+#event-confirm-summary li { overflow-wrap: anywhere; }
+.event-confirm-dialog .members-dialog-actions { justify-content: flex-end; flex-wrap: wrap; }
 @media (max-width: 760px) {
   .activity-person-controls { grid-template-columns: minmax(0, 1fr); }
   .activity-fee-balance { grid-template-columns: repeat(2, minmax(0, 1fr)); }

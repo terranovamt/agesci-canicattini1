@@ -32,6 +32,7 @@
       </div>
       <nav class="section-nav" data-section-nav aria-label="Gestione attività" hidden>
         <button type="button" data-section-target="events-panel">Attività</button>
+        <button id="messa-today-tab" type="button" data-section-target="messa-panel" hidden>Messa oggi</button>
         <button id="paths-tab" type="button" data-section-target="paths-panel">Percorsi</button>
         <button id="tournament-tab" type="button" data-section-target="tournament-panel" hidden>Torneo sestiglie</button>
       </nav>
@@ -44,6 +45,11 @@
         <details id="activity-models" class="activity-more"><summary>Altro · modelli di attività</summary>
           <button id="new-winter-camp" class="button button-secondary" type="button" hidden>Prepara campo invernale · 2–5 gennaio 2027</button>
         </details>
+      </section>
+      <section id="messa-panel" data-section-panel hidden aria-labelledby="messa-panel-heading">
+        <div class="members-heading"><h2 id="messa-panel-heading">Messa oggi</h2></div>
+        <p>La sezione è disponibile da sabato alle 17:00 fino a domenica a mezzanotte, ora italiana.</p>
+        <a class="button button-primary messa-guide-link" href="messa.html">Apri la guida per seguire la Messa</a>
       </section>
       <section id="paths-panel" data-section-panel>
         <div class="members-heading"><h2 id="paths-heading">Percorso</h2><button id="new-path" class="button button-primary" type="button">+ Percorso</button></div>
@@ -105,8 +111,8 @@
             <label id="event-end-time-field" hidden>Ora di fine<input name="endTime" type="text" disabled></label>
             <label id="event-fee-setting" class="event-compact-fee">Quota per socio (€)<input name="fee" type="number" inputmode="decimal" min="0" max="1000000" step="0.01" value="0" required></label>
           </div>
-          <label class="members-wide event-compact-text">Titolo<input name="title" maxlength="200" required></label>
-          <label class="members-wide event-compact-text">Luogo dell’attività<input id="event-place" name="place" maxlength="200" placeholder="Luogo o punto di ritrovo" aria-describedby="event-place-note"></label>
+          <label id="event-title-field" class="members-wide event-compact-text">Titolo<input name="title" maxlength="200" required></label>
+          <label id="event-place-field" class="members-wide event-compact-text">Luogo dell’attività<input id="event-place" name="place" maxlength="200" placeholder="Luogo o punto di ritrovo" aria-describedby="event-place-note"></label>
           <p id="event-place-note" class="members-note members-wide" hidden></p>
         </div>
       </details>
@@ -142,7 +148,7 @@
         </div>
         <datalist id="material-suggestions"></datalist>
       </details>
-      <details class="event-editor-section">
+      <details id="event-tasks-section" class="event-editor-section">
         <summary>Attività e cose da fare</summary>
         <div id="event-tasks" class="activities-steps"></div>
         <button id="add-event-task" type="button" class="button button-secondary">+ Aggiungi cosa da fare</button>
@@ -178,6 +184,17 @@
         <button type="submit" class="button button-primary">Salva attività</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="event-confirm-dialog" class="members-dialog event-confirm-dialog" aria-labelledby="event-confirm-heading">
+    <div>
+      <div class="members-dialog-heading"><h2 id="event-confirm-heading">Riepilogo prima del salvataggio</h2></div>
+      <p>Controlla i dati e le presenze che verranno applicati.</p>
+      <ul id="event-confirm-summary" class="event-confirm-summary"></ul>
+      <div class="members-dialog-actions">
+        <button id="event-confirm-cancel" class="button button-secondary" type="button">Torna alle modifiche</button>
+        <button id="event-confirm-save" class="button button-primary" type="button">Conferma e salva</button>
+      </div>
+    </div>
   </dialog>
   <dialog id="path-dialog" class="members-dialog activities-dialog" aria-labelledby="path-heading">
     <form id="path-form">

@@ -236,7 +236,13 @@ test("statistics page is guarded and renders tracking separately from the live r
       createElementNS: (_namespace, tagName) => Object.assign(get(Symbol()), { tagName }),
       querySelectorAll: () => rangeButtons,
     },
-    fetch: async () => ({ ok: true, json: async () => ({ sha: "a".repeat(40) }) }),
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({
+        sha: "a".repeat(40),
+        commit: { message: "Show the latest NAS commit message" },
+      }),
+    }),
   });
   assert.equal(get("statistics-data").hidden, false);
   const statisticsData = {
@@ -285,6 +291,7 @@ test("statistics page is guarded and renders tracking separately from the live r
   assert.equal(get("stats-distribution-title").textContent, "Home e Presentazione raccolgono il 71% delle pagine viste.");
   assert.equal(get("stats-release-commit").textContent, "a".repeat(12));
   assert.equal(get("stats-release-revision").hidden, true);
+  assert.equal(get("stats-release-latest-message").textContent, " · Show the latest NAS commit message");
   assert.match(get("stats-release-status").textContent, /^Il NAS è all’ultimo commit del branch NAS\. Verificato alle \d{2}:\d{2}\.$/);
   assert.equal(get("stats-release-check").disabled, false);
   assert.equal(get("stats-release-check-reason").hidden, true);

@@ -172,6 +172,8 @@ test("demo screens expose navigation, individual paths, clear attendance and com
           assert.ok(await page.evaluate("document.getElementById('event-dialog').getBoundingClientRect().width") >= Math.min(1100,width*.8));
         await shot(label + "-correzioni-programma");
         await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open");
         assert.deepEqual(await page.evaluate(`ACCESSO.request('activities').then(data=>data.events.find(event=>event.id===${context.meeting.id}).program.map(moment=>moment.place))`),
           context.meeting.program.map(moment=>moment.place), "saving other edits preserves different legacy places");
@@ -278,6 +280,8 @@ test("demo screens expose navigation, individual paths, clear attendance and com
         title.value='Accoglienza'; title.dispatchEvent(new Event('input',{bubbles:true}));
       }`);
       await click('#event-form button[type=submit]');
+      await wait("document.getElementById('event-confirm-dialog').open");
+      await click('#event-confirm-save');
       await wait("!document.getElementById('event-dialog').open");
       assert.equal(await page.evaluate(`ACCESSO.request('activities').then(data=>data.events.find(event=>event.id===${context.free.id}).program[0].place)`), "Base demo");
       assert.deepEqual(page.errors, []);
@@ -863,6 +867,17 @@ test("login autofill, education dates, activities and progression work on four s
       await shot(label + "-04-percorso-LC");
       await go("attivita.html");
       await wait("!document.getElementById('activities-app').hidden");
+      assert.equal(await page.evaluate("document.getElementById('messa-today-tab').hidden"), false,
+        "the administrator can always preview the Messa oggi section");
+      await click("#messa-today-tab");
+      await wait("!document.getElementById('messa-panel').hidden");
+      assert.match(await page.evaluate("document.querySelector('.messa-guide-link').href"), /messa\.html$/);
+      await go("messa.html");
+      await wait("document.getElementById('messa-cei-link')?.href.includes('data-liturgia=')");
+      assert.match(await page.evaluate("document.getElementById('messa-cei-link').href"), /data-liturgia=\d{8}/);
+      assert.match(await page.evaluate("document.querySelector('.messa-sources').textContent"), /La Domenica/);
+      await go("attivita.html");
+      await wait("!document.getElementById('activities-app').hidden");
       for (const branch of ["L/C", "E/G", "R/S"]) {
         await fill("#activities-branch", branch, "change");
         await shot(label + "-05-incontri-" + branch.replace("/", ""));
@@ -915,7 +930,30 @@ test("login autofill, education dates, activities and progression work on four s
         await click('#event-tasks + button');
         assert.match(await page.evaluate("document.getElementById('event-save-state').textContent"), /modifiche non salvate/);
         const options = await page.evaluate("[...document.querySelector('#event-form [name=kind]').options].map(option => option.value)");
-        assert.deepEqual(options, branch === "L/C" ? ["riunione", "caccia"] : branch === "E/G" ? ["riunione", "uscita"] : ["riunione", "route"]);
+        assert.deepEqual(options, branch === "L/C" ? ["riunione", "caccia", "messa"] :
+          branch === "E/G" ? ["riunione", "uscita", "messa"] : ["riunione", "route", "messa"]);
+        await fill('#event-form [name=kind]', options[2], "change");
+        assert.deepEqual(await page.evaluate(`(() => ({
+          title: document.querySelector('#event-form [name=title]').value,
+          titleHidden: document.getElementById('event-title-field').hidden,
+          feeHidden: document.getElementById('event-fee-setting').hidden,
+          placeHidden: document.getElementById('event-place-field').hidden,
+          programHidden: document.getElementById('event-program-section').hidden,
+          materialsHidden: document.getElementById('event-materials-section').hidden,
+          tasksHidden: document.getElementById('event-tasks-section').hidden,
+          taskDisabled: document.querySelector('#event-tasks textarea')?.disabled,
+          visibleViews: [...document.querySelectorAll('#event-view-nav button:not([hidden])')].map(button => button.dataset.eventView),
+        }))()`), {
+          title: 'Messa', titleHidden: true, feeHidden: true, placeHidden: true,
+          programHidden: true, materialsHidden: true, tasksHidden: true,
+          taskDisabled: true, visibleViews: ['presenze'],
+        });
+        await fill('#event-form [name=startTime]', '15:00');
+        await fill('#event-form [name=endTime]', '16:00');
+        await page.evaluate("document.getElementById('event-form').requestSubmit()");
+        assert.equal(await page.evaluate("document.getElementById('event-confirm-dialog').open"), true);
+        assert.match(await page.evaluate("document.getElementById('event-confirm-summary').textContent"), /Messa/);
+        await click('#event-confirm-cancel');
         await fill('#event-form [name=kind]', options[1], "change");
         assert.deepEqual(await page.evaluate(`(() => ({
           label: document.getElementById('event-date-label').textContent,
@@ -968,6 +1006,8 @@ test("login autofill, education dates, activities and progression work on four s
         await fill('#event-tasks textarea', "Preparare i materiali");
         await shot(label + "-06-attivita-" + branch.replace("/", ""));
         await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open");
         assert.equal(await page.evaluate("document.getElementById('activities-status').textContent"), "Attività salvata.");
         await shot(label + "-05-incontri-" + branch.replace("/", ""));
@@ -993,6 +1033,8 @@ test("login autofill, education dates, activities and progression work on four s
         await click('[data-event-view="programma"]');
         await click("#event-tasks input[type=checkbox]");
         await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open || " +
           "(document.getElementById('event-error').textContent && " +
           "document.getElementById('event-error').textContent !== 'Salvataggio in corso…')");
@@ -1256,6 +1298,8 @@ test("login autofill, education dates, activities and progression work on four s
           status: 'presente', label: 'Presenza e quota', balance: 'paid',
         });
         await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open");
         const campId = await page.evaluate("ACCESSO.request('activities').then(data => data.events.find(item => item.title === 'Campo invernale')?.id)");
         assert.ok(campId);
@@ -1301,6 +1345,8 @@ test("login autofill, education dates, activities and progression work on four s
         assert.deepEqual(disabledScores.filter(row => row.absent).map(row => row.disabled.length), [6], JSON.stringify(disabledScores));
         await shot("desktop-15-torneo-sestiglie");
         await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open");
         await click("#tournament-tab");
         assert.ok(await page.evaluate("!!document.querySelector('#tournament-rankings tbody')"), "the LC leaderboard should render saved scores");

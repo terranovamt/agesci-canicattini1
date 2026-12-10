@@ -494,6 +494,7 @@
     const status = $("stats-release-status");
     const latestVersion = $("stats-release-latest");
     const latestLink = $("stats-release-latest-commit");
+    const latestMessage = $("stats-release-latest-message");
     $("stats-release-check").disabled = true;
     latestVersion.hidden = true;
     status.textContent = "Confronto con l’ultimo commit del branch NAS…";
@@ -509,6 +510,9 @@
       latestLink.textContent = latest.sha.slice(0, 12);
       latestLink.href = "https://github.com/terranovamt/agesci-canicattini1/commit/" + latest.sha;
       latestLink.title = latest.sha;
+      const message = latest.commit?.message;
+      latestMessage.textContent = " · " +
+        (typeof message === "string" && message.trim() ? message.trim() : "Messaggio non disponibile.");
       latestVersion.hidden = false;
       status.textContent =
         revision.toLowerCase() === latest.sha.toLowerCase()

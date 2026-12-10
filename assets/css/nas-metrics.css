@@ -791,6 +791,10 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.statistics-release-commit-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .metrics-page .statistics-release button,
 .metrics-page .statistics-release-heading button,
 .metrics-page .statistics-range button {

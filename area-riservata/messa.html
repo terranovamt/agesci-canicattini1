@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Messa oggi · Canicattini 1</title>
+  <link rel="icon" href="../assets/img/emblema-2colori-noname.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/css/theme.css">
+  <link rel="stylesheet" href="../assets/css/home.css">
+  <link rel="stylesheet" href="../assets/css/nas.css">
+  <link rel="stylesheet" href="../assets/css/messa-oggi.css">
+</head>
+<body class="reserved-page messa-page">
+  <header class="reserved-header">
+    <!-- include:brand -->
+    <nav aria-label="Area riservata">
+      <a href="attivita.html#events-panel">Attività</a>
+      <a href="./">Area riservata</a>
+    </nav>
+  </header>
+  <p id="messa-access-status" class="messa-content" role="status" aria-live="polite">Verifica accesso…</p>
+  <main id="reserved-content" class="messa-content" hidden>
+    <p class="eyebrow">Area riservata · Guida liturgica</p>
+    <h1>Messa oggi</h1>
+    <p id="messa-today-date" class="messa-date" role="status" aria-live="polite"></p>
+    <p class="messa-source-note">Questa pagina è una traccia ordinata della celebrazione. I testi integrali e le letture del giorno si consultano nelle fonti indicate, senza duplicarli qui.</p>
+
+    <section class="messa-sources" aria-labelledby="messa-sources-heading">
+      <h2 id="messa-sources-heading">Letture, preghiere e canti</h2>
+      <a id="messa-cei-link" class="button button-primary" href="https://www.chiesacattolica.it/liturgia-del-giorno/" target="_blank" rel="noopener noreferrer">
+        Liturgia del giorno · CEI
+      </a>
+      <a class="button button-secondary" href="https://www.la-domenica.it/" target="_blank" rel="noopener noreferrer">
+        Preghiera dei fedeli · La Domenica
+      </a>
+      <a class="button button-secondary" href="../canzoniere/">
+        Cerca i canti nel Canzoniere del gruppo
+      </a>
+    </section>
+
+    <section class="messa-preparation" aria-labelledby="messa-preparation-heading">
+      <h2 id="messa-preparation-heading">Preparazione</h2>
+      <ul>
+        <li>Messale e Lezionario del giorno disponibili per chi presiede e per i lettori.</li>
+        <li>Ambone e microfoni pronti; letture e salmo assegnati ai lettori.</li>
+        <li>Candele e segni liturgici preparati secondo le indicazioni della parrocchia.</li>
+        <li>Doni per la presentazione, pane e vino predisposti con il celebrante.</li>
+        <li>Cantori e accompagnamento avvisati; canti scelti per la celebrazione.</li>
+        <li>Intenzioni della preghiera dei fedeli concordate e verificate.</li>
+      </ul>
+    </section>
+
+    <section class="messa-order" aria-labelledby="messa-order-heading">
+      <h2 id="messa-order-heading">Ordine completo della celebrazione</h2>
+      <details open>
+        <summary>Riti di introduzione</summary>
+        <ol>
+          <li>Canto d’ingresso e processione.</li>
+          <li>Segno della croce, saluto e introduzione.</li>
+          <li>Atto penitenziale e invocazioni.</li>
+          <li>Gloria, quando previsto dal calendario liturgico.</li>
+          <li>Colletta.</li>
+        </ol>
+      </details>
+      <details open>
+        <summary>Liturgia della Parola</summary>
+        <ol>
+          <li>Prima lettura.</li>
+          <li>Salmo responsoriale.</li>
+          <li>Seconda lettura, nelle domeniche e solennità.</li>
+          <li>Canto al Vangelo e proclamazione del Vangelo.</li>
+          <li>Omelia.</li>
+          <li>Professione di fede, quando prevista.</li>
+          <li>Preghiera universale o dei fedeli.</li>
+        </ol>
+      </details>
+      <details open>
+        <summary>Liturgia eucaristica</summary>
+        <ol>
+          <li>Preparazione dell’altare e presentazione dei doni.</li>
+          <li>Orazione sulle offerte e prefazio.</li>
+          <li>Santo e preghiera eucaristica.</li>
+          <li>Racconto dell’istituzione, consacrazione e memoriale.</li>
+          <li>Offerta, intercessioni e dossologia.</li>
+          <li>Padre nostro, rito della pace e frazione del pane.</li>
+          <li>Agnello di Dio e comunione.</li>
+          <li>Silenzio e orazione dopo la comunione.</li>
+        </ol>
+      </details>
+      <details open>
+        <summary>Riti di conclusione</summary>
+        <ol>
+          <li>Avvisi, se necessari.</li>
+          <li>Saluto, benedizione e congedo.</li>
+          <li>Canto finale, se previsto.</li>
+        </ol>
+      </details>
+    </section>
+  </main>
+  <!-- include:footer {"top":"reserved-content"} -->
+  <script src="../config/site.js" defer></script>
+  <script src="../assets/js/nas-nav.js" defer></script>
+  <script src="../assets/js/nas-telemetry.js" defer></script>
+  <script src="../assets/js/shared/accesso.js" defer></script>
+  <script src="../assets/js/activities-model.js" defer></script>
+  <script src="../assets/js/messa-oggi.js" defer></script>
+</body>
+</html>

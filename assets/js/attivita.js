@@ -3,8 +3,10 @@
   const $ = id => document.getElementById(id), A = window.ACCESSO, M = window.SOCI_MODEL,
     AM = window.ACTIVITIES_MODEL, TM = window.TOURNAMENT_MODEL;
   const eventForm = $('event-form'), pathForm = $('path-form');
-  const kinds = { 'L/C': ['riunione', 'caccia'], 'E/G': ['riunione', 'uscita'], 'R/S': ['riunione', 'route'] };
+  const kinds = { 'L/C': ['riunione', 'caccia', 'messa'], 'E/G': ['riunione', 'uscita', 'messa'], 'R/S': ['riunione', 'route', 'messa'] };
   const isMeetingEvent = () => eventForm.elements.kind.value === 'riunione';
+  const isMassEvent = () => eventForm.elements.kind.value === 'messa';
+  const isTimedMeetingEvent = () => isMeetingEvent() || isMassEvent();
   const tournamentEvent = kind => branch() === 'L/C' && ['riunione', 'caccia'].includes(kind);
   const pathLabels = { hunt: 'Stagione di caccia', specialty: 'Specialità', badge: 'Brevetto' };
   const pathFilterKinds = { 'L/C': ['specialty'], 'E/G': ['badge', 'specialty'] };
@@ -26,7 +28,7 @@
     ['loyalty', 'Lealtà'], ['balooRules', 'Regole di Baloo'], ['huntNotebook', 'Quaderno di caccia'],
     ['style', 'Stile'], ['behavior', 'Comportamento'],
   ];
-  let data, editingEvent, editingPath, busy = false, originalForm = '', previousStartDate = '';
+  let data, editingEvent, editingPath, busy = false, originalForm = '', previousStartDate = '', pendingEventSave = null;
   let programIndex = 0, eventView = 'programma';
   const eventViews = new Map();
   const branch = () => $('activities-branch').value;
@@ -85,11 +87,11 @@
   time24(eventForm.elements.endTime);
   function checkMeetingTime() {
     const start = eventForm.elements.startTime.value, end = eventForm.elements.endTime.value;
-    eventForm.elements.endTime.setCustomValidity(isMeetingEvent() && start && end && end <= start
+    eventForm.elements.endTime.setCustomValidity(isTimedMeetingEvent() && start && end && end <= start
       ? 'L’orario di fine deve essere successivo all’inizio.' : '');
     for (const input of $('event-program').querySelectorAll('input[name^="program-time-"]')) {
       const time = input.value;
-      input.setCustomValidity(isMeetingEvent() && time && start && end && (time < start || time >= end)
+      input.setCustomValidity(isTimedMeetingEvent() && time && start && end && (time < start || time >= end)
         ? 'L’orario del momento deve rientrare nella riunione.' : '');
     }
   }
@@ -188,7 +190,7 @@
   function dateRange(item) {
     const date = item.endDate && item.endDate !== item.date
       ? dateLabel(item.date) + ' – ' + dateLabel(item.endDate) : dateLabel(item.date);
-    return item.kind === 'riunione' && item.startTime && item.endTime
+    return ['riunione', 'messa'].includes(item.kind) && item.startTime && item.endTime
       ? `${date} · ${item.startTime}–${item.endTime}` : date;
   }
   function updateEventContext() {
@@ -201,7 +203,12 @@
     });
   }
   function syncEventKindFields() {
-    const meeting = isMeetingEvent(), date = eventForm.elements.date.value;
+    const mass = isMassEvent(), meeting = isTimedMeetingEvent(), date = eventForm.elements.date.value;
+    const previousKind = eventForm.dataset.previousKind;
+    if (mass) eventForm.elements.title.value = 'Messa';
+    else if (previousKind === 'messa' && eventForm.elements.title.value === 'Messa')
+      eventForm.elements.title.value = eventForm.elements.kind.value === 'riunione' ? 'Riunione' : '';
+    eventForm.dataset.previousKind = eventForm.elements.kind.value;
     $('event-date-label').textContent = meeting ? 'Giorno' : 'Dal';
     $('event-end-date-field').hidden = meeting;
     eventForm.elements.endDate.required = !meeting;
@@ -209,6 +216,16 @@
     $('event-start-time-field').hidden = $('event-end-time-field').hidden = !meeting;
     eventForm.elements.startTime.disabled = eventForm.elements.endTime.disabled = !meeting;
     eventForm.elements.startTime.required = eventForm.elements.endTime.required = meeting;
+    $('event-title-field').hidden = mass;
+    eventForm.elements.title.readOnly = mass;
+    $('event-fee-setting').hidden = mass;
+    $('event-place-field').hidden = mass;
+    for (const id of ['event-program-section', 'event-materials-section', 'event-tasks-section']) {
+      const section = $(id);
+      section.hidden = mass;
+      for (const control of section.querySelectorAll('input, select, textarea, button')) control.disabled = mass;
+    }
+    if (mass) eventForm.elements.fee.value = '0.00';
     for (const row of $('event-program').querySelectorAll('.activity-program-item')) {
       if (meeting) row.querySelector('input[name^="program-date-"]').value = date;
       const dayField = row.querySelector('.program-day-field');
@@ -216,7 +233,9 @@
       dayField.hidden = meeting;
       daySelect.disabled = meeting;
     }
+    $('event-context').hidden = mass;
     updateEventContext();
+    if (mass) setEventView('presenze');
   }
   function totals(target, event) {
     const sums = AM.totals(event);
@@ -229,7 +248,15 @@
       item.append(node('strong', AM.money(amount))); return item;
     }));
   }
+  function updateMassTodayVisibility() {
+    const tab = $('messa-today-tab'), visible = AM.massWindow() || !!window.NAS?.user?.admin;
+    tab.hidden = !visible;
+    if (!visible && tab.getAttribute('aria-pressed') === 'true')
+      document.querySelector('[data-section-target="events-panel"]').click();
+  }
+  window.setInterval(updateMassTodayVisibility, 30000);
   function render() {
+    updateMassTodayVisibility();
     const lc = branch() === 'L/C', rs = branch() === 'R/S';
     const search = $('activities-search');
     search.closest('label').hidden = !search.value && pathRoster().length <= 12 &&
@@ -297,9 +324,10 @@
       }
       card.append(summary);
       const actions = node('div', undefined, 'activity-event-actions');
-      actions.append(button('Presenze', () => openEvent(item, true)),
-        button('Programma', () => { openEvent(item); setEventView('programma'); }));
-      if (item.feeCents > 0)
+      actions.append(button('Presenze', () => openEvent(item, true)));
+      if (item.kind !== 'messa')
+        actions.append(button('Programma', () => { openEvent(item); setEventView('programma'); }));
+      if (item.feeCents > 0 && item.kind !== 'messa')
         actions.append(button('Quote', () => { openEvent(item); setEventView('quote'); }));
       card.append(actions);
       eventNodes.push(card);
@@ -473,21 +501,23 @@
       ...(form === eventForm ? [readProgram(), [...materialOptions.values()]] : [])]);
   }
   function setEventView(view) {
-    const tournamentEnabled = tournamentEvent(eventForm.elements.kind.value);
+    const mass = isMassEvent(), tournamentEnabled = tournamentEvent(eventForm.elements.kind.value);
+    if (mass && view !== 'presenze') view = 'presenze';
     if (!['presenze', 'quote', 'programma', 'torneo', 'ora'].includes(view) ||
         (view === 'torneo' && !tournamentEnabled)) view = 'programma';
     eventView = view;
     if (editingEvent) eventViews.set(editingEvent.id, view);
     eventForm.dataset.view = view;
-    $('event-program-view').hidden = view !== 'programma';
+    $('event-program-view').hidden = view !== 'programma' && !mass;
     $('event-people-view').hidden = !['presenze', 'quote'].includes(view);
-    $('event-totals').hidden = view !== 'quote';
+    $('event-totals').hidden = view !== 'quote' || mass;
     $('event-tournament').hidden = view !== 'torneo' || !tournamentEnabled;
     if (view === 'torneo') $('event-tournament').open = true;
     $('event-people-heading').textContent = view === 'quote' ? 'Quote' : 'Presenze';
     for (const control of $('event-view-nav').querySelectorAll('[data-event-view]')) {
       control.setAttribute('aria-pressed', String(control.dataset.eventView === view));
-      if (control.dataset.eventView === 'torneo') control.hidden = !tournamentEnabled;
+      control.hidden = mass ? control.dataset.eventView !== 'presenze'
+        : control.dataset.eventView === 'torneo' && !tournamentEnabled;
     }
     renderLiveProgram();
     updateAttendance();
@@ -1146,7 +1176,7 @@
       program: readProgram() });
     panel.hidden = eventView !== 'ora';
     const nowButton = $('event-view-nav').querySelector('[data-event-view="ora"]');
-    nowButton.hidden = !live.active;
+    nowButton.hidden = isMassEvent() || !live.active;
     updateProgramTimeline();
     if (eventView !== 'ora') return;
     if (!live.active) {
@@ -1164,7 +1194,7 @@
       ? `${live.next.endTime}${live.next.endDate && live.next.endDate !== live.next.date
         ? ' · ' + dateShort(live.next.endDate) : ''}` : '';
     const hasTimedMoments = readProgram().some(item => item.date === live.date && item.time);
-    const meetingRange = eventForm.elements.kind.value === 'riunione' &&
+    const meetingRange = isTimedMeetingEvent() &&
       eventForm.elements.startTime.value && eventForm.elements.endTime.value
       ? `${eventForm.elements.startTime.value}–${eventForm.elements.endTime.value}` : '';
     const noMoment = hasTimedMoments ? 'Programma di oggi concluso'
@@ -1207,7 +1237,7 @@
       ? 'Luoghi esistenti: ' + places.map(place => place || 'non indicato').join(' · ') +
         '. Sono conservati per ogni momento. Modificando questo campo imposti un luogo unico per tutti.' : '';
     materialOptions.clear(); materialFilter = 'all';
-    for (const material of item?.materials || []) {
+    for (const material of item?.kind === 'messa' ? [] : item?.materials || []) {
       const saved = { ...material, reused: material.reused !== false, shopping: !!material.shopping };
       materialOptions.set(materialKey(saved.title, saved.unit || ''), saved);
     }
@@ -1221,7 +1251,8 @@
     options(eventForm.elements.kind, kinds[branch()].map(value => [value, value[0].toUpperCase() + value.slice(1)]));
     const winterCamp = starter === 'winter-camp';
     eventForm.elements.kind.value = item?.kind || (winterCamp ? 'uscita' : 'riunione');
-    eventForm.elements.kind.disabled = !!item?.tournament;
+    eventForm.dataset.previousKind = eventForm.elements.kind.value;
+    eventForm.elements.kind.disabled = !!item?.tournament || item?.kind === 'messa';
     eventForm.elements.title.value = item?.title || '';
     eventForm.elements.fee.value = ((item?.feeCents || 0) / 100).toFixed(2);
     $('event-member-search').value = $('event-member-filter').value = '';
@@ -1391,9 +1422,9 @@
     }));
     if (!persons.length) $('event-attendance').append(node('p', 'Nessun socio disponibile: aggiungilo dal Libro soci.', 'members-note'));
     $('event-tasks').replaceChildren();
-    for (const task of item?.tasks || []) appendStep($('event-tasks'), task);
+    for (const task of item?.kind === 'messa' ? [] : item?.tasks || []) appendStep($('event-tasks'), task);
     $('event-program').replaceChildren();
-    for (const programItem of item?.program || []) appendProgram(programItem);
+    for (const programItem of item?.kind === 'messa' ? [] : item?.program || []) appendProgram(programItem);
     prepareProgramDays();
     checkMeetingTime();
     renderMaterialsSummary();
@@ -1509,9 +1540,70 @@
       if (dialogId === 'event-dialog') updateEventSaveState();
     }
   }
+  function showEventSaveSummary(payload, existing) {
+    const items = [], add = value => items.push(node('li', value));
+    add(`${existing ? 'Aggiorna' : 'Crea'} attività · ${payload.title} (${payload.kind})`);
+    add(`Branca: ${branch()}`);
+    const date = payload.endDate && payload.endDate !== payload.date
+      ? `${dateLabel(payload.date)} – ${dateLabel(payload.endDate)}` : dateLabel(payload.date);
+    add(`Giorno: ${date}${payload.startTime ? ` · ${payload.startTime}–${payload.endTime}` : ''}`);
+    const labels = [['presente', 'Presenti'], ['assente', 'Assenti'],
+      ['giustificato', 'Giustificati'], ['', 'Da registrare']];
+    for (const [status, label] of labels) {
+      const names = payload.attendance.filter(person => person.status === status)
+        .map(person => (data.members.find(member => member.id === person.personId)?.name || `Socio ${person.personId}`) +
+          (payload.kind !== 'messa' && person.paidCents ? ` · versato ${AM.money(person.paidCents)}` : ''));
+      if (names.length) add(`${label} (${names.length}): ${names.join(', ')}`);
+    }
+    if (payload.kind === 'messa') {
+      add('Registra le presenze; non applicare quote, programma, materiali o attività da fare.');
+      if (existing?.kind === 'messa' &&
+          (existing.program?.length || existing.tasks?.length || existing.materials?.length || existing.shopping?.length))
+        add('Conserva i dettagli storici già presenti senza mostrarli nella scheda Messa.');
+    } else {
+      add(`Quota per socio: ${AM.money(payload.feeCents)}`);
+      const sums = AM.totals({ feeCents: payload.feeCents, attendance: payload.attendance });
+      add(`Quote: atteso ${AM.money(sums.expected)}, ricevuto ${AM.money(sums.paid)}, residuo ${AM.money(sums.remaining)}.`);
+      add(payload.program.length
+        ? `Programma: ${payload.program.map(moment => `${moment.date}${moment.time ? ` ${moment.time}` : ''} · ${moment.title}` +
+          `${moment.place ? ` · luogo: ${moment.place}` : ''}${moment.description ? ` · ${moment.description}` : ''}`).join('; ')}`
+        : 'Programma: nessun momento.');
+      add(payload.tasks.length
+        ? `Cose da fare: ${payload.tasks.map(task => `${task.done ? 'Completata' : 'Da fare'} · ${task.title}`).join('; ')}`
+        : 'Cose da fare: nessuna.');
+      add(payload.materials.length
+        ? `Materiali: ${payload.materials.map(item => `${item.title}${item.quantity != null ? ` · ${item.quantity} ${item.unit || ''}` : ''}${item.shopping ? ' · da comprare' : ''}`).join('; ')}`
+        : 'Materiali: nessuno.');
+      add(payload.shopping.length
+        ? `Lista della spesa: ${payload.shopping.map(item => `${item.title}${item.quantity ? ` · ${item.quantity}` : ''}`).join('; ')}`
+        : 'Lista della spesa: vuota.');
+      if (payload.tournament)
+        add(`Torneo: ${payload.tournament.members.length} partecipanti e ${payload.tournament.presentations.length} presentazioni valutati.`);
+    }
+    $('event-confirm-summary').replaceChildren(...items);
+    pendingEventSave = { payload, existing };
+    $('event-confirm-dialog').showModal();
+  }
+  $('event-confirm-cancel').onclick = () => {
+    pendingEventSave = null;
+    $('event-confirm-dialog').close();
+  };
+  $('event-confirm-dialog').addEventListener('cancel', event => {
+    event.preventDefault();
+    pendingEventSave = null;
+    $('event-confirm-dialog').close();
+  });
+  $('event-confirm-save').onclick = () => {
+    if (!pendingEventSave || busy) return;
+    const pending = pendingEventSave;
+    pendingEventSave = null;
+    $('event-confirm-dialog').close();
+    save('events', eventForm, pending.existing, pending.payload, 'event-error', 'event-dialog');
+  };
   eventForm.onsubmit = event => {
     event.preventDefault();
-    if ($('event-place').value.trim() && !$('event-program').querySelector('.activity-program-item')) {
+    if (pendingEventSave || busy) return;
+    if (!isMassEvent() && $('event-place').value.trim() && !$('event-program').querySelector('.activity-program-item')) {
       $('event-error').textContent = 'Aggiungi un momento al programma per salvare il luogo.';
       setEventView('programma');
       $('event-program-section').open = true;
@@ -1519,17 +1611,20 @@
       return;
     }
     let feeCents, attendance;
-    try { feeCents = AM.cents(eventForm.elements.fee.value); attendance = readAttendance(); }
+    try { feeCents = isMassEvent() ? 0 : AM.cents(eventForm.elements.fee.value); attendance = readAttendance(); }
     catch (error) { $('event-error').textContent = error.message; return; }
-    save('events', eventForm, editingEvent, {
-      kind: eventForm.elements.kind.value, title: eventForm.elements.title.value, date: eventForm.elements.date.value,
+    const mass = isMassEvent();
+    const payload = {
+      kind: eventForm.elements.kind.value, title: mass ? 'Messa' : eventForm.elements.title.value, date: eventForm.elements.date.value,
       endDate: eventForm.elements.endDate.value, feeCents, attendance,
-      ...(isMeetingEvent() ? { startTime: eventForm.elements.startTime.value, endTime: eventForm.elements.endTime.value } : {}),
-      tasks: readSteps($('event-tasks')),
-      program: readProgram(), materials: [...materialOptions.values()],
-      shopping: editingEvent?.shopping || [],
+      ...(isTimedMeetingEvent() ? { startTime: eventForm.elements.startTime.value, endTime: eventForm.elements.endTime.value } : {}),
+      tasks: mass ? [] : readSteps($('event-tasks')),
+      program: mass ? [] : readProgram(),
+      materials: mass ? [] : [...materialOptions.values()],
+      shopping: mass ? [] : editingEvent?.shopping || [],
       ...(tournamentEvent(eventForm.elements.kind.value) ? { tournament: readTournament() } : {}),
-    }, 'event-error', 'event-dialog');
+    };
+    showEventSaveSummary(payload, editingEvent);
   };
   pathForm.onsubmit = async event => {
     event.preventDefault();
@@ -1588,7 +1683,10 @@
   $('add-event-material').onclick = addActivityMaterial;
   $('add-path-step').onclick = () => { appendStep($('path-steps')).focus(); closure(); };
   eventForm.elements.kind.onchange = () => {
+    const previousKind = eventForm.dataset.previousKind;
     syncEventKindFields();
+    if (isMassEvent()) setEventView('presenze');
+    else if (previousKind === 'messa') setEventView('programma');
     prepareProgramDays();
     const enabled = tournamentEvent(eventForm.elements.kind.value);
     $('event-tournament').hidden = !enabled;
@@ -1606,7 +1704,7 @@
         eventForm.elements.endDate.value < eventForm.elements.date.value))
       eventForm.elements.endDate.value = eventForm.elements.date.value;
     previousStartDate = eventForm.elements.date.value;
-    if (isMeetingEvent()) syncEventKindFields();
+    if (isTimedMeetingEvent()) syncEventKindFields();
     else for (const date of $('event-program').querySelectorAll('input[name^="program-date-"]'))
       if (date.value < eventForm.elements.date.value || date.value > eventForm.elements.endDate.value)
         date.value = eventForm.elements.date.value;
@@ -1686,7 +1784,7 @@
   function selectLinkedSection() {
     if (!data) return;
     const section = location.hash.slice(1);
-    if (!['events-panel', 'paths-panel', 'tournament-panel'].includes(section)) return;
+    if (!['events-panel', 'messa-panel', 'paths-panel', 'tournament-panel'].includes(section)) return;
     const tab = document.querySelector(`[data-section-target="${section}"]`);
     if (!tab.hidden) tab.click();
   }

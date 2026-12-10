@@ -6,7 +6,7 @@ const TM = require("../assets/js/tournament-model.js");
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const hiddenAttendance = Symbol("hiddenAttendance");
 const branches = ["L/C", "E/G", "R/S"];
-const kinds = { "L/C": ["riunione", "caccia"], "E/G": ["riunione", "uscita"], "R/S": ["riunione", "route"] };
+const kinds = { "L/C": ["riunione", "messa", "caccia"], "E/G": ["riunione", "messa", "uscita"], "R/S": ["riunione", "messa", "route"] };
 const object = value => value && typeof value === "object" && !Array.isArray(value);
 function text(value, max = 200) {
   if (typeof value !== "string" || !value.trim() || value.length > max || value.includes("\0"))
@@ -92,6 +92,14 @@ function createActivities(db, people) {
     id INTEGER PRIMARY KEY, category TEXT NOT NULL, branch TEXT NOT NULL,
     data TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
   )`);
+  const migrateMass = db.prepare("UPDATE activities SET data=?,revision=revision+1 WHERE id=? AND revision=?");
+  for (const row of db.prepare("SELECT id,data,revision FROM activities WHERE category='events'").all()) {
+    const data = JSON.parse(row.data);
+    if (data.kind !== "riunione" || String(data.title || "").trim().toLocaleLowerCase("it") !== "messa") continue;
+    data.kind = "messa";
+    data.title = "Messa";
+    migrateMass.run(JSON.stringify(data), row.id, row.revision);
+  }
   const nonFrequentMemberIds = () => new Set(db.prepare("SELECT person_id,data FROM member_profiles").all()
     .filter(row => M.isNonFrequentante({ profile: JSON.parse(row.data) })).map(row => row.person_id));
   const record = (row, excludedMemberIds = null) => {
@@ -111,6 +119,8 @@ function createActivities(db, people) {
           delete item.endTime;
           return { ...item, date: data.date };
         });
+      } else if (data.kind === "messa") {
+        data.endDate = data.date;
       } else {
         delete data.startTime;
         delete data.endTime;
@@ -228,6 +238,8 @@ function createActivities(db, people) {
         if (!row) fail(404, "Attivita non trovata");
         existing = record(row);
       }
+      if (category === "events" && existing?.kind === "messa" && value.kind !== "messa")
+        fail(400, "Un'attivita Messa non puo cambiare tipo");
       const branch = existing?.branch || value.branch;
       access(branch);
       if (existing && (value.revision !== existing.revision || value.branch !== branch))
@@ -238,7 +250,8 @@ function createActivities(db, people) {
         let date;
         try { date = M.date(value.date); } catch { fail(400, "Data non valida"); }
         if (!date) fail(400, "Indica la data dell'attivita");
-        const meeting = value.kind === "riunione";
+        const messa = value.kind === "messa";
+        const meeting = value.kind === "riunione" || messa;
         let endDate;
         if (meeting) {
           if (value.endDate && value.endDate !== date) fail(400, "Una riunione deve svolgersi in un solo giorno");
@@ -254,6 +267,11 @@ function createActivities(db, people) {
           fail(400, "Indica un orario di inizio e fine valido per la riunione");
         const program = value.program ?? existing?.program ?? [];
         if (!Array.isArray(program) || program.length > 300) fail(400, "Programma non valido");
+        const emptyList = list => list === undefined || Array.isArray(list) && list.length === 0;
+        if (messa && !existing && (!emptyList(program) || !emptyList(value.tasks) ||
+            !emptyList(value.materials) || !emptyList(value.shopping) ||
+            value.feeCents !== undefined && value.feeCents !== 0 || value.tournament))
+          fail(400, "Una Messa non prevede quote, programma, materiali o cose da fare");
         const schedule = program.map(item => {
           if (!object(item)) fail(400, "Momento del programma non valido");
           let day;
@@ -287,7 +305,10 @@ function createActivities(db, people) {
         }).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
         if (!Array.isArray(value.attendance) || value.attendance.length > 1000)
           fail(400, "Presenze non valide");
-        const feeCents = amount(Object.hasOwn(value, "feeCents") ? value.feeCents : existing?.feeCents ?? 0);
+        const legacyMessa = messa && !!existing;
+        const feeCents = messa
+          ? legacyMessa ? existing.feeCents || 0 : 0
+          : amount(Object.hasOwn(value, "feeCents") ? value.feeCents : existing?.feeCents ?? 0);
         const eligible = roster().filter(person => person.branch === branch);
         const seen = new Set();
         const attendance = value.attendance.map(item => {
@@ -314,15 +335,18 @@ function createActivities(db, people) {
         const eligibleById = new Map(eligible.map(person => [person.id, person]));
         const savedTournament = Object.hasOwn(value, "tournament") ? value.tournament : existing?.tournament;
         const tournamentAllowed = branch === "L/C" && ["riunione", "caccia"].includes(value.kind);
-        if (savedTournament && !tournamentAllowed)
+        if (savedTournament && !tournamentAllowed && !legacyMessa)
           fail(400, "Il torneo delle sestiglie è disponibile solo per le riunioni e le cacce L/C");
-        data = { kind: value.kind, title: text(value.title), date, endDate, feeCents,
+        data = { kind: value.kind, title: messa ? "Messa" : text(value.title), date, endDate, feeCents,
           ...(meeting ? { startTime, endTime: meetingEndTime } : {}),
           attendance: [...attendance, ...(existing?.[hiddenAttendance] || [])],
-          tasks: steps(value.tasks), program: schedule,
-          materials: checklist(value.materials ?? existing?.materials ?? []),
-          shopping: checklist(value.shopping ?? existing?.shopping ?? [], true) };
-        if (savedTournament) data.tournament = tournament(savedTournament, eligible, attendance, existing?.tournament);
+          tasks: legacyMessa ? existing.tasks || [] : messa ? [] : steps(value.tasks),
+          program: legacyMessa ? existing.program || [] : messa ? [] : schedule,
+          materials: legacyMessa ? existing.materials || [] : messa ? [] : checklist(value.materials ?? existing?.materials ?? []),
+          shopping: legacyMessa ? existing.shopping || [] : messa ? [] : checklist(value.shopping ?? existing?.shopping ?? [], true) };
+        if (savedTournament) data.tournament = legacyMessa
+          ? existing.tournament
+          : tournament(savedTournament, eligible, attendance, existing?.tournament);
         else if (tournamentAllowed) {
           const previous = existing?.tournament;
           if (previous) data.tournament = tournament(previous, eligible, attendance, previous);
