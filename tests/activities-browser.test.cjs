@@ -292,6 +292,74 @@ test("demo screens expose navigation, individual paths, clear attendance and com
     }
   });
 
+test("Messa page opens the date-matched Lectionary and full Missal PDFs from the shared archive",
+  { skip: !chrome, timeout: 60000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-readers-"));
+    const libri = path.join(directory, "Libri");
+    await fs.mkdir(libri);
+    for (const name of [
+      "Lezionario_Do_Fest_Anno_A_light.pdf",
+      "Lezionario_Domenicale_e_Festivo_Anno_B.pdf",
+      "Lezionario_Do_Fest_Anno_C_light.pdf",
+      "MESSALE ROMANO - terza edizione in lingua italiana - con tracce audio.pdf",
+    ])
+      await fs.writeFile(path.join(libri, name), Buffer.from("%PDF-1.4\nfixture\n"));
+
+    const app = await startNasDev({
+      basePath: "/agesci-canicattini1",
+      censusCodes: "23816938",
+      filesDir: directory,
+    });
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      await page.send("Page.navigate", { url: base });
+      await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
+      await page.send("Page.navigate", { url: base + "messa.html" });
+      await wait("!document.getElementById('reserved-content').hidden");
+      await wait("document.getElementById('messa-files-status').textContent.includes('pronti')");
+
+      await page.evaluate(`{
+        const date = document.getElementById('messa-liturgical-date');
+        date.value = '2026-12-13';
+        date.dispatchEvent(new Event('change'));
+      }`);
+      await wait("document.getElementById('messa-lectionary-reader').dataset.loadedUrl?.includes('Anno_B.pdf')");
+      const lectionary = await page.evaluate(`({
+        date: document.getElementById('messa-today-date').textContent,
+        year: document.getElementById('messa-lectionary-summary').textContent,
+        src: document.getElementById('messa-lectionary-reader').getAttribute('src'),
+        visible: !document.getElementById('messa-lectionary-reader').hidden
+      })`);
+      assert.match(lectionary.date, /13 dicembre 2026/i);
+      assert.match(lectionary.year, /Anno B/);
+      assert.match(lectionary.src, /Anno_B\.pdf/);
+      assert.equal(lectionary.visible, true);
+
+      await page.evaluate(`document.getElementById('messa-missal-details').open = true`);
+      await wait("document.getElementById('messa-missal-reader').dataset.loadedUrl?.includes('MESSALE')");
+      const missal = await page.evaluate(`({
+        src: document.getElementById('messa-missal-reader').getAttribute('src'),
+        visible: !document.getElementById('messa-missal-reader').hidden
+      })`);
+      assert.match(missal.src, /MESSALE/);
+      assert.equal(missal.visible, true);
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
 test("branch chiefs land on today's program, including the last camp day, across five screen formats",
   { skip: !chrome, timeout: 120000 }, async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-live-browser-"));

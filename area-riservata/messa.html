@@ -24,15 +24,45 @@
     <p class="eyebrow">Area riservata · Guida liturgica</p>
     <h1>Messa oggi</h1>
     <p id="messa-today-date" class="messa-date" role="status" aria-live="polite"></p>
-    <p class="messa-source-note">Questa pagina è una traccia ordinata della celebrazione. I testi integrali e le letture del giorno si consultano nelle fonti indicate, senza duplicarli qui.</p>
+    <p class="messa-source-note">Le letture e il Messale sono consultabili qui, nei lettori integrati. I PDF vengono caricati dalla cartella OneDrive “Libri”; usa la ricerca del lettore per trovare una lettura, una formula o la preghiera eucaristica.</p>
+
+    <section class="messa-readers" aria-labelledby="messa-readers-heading">
+      <h2 id="messa-readers-heading">Testi integrali della celebrazione</h2>
+      <div class="messa-reader-controls">
+        <label for="messa-liturgical-date">Data della celebrazione
+          <input id="messa-liturgical-date" type="date">
+        </label>
+        <label for="messa-lectionary-year">Lezionario domenicale e festivo
+          <select id="messa-lectionary-year">
+            <option value="auto">Anno liturgico della data</option>
+            <option value="A">Anno A</option>
+            <option value="B">Anno B</option>
+            <option value="C">Anno C</option>
+          </select>
+        </label>
+      </div>
+      <p id="messa-files-status" class="messa-reader-status" role="status" aria-live="polite">Ricerca dei libri nell’archivio OneDrive…</p>
+      <details id="messa-lectionary-details" open>
+        <summary id="messa-lectionary-summary">Lezionario</summary>
+        <p id="messa-lectionary-status" class="messa-reader-status" role="status" aria-live="polite"></p>
+        <a id="messa-lectionary-open" class="messa-guide-link" target="_blank" rel="noopener noreferrer" hidden>Apri il Lezionario in una nuova scheda</a>
+        <iframe id="messa-lectionary-reader" class="messa-pdf-reader" title="Lezionario domenicale e festivo" loading="lazy" hidden></iframe>
+      </details>
+      <details id="messa-missal-details">
+        <summary>Messale Romano · Riti e liturgia eucaristica</summary>
+        <p id="messa-missal-status" class="messa-reader-status" role="status" aria-live="polite"></p>
+        <a id="messa-missal-open" class="messa-guide-link" target="_blank" rel="noopener noreferrer" hidden>Apri il Messale in una nuova scheda</a>
+        <iframe id="messa-missal-reader" class="messa-pdf-reader" title="Messale Romano, terza edizione in lingua italiana" loading="lazy" hidden></iframe>
+      </details>
+    </section>
 
     <section class="messa-sources" aria-labelledby="messa-sources-heading">
-      <h2 id="messa-sources-heading">Letture, preghiere e canti</h2>
-      <a id="messa-cei-link" class="button button-primary" href="https://www.chiesacattolica.it/liturgia-del-giorno/" target="_blank" rel="noopener noreferrer">
-        Liturgia del giorno · CEI
+      <h2 id="messa-sources-heading">Altri supporti</h2>
+      <a id="messa-cei-link" class="button button-secondary" href="https://www.chiesacattolica.it/liturgia-del-giorno/" target="_blank" rel="noopener noreferrer">
+        Calendario liturgico · CEI
       </a>
       <a class="button button-secondary" href="https://www.la-domenica.it/" target="_blank" rel="noopener noreferrer">
-        Preghiera dei fedeli · La Domenica
+        Spunti per la preghiera dei fedeli · La Domenica
       </a>
       <a class="button button-secondary" href="../canzoniere/">
         Cerca i canti nel Canzoniere del gruppo

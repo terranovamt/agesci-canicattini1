@@ -202,8 +202,12 @@ dettagli storici. Ogni salvataggio mostra prima un riepilogo completo e richiede
 conferma. La sezione **Messa oggi** è sempre disponibile all'amministratore per
 la verifica; per gli altri utenti compare da sabato alle 17:00 a domenica a
 mezzanotte, ora italiana. La guida elenca l'ordine della celebrazione e collega
-alle letture CEI, alla preghiera dei fedeli su La Domenica e al Canzoniere del
-gruppo.
+al calendario CEI, a spunti per la preghiera dei fedeli su La Domenica e al
+Canzoniere del gruppo. Le letture domenicali e festive degli anni A, B e C e il
+Messale Romano sono ricercati nella cartella OneDrive condivisa **Libri** e
+consultabili in lettori PDF integrati nella pagina; la data seleziona
+automaticamente l'anno liturgico, modificabile manualmente. I PDF restano
+nell'archivio OneDrive e sono serviti dall'API riservata del NAS.
 
 Le viste **Presenze**, **Quote**, **Programma** e, nelle riunioni e cacce L/C,
 **Torneo** mostrano solo i controlli pertinenti, senza ricreare il modulo.
