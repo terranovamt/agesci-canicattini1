@@ -80,8 +80,11 @@ test("NAS redirects every direct index.html URL to its clean directory URL", () 
 
 test("NAS image copies only public site directories, not development tools or secrets", () => {
   const dockerfile = read("deploy/synology/Dockerfile");
+  const dockerignore = read(".dockerignore");
   const entries = read("tools/build-site.cjs").match(/const publicEntries = \[([\s\S]*?)\];/);
   assert.ok(entries, "public build entries must be declared");
+  assert.match(dockerignore, /^!assets\/data\/$/m);
+  assert.match(dockerignore, /^!assets\/data\/\*\*$/m);
   for (const [, directory] of entries[1].matchAll(/"([^"]+)"/g)) {
     if (!fs.statSync(path.join(root, directory)).isDirectory()) continue;
     assert.ok(
