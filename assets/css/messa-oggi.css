@@ -5,10 +5,21 @@
 .messa-sources, .messa-preparation, .messa-order, .messa-readers { margin: 22px 0; padding: 18px; border: 1px solid #ddd3e7; border-radius: 14px; background: #fff; }
 .messa-sources { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .messa-sources h2 { flex: 0 0 100%; margin: 0; }
-.messa-reader-controls { display: flex; flex-wrap: wrap; gap: 14px; margin: 14px 0; }
+.messa-reader-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; margin: 14px 0; }
 .messa-reader-controls label { display: grid; flex: 1 1 240px; gap: 6px; color: #50336a; font-weight: 700; }
 .messa-reader-controls input, .messa-reader-controls select { min-height: 44px; padding: 8px 10px; border: 1px solid #b9a9c8; border-radius: 8px; color: #292330; background: #fff; font: inherit; }
 .messa-reader-status { min-height: 1.5em; color: #625269; }
+.messa-attribution { margin-top: 20px; font-size: .9rem; }
+.messa-liturgy-section { padding: 16px 0; border-top: 1px solid #e6dfed; }
+.messa-liturgy-section h3 { margin: 0 0 8px; color: #50336a; }
+.messa-liturgy-subtitle { margin: 0 0 8px; font-weight: 700; }
+.messa-liturgy-text { margin: 0; white-space: pre-line; line-height: 1.7; }
+.messa-rite-section { border-top: 1px solid #e6dfed; }
+.messa-rite-section summary { min-height: 52px; display: flex; align-items: center; color: #50336a; font-weight: 800; cursor: pointer; }
+.messa-rite-section .messa-liturgy-text { padding: 0 4px 18px; }
+.messa-faithful-label { display: grid; gap: 8px; font-weight: 700; }
+.messa-faithful-label textarea { width: 100%; min-height: 180px; padding: 12px; border: 1px solid #b9a9c8; border-radius: 8px; font: inherit; line-height: 1.6; }
+.messa-faithful-label + .button { margin-top: 12px; }
 .messa-readers details { margin: 12px 0; border-top: 1px solid #e6dfed; }
 .messa-readers summary { min-height: 52px; display: flex; align-items: center; color: #50336a; font-weight: 800; cursor: pointer; }
 .messa-pdf-reader { display: block; width: 100%; height: min(78vh, 1050px); min-height: 560px; border: 1px solid #d5ccdf; border-radius: 8px; background: #f5f3f7; }

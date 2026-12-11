@@ -12,6 +12,7 @@ const { createActivities } = require("./activities.cjs");
 const { createCanzoniere } = require("./canzoniere.cjs");
 const { createVotes } = require("./votes.cjs");
 const { createSharedFiles } = require("./shared-files.cjs");
+const { createLiturgy } = require("./liturgy.cjs");
 const documents = require("../assets/js/documents-model.js");
 
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
@@ -67,6 +68,7 @@ async function createNasServer({
   telemetryEnabled = true,
   hostProc = "",
   release = "manual",
+  liturgyFetch,
 } = {}) {
   validatePassword(password);
   if (!publicOrigin || new URL(publicOrigin).origin !== publicOrigin)
@@ -76,7 +78,7 @@ async function createNasServer({
   fs.mkdirSync(dataDir, { recursive: true });
   const database = new DatabaseSync(path.join(dataDir, "site.sqlite"));
   database.exec(
-    "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS content (name TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS pdf (name TEXT PRIMARY KEY, value BLOB NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);",
+    "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS content (name TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS pdf (name TEXT PRIMARY KEY, value BLOB NOT NULL); CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS liturgy_prayers (date TEXT PRIMARY KEY, text TEXT NOT NULL, revision INTEGER NOT NULL, updated INTEGER NOT NULL);",
   );
   const read = (name) => database.prepare("SELECT value FROM content WHERE name = ?").get(name)?.value;
   const write = (name, value) =>
@@ -133,6 +135,7 @@ async function createNasServer({
   const canzoniere = createCanzoniere(database, people);
   const votes = createVotes(database, people);
   const sharedFiles = createSharedFiles(filesDir, people);
+  const liturgy = createLiturgy(liturgyFetch, database);
   const streams = new Map();
   const presence = new Map();
   const attempts = new Map();
@@ -250,6 +253,9 @@ async function createNasServer({
       if (await activities.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await votes.handle(url.pathname, request, response, { body, send, sessionId, ip })) return;
       if (await sharedFiles.handle(url.pathname, request, response, { body, send, sessionId, url })) return;
+      if (await liturgy.handle(url.pathname, request, response, {
+        body, database, people, send, sessionId, url,
+      })) return;
       if (url.pathname === "/api/telemetry/config" && method === "GET")
         return send(response, 200, { enabled: monitor.enabled });
       if (url.pathname === "/api/telemetry" && method === "POST") {

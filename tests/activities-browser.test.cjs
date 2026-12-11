@@ -292,9 +292,10 @@ test("demo screens expose navigation, individual paths, clear attendance and com
     }
   });
 
-test("Messa page opens the date-matched Lectionary and full Missal PDFs from the shared archive",
+test("Messa page renders CEI texts for the selected date and keeps the liturgical books available",
   { skip: !chrome, timeout: 60000 }, async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-readers-"));
+    const profile = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-browser-"));
     const libri = path.join(directory, "Libri");
     await fs.mkdir(libri);
     for (const name of [
@@ -305,18 +306,38 @@ test("Messa page opens the date-matched Lectionary and full Missal PDFs from the
     ])
       await fs.writeFile(path.join(libri, name), Buffer.from("%PDF-1.4\nfixture\n"));
 
+    const ceiPage = `<!doctype html><main id="cci_documenti_main_content">
+      <span class="cci-data-estesa-liturgia">domenica 13 Dicembre 2026</span>
+      <h3 class="cci_content_single_title">III DOMENICA DI AVVENTO - ANNO B</h3>
+      <div class="cci-liturgia-giorno-dettagli-content cci-fontsize-dynamic">
+        <h2 class="cci-liturgia-giorno-section-title">Colletta</h2>
+        <div class="cci-liturgia-giorno-section-content"><p>Preghiera per il giorno.<br>Seconda riga.</p></div>
+      </div>
+      <div class="cci-liturgia-giorno-dettagli-content cci-fontsize-dynamic">
+        <h2 class="cci-liturgia-giorno-section-title">Vangelo</h2>
+        <h3 class="cci-liturgia-giorno-section-subtitle">Annuncio della buona notizia.</h3>
+        <div class="cci-liturgia-giorno-section-content"><p>Dal Vangelo secondo Marco<br>Testo della lettura.</p></div>
+      </div>
+    </main><div class="col-md-4 cci-sidebar-container"></div>`;
     const app = await startNasDev({
       basePath: "/agesci-canicattini1",
       censusCodes: "23816938",
       filesDir: directory,
+      liturgyFetch: async () => new Response(ceiPage, {
+        status: 200, headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
     });
     let page;
     try {
-      page = await browser(directory);
+      page = await browser(profile);
       const base = app.origin + "/agesci-canicattini1/area-riservata/";
       const wait = async expression => {
         for (let attempt = 0; attempt < 200; attempt++) {
-          if (await page.evaluate(expression)) return;
+          try {
+            if (await page.evaluate(expression)) return;
+          } catch (error) {
+            throw new Error("Wait failed for " + expression + ": " + error.message);
+          }
           await delay(25);
         }
         throw new Error("Timed out waiting for: " + expression);
@@ -325,14 +346,55 @@ test("Messa page opens the date-matched Lectionary and full Missal PDFs from the
       await wait("document.readyState === 'complete' && !!window.ACCESSO");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
       await page.send("Page.navigate", { url: base + "messa.html" });
+      await wait("document.readyState === 'complete'");
       await wait("!document.getElementById('reserved-content').hidden");
-      await wait("document.getElementById('messa-files-status').textContent.includes('pronti')");
+      await wait("document.getElementById('messa-files-status').textContent.includes('disponibili')");
+      await wait("document.querySelectorAll('.messa-rite-section').length === 9");
+      const riteTexts = await page.evaluate(`({
+        summaries: [...document.querySelectorAll('.messa-rite-section summary')].map(item => item.textContent),
+        introduction: document.querySelector('.messa-rite-section .messa-liturgy-text').textContent,
+        prayerFour: [...document.querySelectorAll('.messa-rite-section')].find(item =>
+          item.querySelector('summary').textContent.includes('Preghiera eucaristica IV'))
+          .querySelector('.messa-liturgy-text').textContent
+      })`);
+      assert.equal(riteTexts.summaries.length, 9);
+      assert.match(riteTexts.introduction, /Confesso a Dio onnipotente/);
+      assert.match(riteTexts.prayerFour, /Per Cristo, con Cristo e in Cristo/);
 
       await page.evaluate(`{
         const date = document.getElementById('messa-liturgical-date');
         date.value = '2026-12-13';
         date.dispatchEvent(new Event('change'));
       }`);
+      await wait("document.getElementById('messa-liturgy-title').textContent.includes('ANNO B')");
+      const dailyTexts = await page.evaluate(`({
+        date: document.getElementById('messa-today-date').textContent,
+        status: document.getElementById('messa-liturgy-status').textContent,
+        source: document.getElementById('messa-liturgy-source').href,
+        sections: [...document.querySelectorAll('.messa-liturgy-section')].map(section => ({
+          title: section.querySelector('h3').textContent,
+          text: section.querySelector('.messa-liturgy-text').textContent,
+          subtitle: section.querySelector('.messa-liturgy-subtitle')?.textContent
+        }))
+      })`);
+      assert.match(dailyTexts.date, /13 dicembre 2026/i);
+      assert.match(dailyTexts.status, /2 testi/);
+      assert.match(dailyTexts.source, /data-liturgia=20261213/);
+      assert.equal(dailyTexts.sections[0].title, "Colletta");
+      assert.match(dailyTexts.sections[0].text, /Preghiera per il giorno\.\nSeconda riga\./);
+      assert.equal(dailyTexts.sections[1].subtitle, "Annuncio della buona notizia.");
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('Bozza originale')");
+      await page.evaluate(`{
+        document.getElementById('messa-faithful-text').value += '\\nIntenzione condivisa nel test.';
+        document.getElementById('messa-faithful-save').click();
+      }`);
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('salvata e condivisa')");
+      const sharedPrayer = await page.evaluate(`fetch(
+        window.NAS.basePath + '/api/liturgy/prayer?date=20261213',
+        { cache: 'no-store' }
+      ).then(response => response.json())`);
+      assert.match(sharedPrayer.text, /Intenzione condivisa nel test/);
+      assert.equal(sharedPrayer.revision, 1);
       await wait("document.getElementById('messa-lectionary-reader').dataset.loadedUrl?.includes('Anno_B.pdf')");
       const lectionary = await page.evaluate(`({
         date: document.getElementById('messa-today-date').textContent,
@@ -357,6 +419,7 @@ test("Messa page opens the date-matched Lectionary and full Missal PDFs from the
       if (page) await page.stop();
       await app.stop();
       await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await fs.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 

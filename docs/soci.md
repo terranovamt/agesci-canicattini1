@@ -201,13 +201,15 @@ programma o cose da fare. Le attività di tipo riunione intitolate esattamente
 dettagli storici. Ogni salvataggio mostra prima un riepilogo completo e richiede
 conferma. La sezione **Messa oggi** è sempre disponibile all'amministratore per
 la verifica; per gli altri utenti compare da sabato alle 17:00 a domenica a
-mezzanotte, ora italiana. La guida elenca l'ordine della celebrazione e collega
-al calendario CEI, a spunti per la preghiera dei fedeli su La Domenica e al
-Canzoniere del gruppo. Le letture domenicali e festive degli anni A, B e C e il
-Messale Romano sono ricercati nella cartella OneDrive condivisa **Libri** e
-consultabili in lettori PDF integrati nella pagina; la data seleziona
-automaticamente l'anno liturgico, modificabile manualmente. I PDF restano
-nell'archivio OneDrive e sono serviti dall'API riservata del NAS.
+mezzanotte, ora italiana. La pagina riporta direttamente i testi della liturgia
+del giorno dalla CEI: antifona, colletta, letture, salmo, Vangelo e preghiere
+proprie, selezionabili per data. Nella stessa pagina sono consultabili i riti
+fissi del Messale, comprese le quattro Preghiere eucaristiche; i PDF integrali
+dei Lezionari e del Messale restano disponibili come riferimento nell'archivio
+OneDrive **Libri**. La preghiera dei fedeli si può adattare e salvare per data,
+condividendola con gli altri capi. L'API CEI e il salvataggio delle intenzioni
+richiedono un accesso riservato; i risultati CEI sono conservati in cache per
+sei ore.
 
 Le viste **Presenze**, **Quote**, **Programma** e, nelle riunioni e cacce L/C,
 **Torneo** mostrano solo i controlli pertinenti, senza ricreare il modulo.

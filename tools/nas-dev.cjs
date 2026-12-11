@@ -27,7 +27,7 @@ const mime = {
   ".woff2": "font/woff2",
 };
 
-async function startNasDev({ basePath = "", censusCodes = "", filesDir = "" } = {}) {
+async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", liturgyFetch } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "agesci-nas-dev-"));
   let backend;
   const gateway = http.createServer(async (request, response) => {
@@ -164,6 +164,7 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "" } = 
       basePath,
       secureCookie: false,
       release: "sviluppo-locale",
+      liturgyFetch,
     });
     backend.listen(0, "127.0.0.1");
     await once(backend, "listening");

@@ -7,6 +7,7 @@ COPY server/members.cjs /app/server/members.cjs
 COPY server/activities.cjs /app/server/activities.cjs
 COPY server/canzoniere.cjs /app/server/canzoniere.cjs
 COPY server/votes.cjs /app/server/votes.cjs
+COPY server/liturgy.cjs /app/server/liturgy.cjs
 COPY server/member-units.cjs /app/server/member-units.cjs
 COPY server/monitor.cjs /app/server/monitor.cjs
 COPY assets/js/documents-model.js /app/assets/js/documents-model.js
