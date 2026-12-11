@@ -40,10 +40,11 @@ test("CEI page parser returns safe, readable headings and multiline texts", () =
   assert.equal(result.sections[1].text, "Dal Vangelo.\nParola del Signore.");
 });
 
-test("daily liturgy API requires login, validates dates, and caches CEI responses", async () => {
+test("daily liturgy is public, validates dates, and caches CEI responses", async () => {
   let fetchCount = 0;
   const app = await startNasDev({
     basePath: "/agesci-canicattini1",
+    censusCodes: "7654321",
     liturgyFetch: async url => {
       fetchCount++;
       assert.equal(url, "https://www.chiesacattolica.it/liturgia-del-giorno/?data-liturgia=20261213");
@@ -60,7 +61,10 @@ test("daily liturgy API requires login, validates dates, and caches CEI response
     },
   });
   try {
-    assert.equal((await request("20261213", false)).status, 401);
+    const publicLiturgy = await request("20261213", false);
+    assert.equal(publicLiturgy.status, 200);
+    assert.equal((await publicLiturgy.json()).title, "III DOMENICA DI AVVENTO - ANNO B");
+    assert.equal((await request("20260230", false)).status, 400);
     const login = await fetch(app.origin + "/agesci-canicattini1/api/auth/login", {
       method: "POST",
       headers: { Origin: app.origin, "Content-Type": "application/json" },
@@ -69,7 +73,6 @@ test("daily liturgy API requires login, validates dates, and caches CEI response
     assert.equal(login.status, 200);
     cookie = login.headers.get("set-cookie").split(";")[0];
 
-    assert.equal((await request("20260230")).status, 400);
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await request("20261213");
       assert.equal(response.status, 200);
@@ -88,7 +91,40 @@ test("daily liturgy API requires login, validates dates, and caches CEI response
           ...options.headers,
         },
       });
-    assert.equal((await prayerRequest("20261213", false)).status, 401);
+    const publicPrayer = await prayerRequest("20261213", false);
+    assert.equal(publicPrayer.status, 200);
+    assert.deepEqual(await publicPrayer.json(), {
+      date: "20261213", text: "", revision: 0, updated: null,
+    });
+    assert.equal((await prayerRequest("20261213", false, {
+      method: "PUT",
+      headers: { Origin: app.origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "Modifica anonima.", revision: 0 }),
+    })).status, 401);
+    const firstAccess = await fetch(app.origin + "/agesci-canicattini1/api/auth/login", {
+      method: "POST",
+      headers: { Origin: app.origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "7654321", password: "Canicattini1" }),
+    });
+    assert.deepEqual(await firstAccess.json(), { mustChange: true });
+    const chiefPassword = "Chief-test-password1!";
+    const chiefLogin = await fetch(app.origin + "/agesci-canicattini1/api/auth/login", {
+      method: "POST",
+      headers: { Origin: app.origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: "7654321", temporary: "Canicattini1",
+        password: chiefPassword, confirmation: chiefPassword,
+      }),
+    });
+    assert.equal(chiefLogin.status, 200);
+    const chiefCookie = chiefLogin.headers.get("set-cookie").split(";")[0];
+    assert.equal((await prayerRequest("20261213", true, {
+      method: "PUT",
+      headers: {
+        Cookie: chiefCookie, Origin: app.origin, "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text: "Modifica senza branca.", revision: 0 }),
+    })).status, 403);
     assert.equal((await prayerRequest("20260230")).status, 400);
     const emptyPrayer = await prayerRequest("20261213");
     assert.deepEqual(await emptyPrayer.json(), {
@@ -114,6 +150,8 @@ test("daily liturgy API requires login, validates dates, and caches CEI response
     assert.equal((await update.json()).revision, 2);
     const savedPrayer = await prayerRequest("20261213");
     assert.equal((await savedPrayer.json()).text, "Intenzioni aggiornate.");
+    const publicSavedPrayer = await prayerRequest("20261213", false);
+    assert.equal((await publicSavedPrayer.json()).text, "Intenzioni aggiornate.");
   } finally {
     await app.stop();
   }

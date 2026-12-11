@@ -81,7 +81,12 @@ function createLiturgy(fetchImpl = globalThis.fetch, database) {
     async handle(pathname, request, response, { body, people, send, sessionId, url }) {
       if (pathname === "/api/liturgy/prayer") {
         if (!["GET", "PUT"].includes(request.method)) return false;
-        if (!people.user(sessionId(request))) fail(401, "Sessione scaduta: accedi di nuovo");
+        const currentUser = people.user(sessionId(request));
+        if (request.method === "PUT" && !currentUser)
+          fail(401, "Sessione scaduta: accedi di nuovo");
+        if (request.method === "PUT" && !currentUser.admin &&
+            !["L/C", "E/G", "R/S"].includes(currentUser.serviceBranch))
+          fail(403, "La modifica delle intenzioni è riservata ai capi con branca di servizio");
         const date = url.searchParams.get("date") || "";
         if (!validDate(date)) fail(400, "Indica una data valida nel formato AAAAMMGG");
         if (request.method === "GET") {
@@ -120,7 +125,6 @@ function createLiturgy(fetchImpl = globalThis.fetch, database) {
       }
       if (pathname !== "/api/liturgy") return false;
       if (request.method !== "GET") return false;
-      if (!people.user(sessionId(request))) fail(401, "Sessione scaduta: accedi di nuovo");
       const date = url.searchParams.get("date") || "";
       if (!validDate(date)) fail(400, "Indica una data valida nel formato AAAAMMGG");
       const cached = cache.get(date);

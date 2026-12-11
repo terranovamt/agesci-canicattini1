@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex">
   <meta name="theme-color" content="#462678">
   <title>Messa · Canicattini 1</title>
   <link rel="icon" href="assets/img/emblema-2colori-noname.svg" type="image/svg+xml">
@@ -15,14 +14,11 @@
 <body class="reserved-page messa-page">
   <header class="reserved-header">
     <!-- include:brand -->
-    <nav aria-label="Area riservata">
-      <a href="area-riservata/">Area riservata</a>
+    <nav aria-label="Navigazione principale">
+      <a href="./">Home</a>
     </nav>
   </header>
-  <div id="messa-access-status" class="messa-access" role="status" aria-live="polite">
-    Verifica accesso…
-    <a id="messa-login-link" href="area-riservata/" hidden>Accedi all’area riservata</a>
-  </div>
+  <div id="messa-access-status" class="messa-access" role="status" aria-live="polite">Verifica disponibilità…</div>
   <main id="messa-content" class="messa-content" hidden>
     <header class="messa-heading">
       <p class="eyebrow">AGESCI Canicattini 1 · Celebrazione domenicale</p>
@@ -52,11 +48,14 @@
       <div id="messa-creed" class="messa-text"></div>
       <section class="messa-prayer" aria-labelledby="messa-faithful-heading">
         <h3 id="messa-faithful-heading">Preghiera dei fedeli</h3>
-        <label for="messa-faithful-text">Intenzioni condivise per questa domenica</label>
-        <textarea id="messa-faithful-text" rows="9" maxlength="12000"></textarea>
-        <button id="messa-faithful-save" class="button button-primary" type="button">
-          Salva e condividi
-        </button>
+        <div id="messa-faithful-readonly" class="messa-faithful-readonly" hidden></div>
+        <div id="messa-faithful-editor" hidden>
+          <label for="messa-faithful-text">Intenzioni condivise per questa domenica</label>
+          <textarea id="messa-faithful-text" rows="9" maxlength="12000"></textarea>
+          <button id="messa-faithful-save" class="button button-primary" type="button">
+            Salva e condividi
+          </button>
+        </div>
         <p id="messa-faithful-status" class="messa-status" role="status" aria-live="polite"></p>
       </section>
     </section>

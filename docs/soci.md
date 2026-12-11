@@ -200,14 +200,17 @@ programma o cose da fare. Le attività di tipo riunione intitolate esattamente
 «Messa» vengono convertite al primo avvio del server, mantenendo presenze e
 dettagli storici. Ogni salvataggio mostra prima un riepilogo completo e richiede
 conferma. La guida è raggiungibile direttamente da `/messa` e mostra sempre
-la domenica futura più vicina: l'amministratore può aprirla in ogni momento,
-gli altri capi dal sabato alle 17:00 fino a domenica a mezzanotte, ora italiana.
+la domenica futura più vicina: è pubblica dal sabato alle 17:00 fino a domenica
+a mezzanotte, ora italiana; l'amministratore può aprirla in ogni momento. Il
+collegamento compare in home soltanto durante la finestra pubblica o per
+l'amministratore.
 La celebrazione segue un unico percorso in pagina, con i testi del giorno dalla
 CEI, le formule essenziali del Messale e una sola Preghiera eucaristica. La
-preghiera dei fedeli si può adattare e salvare per quella domenica,
-condividendola con gli altri capi. L'API CEI e il salvataggio delle intenzioni
-richiedono un accesso riservato; i risultati CEI sono conservati in cache per
-sei ore.
+preghiera dei fedeli è leggibile da tutti; i capi con branca di servizio e
+l'amministratore possono adattarla e salvarla per quella domenica,
+condividendola con tutti. La lettura dei testi CEI e delle intenzioni è pubblica,
+mentre il salvataggio richiede un accesso autorizzato; i risultati CEI sono
+conservati in cache per sei ore.
 
 Le viste **Presenze**, **Quote**, **Programma** e, nelle riunioni e cacce L/C,
 **Torneo** mostrano solo i controlli pertinenti, senza ricreare il modulo.

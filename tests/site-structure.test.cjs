@@ -116,6 +116,12 @@ test("Messa is a standalone page, not an Attività section", () => {
   assert.doesNotMatch(activities, /messa-today-tab|messa-panel|Messa oggi/i);
   assert.match(messa, /id="messa-content"/);
   assert.match(messa, /assets\/js\/messa\.js/);
+  assert.doesNotMatch(messa, /name="robots" content="noindex"/);
+  assert.match(messa, /id="messa-faithful-readonly"/);
+  assert.match(messa, /id="messa-faithful-editor"[^>]*hidden/);
+  const home = read("index.html");
+  assert.match(home, /id="messa-home-link"[^>]*data-messa-link hidden/);
+  assert.match(home, /assets\/js\/messa-home\.js/);
 });
 
 test("public assembly contains only its document page, not legacy tools", () => {

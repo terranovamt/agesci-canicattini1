@@ -298,6 +298,9 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-browser-"));
     const nextSunday = activitiesModel.nextSunday(activitiesModel.clock().date);
     const dateKey = nextSunday.replace(/-/g, "");
+    const saturday = new Date(nextSunday + "T00:00:00Z");
+    saturday.setUTCDate(saturday.getUTCDate() - 1);
+    const fakeNow = saturday.toISOString().slice(0, 10) + "T18:00:00Z";
     const dateLabel = new Intl.DateTimeFormat("it-IT", {
       timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
     }).format(new Date(nextSunday + "T00:00:00Z"));
@@ -342,13 +345,35 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
         }
         throw new Error("Timed out waiting for: " + expression);
       };
+      await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `{
+        const RealDate = Date;
+        window.Date = class extends RealDate {
+          constructor(...args) { super(...(args.length ? args : [${JSON.stringify(fakeNow)}])); }
+          static now() { return new RealDate(${JSON.stringify(fakeNow)}).getTime(); }
+        };
+      }` });
+      await page.send("Page.navigate", { url: base + "/" });
+      await wait("document.readyState === 'complete' && !document.getElementById('messa-home-link').hidden");
+      await page.send("Page.navigate", { url: base + "/messa" });
+      await wait("document.readyState === 'complete' && !document.getElementById('messa-content').hidden");
+      await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('Proposta di preghiera')");
+      const publicPrayer = await page.evaluate(`({
+        editorHidden: document.getElementById('messa-faithful-editor').hidden,
+        readonlyHidden: document.getElementById('messa-faithful-readonly').hidden,
+        readonlyText: document.getElementById('messa-faithful-readonly').textContent
+      })`);
+      assert.equal(publicPrayer.editorHidden, true);
+      assert.equal(publicPrayer.readonlyHidden, false);
+      assert.match(publicPrayer.readonlyText, /Ascoltaci, Signore/);
       await page.send("Page.navigate", { url: base + "/area-riservata/" });
       await wait("document.readyState === 'complete' && !!window.ACCESSO");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
       await page.send("Page.navigate", { url: base + "/messa" });
       await wait("document.readyState === 'complete' && !document.getElementById('messa-content').hidden");
       await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
-      await wait("document.getElementById('messa-faithful-status').textContent.includes('Bozza iniziale')");
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('Proposta di preghiera')");
+      assert.equal(await page.evaluate("document.getElementById('messa-faithful-editor').hidden"), false);
       await wait("document.querySelectorAll('.messa-rite-section').length === 9");
 
       const rendered = await page.evaluate(`(() => {

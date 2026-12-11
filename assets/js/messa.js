@@ -2,9 +2,10 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const accessStatus = $('messa-access-status');
-  const loginLink = $('messa-login-link');
   const content = $('messa-content');
-  const apiBase = window.NAS.basePath || '';
+  const prayerEditor = $('messa-faithful-editor');
+  const prayerReadonly = $('messa-faithful-readonly');
+  const apiBase = window.NAS?.basePath || '';
   const riteContainers = {
     intro: 'messa-intro',
     gloria: 'messa-gloria',
@@ -128,7 +129,9 @@
     const request = ++prayerRequest;
     prayerDate = '';
     prayerRevision = 0;
-    $('messa-faithful-text').value = defaultPrayer();
+    const text = defaultPrayer();
+    $('messa-faithful-text').value = text;
+    prayerReadonly.textContent = text;
     $('messa-faithful-status').textContent = 'Caricamento delle intenzioni condivise…';
     try {
       const response = await fetch(apiBase + '/api/liturgy/prayer?date=' + date.replace(/-/g, ''), {
@@ -139,13 +142,17 @@
       if (request !== prayerRequest) return;
       prayerDate = date;
       prayerRevision = data.revision;
-      $('messa-faithful-text').value = data.text || defaultPrayer();
+      const text = data.text || defaultPrayer();
+      $('messa-faithful-text').value = text;
+      prayerReadonly.textContent = text;
       $('messa-faithful-status').textContent = data.revision
         ? 'Intenzioni condivise per ' + formatDate(date) + '.'
-        : 'Bozza iniziale: salvala per condividerla con gli altri capi.';
+        : 'Proposta di preghiera per questa domenica.';
     } catch (error) {
-      if (request === prayerRequest)
+      if (request === prayerRequest) {
+        prayerReadonly.textContent = defaultPrayer();
         $('messa-faithful-status').textContent = 'Impossibile caricare le intenzioni condivise: ' + error.message;
+      }
     }
   }
 
@@ -214,27 +221,20 @@
     const user = window.NAS?.user;
     const effective = effectiveUser();
     const admin = !!user?.admin && !window.NAS?.viewAs;
-    const authorized = admin || !!effective &&
-      ['L/C', 'E/G', 'R/S'].includes(effective.serviceBranch);
-    if (!authorized) {
+    const available = admin || window.ACTIVITIES_MODEL.massWindow();
+    if (!available) {
       content.hidden = true;
       accessStatus.hidden = false;
-      accessStatus.firstChild.textContent = user
-        ? 'La pagina è riservata ai capi con una branca di servizio assegnata.'
-        : 'Accedi all’area riservata per seguire la Messa.';
-      loginLink.hidden = !!user;
-      return;
-    }
-    if (!admin && !window.ACTIVITIES_MODEL.massWindow()) {
-      content.hidden = true;
-      accessStatus.hidden = false;
-      accessStatus.firstChild.textContent =
-        'La Messa è disponibile da sabato alle 17:00 a domenica a mezzanotte, ora italiana. Torna nella finestra prevista.';
-      loginLink.hidden = true;
+      accessStatus.textContent =
+        'La Messa sarà disponibile qui da sabato alle 17:00 a domenica a mezzanotte, ora italiana.';
       return;
     }
     accessStatus.hidden = true;
     content.hidden = false;
+    const canEdit = !!effective &&
+      (effective.admin || ['L/C', 'E/G', 'R/S'].includes(effective.serviceBranch));
+    prayerEditor.hidden = !canEdit;
+    prayerReadonly.hidden = canEdit;
     const next = window.ACTIVITIES_MODEL.nextSunday(window.ACTIVITIES_MODEL.clock().date);
     if (!next) {
       $('messa-liturgy-status').textContent = 'Impossibile determinare la prossima domenica.';
