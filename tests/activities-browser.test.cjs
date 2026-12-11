@@ -5,6 +5,7 @@ const os = require("node:os");
 const { test } = require("node:test");
 const { startNasDev } = require("../tools/nas-dev.cjs");
 const { startNasDemo } = require("../tools/nas-demo.cjs");
+const activitiesModel = require("../assets/js/activities-model.js");
 
 const chrome = require("./helpers/chrome.cjs");
 const browser = require("./helpers/browser.cjs");
@@ -292,37 +293,36 @@ test("demo screens expose navigation, individual paths, clear attendance and com
     }
   });
 
-test("Messa page renders CEI texts for the selected date and keeps the liturgical books available",
-  { skip: !chrome, timeout: 60000 }, async () => {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-readers-"));
+test("Messa follows one Sunday liturgy at /messa and shares its prayer intentions",
+  { skip: !chrome, timeout: 120000 }, async () => {
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-browser-"));
-    const libri = path.join(directory, "Libri");
-    await fs.mkdir(libri);
-    for (const name of [
-      "Lezionario_Do_Fest_Anno_A_light.pdf",
-      "Lezionario_Domenicale_e_Festivo_Anno_B.pdf",
-      "Lezionario_Do_Fest_Anno_C_light.pdf",
-      "MESSALE ROMANO - terza edizione in lingua italiana - con tracce audio.pdf",
-    ])
-      await fs.writeFile(path.join(libri, name), Buffer.from("%PDF-1.4\nfixture\n"));
-
+    const nextSunday = activitiesModel.nextSunday(activitiesModel.clock().date);
+    const dateKey = nextSunday.replace(/-/g, "");
+    const dateLabel = new Intl.DateTimeFormat("it-IT", {
+      timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
+    }).format(new Date(nextSunday + "T00:00:00Z"));
+    const sections = [
+      ["Antifona d’ingresso", "Antifona della domenica."],
+      ["Colletta", "Preghiera propria della domenica."],
+      ["Prima lettura", "Lettura della domenica."],
+      ["Salmo responsoriale", "Ritornello del salmo."],
+      ["Vangelo", "Vangelo della domenica."],
+      ["Orazione sulle offerte", "Preghiera sulle offerte."],
+      ["Prefazio", "Prefazio proprio della domenica."],
+      ["Antifona alla comunione", "Antifona della comunione."],
+      ["Orazione dopo la comunione", "Preghiera dopo la comunione."],
+    ];
     const ceiPage = `<!doctype html><main id="cci_documenti_main_content">
-      <span class="cci-data-estesa-liturgia">domenica 13 Dicembre 2026</span>
-      <h3 class="cci_content_single_title">III DOMENICA DI AVVENTO - ANNO B</h3>
-      <div class="cci-liturgia-giorno-dettagli-content cci-fontsize-dynamic">
-        <h2 class="cci-liturgia-giorno-section-title">Colletta</h2>
-        <div class="cci-liturgia-giorno-section-content"><p>Preghiera per il giorno.<br>Seconda riga.</p></div>
-      </div>
-      <div class="cci-liturgia-giorno-dettagli-content cci-fontsize-dynamic">
-        <h2 class="cci-liturgia-giorno-section-title">Vangelo</h2>
-        <h3 class="cci-liturgia-giorno-section-subtitle">Annuncio della buona notizia.</h3>
-        <div class="cci-liturgia-giorno-section-content"><p>Dal Vangelo secondo Marco<br>Testo della lettura.</p></div>
-      </div>
+      <span class="cci-data-estesa-liturgia">${dateLabel}</span>
+      <h3 class="cci_content_single_title">DOMENICA DEL TEMPO ORDINARIO - ANNO A</h3>
+      ${sections.map(([title, text]) => `<div class="cci-liturgia-giorno-dettagli-content">
+        <h2 class="cci-liturgia-giorno-section-title">${title}</h2>
+        <div class="cci-liturgia-giorno-section-content"><p>${text}</p></div>
+      </div>`).join("")}
     </main><div class="col-md-4 cci-sidebar-container"></div>`;
     const app = await startNasDev({
       basePath: "/agesci-canicattini1",
       censusCodes: "23816938",
-      filesDir: directory,
       liturgyFetch: async () => new Response(ceiPage, {
         status: 200, headers: { "Content-Type": "text/html; charset=utf-8" },
       }),
@@ -330,7 +330,7 @@ test("Messa page renders CEI texts for the selected date and keeps the liturgica
     let page;
     try {
       page = await browser(profile);
-      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const base = app.origin + "/agesci-canicattini1";
       const wait = async expression => {
         for (let attempt = 0; attempt < 200; attempt++) {
           try {
@@ -342,83 +342,62 @@ test("Messa page renders CEI texts for the selected date and keeps the liturgica
         }
         throw new Error("Timed out waiting for: " + expression);
       };
-      await page.send("Page.navigate", { url: base });
+      await page.send("Page.navigate", { url: base + "/area-riservata/" });
       await wait("document.readyState === 'complete' && !!window.ACCESSO");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
-      await page.send("Page.navigate", { url: base + "messa.html" });
-      await wait("document.readyState === 'complete'");
-      await wait("!document.getElementById('reserved-content').hidden");
-      await wait("document.getElementById('messa-files-status').textContent.includes('disponibili')");
+      await page.send("Page.navigate", { url: base + "/messa" });
+      await wait("document.readyState === 'complete' && !document.getElementById('messa-content').hidden");
+      await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('Bozza iniziale')");
       await wait("document.querySelectorAll('.messa-rite-section').length === 9");
-      const riteTexts = await page.evaluate(`({
-        summaries: [...document.querySelectorAll('.messa-rite-section summary')].map(item => item.textContent),
-        introduction: document.querySelector('.messa-rite-section .messa-liturgy-text').textContent,
-        prayerFour: [...document.querySelectorAll('.messa-rite-section')].find(item =>
-          item.querySelector('summary').textContent.includes('Preghiera eucaristica IV'))
-          .querySelector('.messa-liturgy-text').textContent
-      })`);
-      assert.equal(riteTexts.summaries.length, 9);
-      assert.match(riteTexts.introduction, /Confesso a Dio onnipotente/);
-      assert.match(riteTexts.prayerFour, /Per Cristo, con Cristo e in Cristo/);
 
-      await page.evaluate(`{
-        const date = document.getElementById('messa-liturgical-date');
-        date.value = '2026-12-13';
-        date.dispatchEvent(new Event('change'));
-      }`);
-      await wait("document.getElementById('messa-liturgy-title').textContent.includes('ANNO B')");
-      const dailyTexts = await page.evaluate(`({
-        date: document.getElementById('messa-today-date').textContent,
-        status: document.getElementById('messa-liturgy-status').textContent,
-        source: document.getElementById('messa-liturgy-source').href,
-        sections: [...document.querySelectorAll('.messa-liturgy-section')].map(section => ({
-          title: section.querySelector('h3').textContent,
-          text: section.querySelector('.messa-liturgy-text').textContent,
-          subtitle: section.querySelector('.messa-liturgy-subtitle')?.textContent
-        }))
-      })`);
-      assert.match(dailyTexts.date, /13 dicembre 2026/i);
-      assert.match(dailyTexts.status, /2 testi/);
-      assert.match(dailyTexts.source, /data-liturgia=20261213/);
-      assert.equal(dailyTexts.sections[0].title, "Colletta");
-      assert.match(dailyTexts.sections[0].text, /Preghiera per il giorno\.\nSeconda riga\./);
-      assert.equal(dailyTexts.sections[1].subtitle, "Annuncio della buona notizia.");
-      await wait("document.getElementById('messa-faithful-status').textContent.includes('Bozza originale')");
+      const rendered = await page.evaluate(`(() => {
+        const content = document.getElementById('messa-content');
+        return {
+          date: document.getElementById('messa-date').textContent,
+          text: content.innerText,
+          headings: [...content.querySelectorAll('.messa-step > h2')].map(item => item.textContent),
+          order: ['messa-entrance-antiphon','messa-intro','messa-gloria','messa-collect','messa-word',
+            'messa-reading-responses','messa-creed','messa-faithful-heading','messa-offering',
+            'messa-offering-prayer','messa-preface','messa-eucharistic-prayer','messa-communion-antiphon',
+            'messa-communion','messa-after-communion','messa-conclusion-text']
+            .map(id => document.getElementById(id).getBoundingClientRect().top),
+          dateControls: content.querySelectorAll('input[type="date"]').length,
+          extras: content.querySelectorAll('iframe, details').length,
+          publicLinks: [...content.querySelectorAll('a')].map(link => link.href),
+        };
+      })()`);
+      assert.equal(rendered.date, dateLabel);
+      assert.match(rendered.text, /Antifona della domenica/);
+      assert.match(rendered.text, /Preghiera propria della domenica/);
+      assert.match(rendered.text, /Lettura della domenica/);
+      assert.match(rendered.text, /Prefazio proprio della domenica/);
+      assert.match(rendered.text, /Preghiera dopo la comunione/);
+      assert.match(rendered.text, /Padre nostro/);
+      assert.match(rendered.text, /Preghiera eucaristica II/);
+      assert.doesNotMatch(rendered.text, /Oppure|PDF|Lezionario|Messa oggi/i);
+      assert.deepEqual(rendered.headings, [
+        "Riti di introduzione", "Liturgia della Parola", "Liturgia eucaristica", "Riti di conclusione",
+      ]);
+      assert.ok(rendered.order.every((position, index, positions) => index === 0 || position >= positions[index - 1]),
+        "the texts are arranged in liturgical order");
+      assert.equal(rendered.dateControls + rendered.extras, 0);
+      assert.deepEqual(rendered.publicLinks, []);
+
       await page.evaluate(`{
         document.getElementById('messa-faithful-text').value += '\\nIntenzione condivisa nel test.';
         document.getElementById('messa-faithful-save').click();
       }`);
       await wait("document.getElementById('messa-faithful-status').textContent.includes('salvata e condivisa')");
       const sharedPrayer = await page.evaluate(`fetch(
-        window.NAS.basePath + '/api/liturgy/prayer?date=20261213',
+        window.NAS.basePath + '/api/liturgy/prayer?date=${dateKey}',
         { cache: 'no-store' }
       ).then(response => response.json())`);
       assert.match(sharedPrayer.text, /Intenzione condivisa nel test/);
       assert.equal(sharedPrayer.revision, 1);
-      await wait("document.getElementById('messa-lectionary-reader').dataset.loadedUrl?.includes('Anno_B.pdf')");
-      const lectionary = await page.evaluate(`({
-        date: document.getElementById('messa-today-date').textContent,
-        year: document.getElementById('messa-lectionary-summary').textContent,
-        src: document.getElementById('messa-lectionary-reader').getAttribute('src'),
-        visible: !document.getElementById('messa-lectionary-reader').hidden
-      })`);
-      assert.match(lectionary.date, /13 dicembre 2026/i);
-      assert.match(lectionary.year, /Anno B/);
-      assert.match(lectionary.src, /Anno_B\.pdf/);
-      assert.equal(lectionary.visible, true);
-
-      await page.evaluate(`document.getElementById('messa-missal-details').open = true`);
-      await wait("document.getElementById('messa-missal-reader').dataset.loadedUrl?.includes('MESSALE')");
-      const missal = await page.evaluate(`({
-        src: document.getElementById('messa-missal-reader').getAttribute('src'),
-        visible: !document.getElementById('messa-missal-reader').hidden
-      })`);
-      assert.match(missal.src, /MESSALE/);
-      assert.equal(missal.visible, true);
     } finally {
       if (page) await page.stop();
       await app.stop();
-      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       await fs.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
@@ -998,15 +977,8 @@ test("login autofill, education dates, activities and progression work on four s
       await shot(label + "-04-percorso-LC");
       await go("attivita.html");
       await wait("!document.getElementById('activities-app').hidden");
-      assert.equal(await page.evaluate("document.getElementById('messa-today-tab').hidden"), false,
-        "the administrator can always preview the Messa oggi section");
-      await click("#messa-today-tab");
-      await wait("!document.getElementById('messa-panel').hidden");
-      assert.match(await page.evaluate("document.querySelector('.messa-guide-link').href"), /messa\.html$/);
-      await go("messa.html");
-      await wait("document.getElementById('messa-cei-link')?.href.includes('data-liturgia=')");
-      assert.match(await page.evaluate("document.getElementById('messa-cei-link').href"), /data-liturgia=\d{8}/);
-      assert.match(await page.evaluate("document.querySelector('.messa-sources').textContent"), /La Domenica/);
+      assert.equal(await page.evaluate("document.getElementById('messa-today-tab')"), null,
+        "Messa is no longer a section of Attività");
       await go("attivita.html");
       await wait("!document.getElementById('activities-app').hidden");
       for (const branch of ["L/C", "E/G", "R/S"]) {

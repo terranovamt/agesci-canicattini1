@@ -248,15 +248,7 @@
       item.append(node('strong', AM.money(amount))); return item;
     }));
   }
-  function updateMassTodayVisibility() {
-    const tab = $('messa-today-tab'), visible = AM.massWindow() || !!window.NAS?.user?.admin;
-    tab.hidden = !visible;
-    if (!visible && tab.getAttribute('aria-pressed') === 'true')
-      document.querySelector('[data-section-target="events-panel"]').click();
-  }
-  window.setInterval(updateMassTodayVisibility, 30000);
   function render() {
-    updateMassTodayVisibility();
     const lc = branch() === 'L/C', rs = branch() === 'R/S';
     const search = $('activities-search');
     search.closest('label').hidden = !search.value && pathRoster().length <= 12 &&
@@ -1784,7 +1776,7 @@
   function selectLinkedSection() {
     if (!data) return;
     const section = location.hash.slice(1);
-    if (!['events-panel', 'messa-panel', 'paths-panel', 'tournament-panel'].includes(section)) return;
+    if (!['events-panel', 'paths-panel', 'tournament-panel'].includes(section)) return;
     const tab = document.querySelector(`[data-section-target="${section}"]`);
     if (!tab.hidden) tab.click();
   }

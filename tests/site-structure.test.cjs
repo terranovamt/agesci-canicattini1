@@ -79,6 +79,10 @@ test("static build publishes only site files and refuses to overwrite source dir
     for (const file of [
       "404.html",
       "index.html",
+      "messa.html",
+      "assets/css/messa.css",
+      "assets/js/messa.js",
+      "assets/data/messa-rito.json",
       "assets/css/404.css",
       "assets/fonts/montserrat-latin.woff2",
       "assets/img/foto-gruppo.avif",
@@ -99,11 +103,19 @@ test("static build publishes only site files and refuses to overwrite source dir
   }
 });
 
-test("the root contains only the home HTML page", () => {
+test("the root contains the home and direct Messa HTML pages", () => {
   assert.deepEqual(
     fs.readdirSync(root).filter((file) => file.endsWith(".html")),
-    ["404.html", "index.html"],
+    ["404.html", "index.html", "messa.html"],
   );
+});
+
+test("Messa is a standalone page, not an Attività section", () => {
+  const activities = read("area-riservata/attivita.html");
+  const messa = read("messa.html");
+  assert.doesNotMatch(activities, /messa-today-tab|messa-panel|Messa oggi/i);
+  assert.match(messa, /id="messa-content"/);
+  assert.match(messa, /assets\/js\/messa\.js/);
 });
 
 test("public assembly contains only its document page, not legacy tools", () => {
@@ -181,7 +193,10 @@ function localTarget(page, reference) {
   const url = new URL(reference, new URL(base ?? normalizedPage, "https://example.test/agesci-canicattini1/"));
   assert.ok(url.pathname.startsWith("/agesci-canicattini1/"), `${page}: ${reference} escapes the site`);
   let file = decodeURIComponent(url.pathname.slice("/agesci-canicattini1/".length));
+  if (file === "attesa.html") return null; // NAS-only maintenance route, not part of the static build.
   if (file.endsWith("/") || !file) file += "index.html";
+  else if (!path.extname(file) && !fs.existsSync(path.join(root, file)) &&
+    fs.existsSync(path.join(root, file + ".html"))) file += ".html";
   return file;
 }
 

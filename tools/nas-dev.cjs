@@ -95,10 +95,11 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", lit
         response.end(request.method === "HEAD" ? undefined : page);
         return;
       }
-      const pathname = decodeURIComponent(url.pathname);
+      const requestedPathname = decodeURIComponent(url.pathname);
+      const pathname = requestedPathname === "/messa" ? "/messa.html" : requestedPathname;
       const allowed =
         pathname === "/" ||
-        ["/index.html", "/manifest.webmanifest"].includes(pathname) ||
+        ["/index.html", "/messa.html", "/manifest.webmanifest"].includes(pathname) ||
         pathname === "/design-system/area-riservata-responsive.html" ||
         /^\/(?:assets|area-riservata|assemblea|canzoniere|documenti|peg|calendars)\//.test(pathname);
       let file = path.resolve(root, "." + pathname);
@@ -112,6 +113,7 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", lit
         file !== root &&
         ![
           "index.html",
+          "messa.html",
           "manifest.webmanifest",
           "assets",
           "area-riservata",

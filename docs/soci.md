@@ -199,14 +199,12 @@ Il tipo **Messa** registra solo presenze e orari di inizio/fine, senza quote,
 programma o cose da fare. Le attività di tipo riunione intitolate esattamente
 «Messa» vengono convertite al primo avvio del server, mantenendo presenze e
 dettagli storici. Ogni salvataggio mostra prima un riepilogo completo e richiede
-conferma. La sezione **Messa oggi** è sempre disponibile all'amministratore per
-la verifica; per gli altri utenti compare da sabato alle 17:00 a domenica a
-mezzanotte, ora italiana. La pagina riporta direttamente i testi della liturgia
-del giorno dalla CEI: antifona, colletta, letture, salmo, Vangelo e preghiere
-proprie, selezionabili per data. Nella stessa pagina sono consultabili i riti
-fissi del Messale, comprese le quattro Preghiere eucaristiche; i PDF integrali
-dei Lezionari e del Messale restano disponibili come riferimento nell'archivio
-OneDrive **Libri**. La preghiera dei fedeli si può adattare e salvare per data,
+conferma. La guida è raggiungibile direttamente da `/messa` e mostra sempre
+la domenica futura più vicina: l'amministratore può aprirla in ogni momento,
+gli altri capi dal sabato alle 17:00 fino a domenica a mezzanotte, ora italiana.
+La celebrazione segue un unico percorso in pagina, con i testi del giorno dalla
+CEI, le formule essenziali del Messale e una sola Preghiera eucaristica. La
+preghiera dei fedeli si può adattare e salvare per quella domenica,
 condividendola con gli altri capi. L'API CEI e il salvataggio delle intenzioni
 richiedono un accesso riservato; i risultati CEI sono conservati in cache per
 sei ore.

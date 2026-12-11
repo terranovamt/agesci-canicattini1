@@ -9,6 +9,7 @@ const siteRoot = path.resolve(__dirname, "..");
 const publicEntries = [
   "404.html",
   "index.html",
+  "messa.html",
   "manifest.webmanifest",
   "assets",
   "config",

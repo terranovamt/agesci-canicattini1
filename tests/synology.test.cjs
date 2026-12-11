@@ -83,6 +83,8 @@ test("NAS image copies only public site directories, not development tools or se
   const dockerignore = read(".dockerignore");
   const entries = read("tools/build-site.cjs").match(/const publicEntries = \[([\s\S]*?)\];/);
   assert.ok(entries, "public build entries must be declared");
+  assert.match(entries[1], /"messa\.html"/);
+  assert.match(dockerfile, /^COPY 404\.html index\.html messa\.html manifest\.webmanifest \.\/$/m);
   assert.match(dockerignore, /^!assets\/data\/$/m);
   assert.match(dockerignore, /^!assets\/data\/\*\*$/m);
   for (const [, directory] of entries[1].matchAll(/"([^"]+)"/g)) {
@@ -232,5 +234,5 @@ test("NAS serves the branded 404 page while preserving the not-found status", ()
   assert.match(staticLocation, /try_files \$uri \$uri\/ \$uri\.html =404;/);
   assert.match(read("404.html"), /<title>Pagina non trovata/);
   assert.match(read("404.html"), /<meta name="robots" content="noindex,follow"/);
-  assert.match(read("deploy/synology/Dockerfile"), /COPY 404\.html index\.html manifest\.webmanifest/);
+  assert.match(read("deploy/synology/Dockerfile"), /COPY 404\.html index\.html messa\.html manifest\.webmanifest/);
 });

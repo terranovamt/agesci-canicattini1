@@ -89,6 +89,12 @@
     const time = clock(now).time;
     return weekday === 'Sun' || weekday === 'Sat' && time >= '17:00';
   }
+  function nextSunday(dateValue = clock().date) {
+    const date = new Date(dateValue + 'T00:00:00Z');
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateValue) return null;
+    date.setUTCDate(date.getUTCDate() + 7 - date.getUTCDay());
+    return date.toISOString().slice(0, 10);
+  }
   function liveProgram(event, now = new Date()) {
     const local = clock(now);
     const inDateRange = event.date <= local.date && (event.endDate || event.date) >= local.date;
@@ -132,7 +138,9 @@
         return a.date.localeCompare(b.date) || a.id - b.id;
       })[0] || null;
   }
-  const model = { maxCents, money, cents, totals, materialSummary, clock, massWindow, liveProgram, nextEvent };
+  const model = {
+    maxCents, money, cents, totals, materialSummary, clock, massWindow, nextSunday, liveProgram, nextEvent,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   else root.ACTIVITIES_MODEL = model;
 })(typeof window !== 'undefined' ? window : globalThis);

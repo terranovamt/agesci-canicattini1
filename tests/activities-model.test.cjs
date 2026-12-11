@@ -73,12 +73,21 @@ test("live program uses Rome time, includes the last camp day and switches at ex
   assert.equal(M.clock(new Date("2027-07-05T08:00:00Z")).time, "10:00", "summer time");
 });
 
-test("Messa oggi opens Saturday at 17:00 Rome time through Sunday night", () => {
+test("Messa is available Saturday from 17:00 Rome time through Sunday night", () => {
   assert.equal(M.massWindow(new Date("2026-12-12T15:59:00Z")), false);
   assert.equal(M.massWindow(new Date("2026-12-12T16:00:00Z")), true);
   assert.equal(M.massWindow(new Date("2026-12-12T23:30:00Z")), true);
   assert.equal(M.massWindow(new Date("2026-12-13T22:59:00Z")), true);
   assert.equal(M.massWindow(new Date("2026-12-13T23:00:00Z")), false);
+});
+
+test("nextSunday always selects a strictly future Sunday", () => {
+  assert.equal(M.nextSunday("2026-12-11"), "2026-12-13");
+  assert.equal(M.nextSunday("2026-12-13"), "2026-12-20");
+  assert.equal(M.nextSunday("2026-12-14"), "2026-12-20");
+  assert.equal(M.nextSunday("2026-12-19"), "2026-12-20");
+  assert.equal(M.nextSunday("2026-12-20"), "2026-12-27");
+  assert.equal(M.nextSunday("not-a-date"), null);
 });
 
 test("live program derives moment ends from the next start and meeting end", () => {

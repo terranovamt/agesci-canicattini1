@@ -451,6 +451,7 @@ test("dashboard presents one operational layout without tabs or duplicate docume
   assert.doesNotMatch(html, /data-section-(?:nav|target|panel)|section-nav\.(?:css|js)/);
   assert.match(dashboard, /\["Prede e specialità", "attivita\.html#paths-panel"\]/);
   assert.match(html, /class="dashboard-layout" id="dashboard-layout"/);
+  assert.match(html, /id="dashboard-messa-tool"[\s\S]*href="\.\.\/messa">Apri la guida della Messa/);
   assert.match(html, /id="dashboard-shortcuts-heading"[^>]*>Accesso rapido/);
   assert.match(html, /id="dashboard-branch-tools"[^>]*aria-label="Strumenti della tua branca"/);
   const documentsTool = html.slice(html.indexOf('<article id="documents-tool"'), html.indexOf("</article>", html.indexOf('<article id="documents-tool"')));

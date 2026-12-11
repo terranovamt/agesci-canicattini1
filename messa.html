@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#462678">
+  <title>Messa · Canicattini 1</title>
+  <link rel="icon" href="assets/img/emblema-2colori-noname.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/home.css">
+  <link rel="stylesheet" href="assets/css/nas.css">
+  <link rel="stylesheet" href="assets/css/messa.css">
+</head>
+<body class="reserved-page messa-page">
+  <header class="reserved-header">
+    <!-- include:brand -->
+    <nav aria-label="Area riservata">
+      <a href="area-riservata/">Area riservata</a>
+    </nav>
+  </header>
+  <div id="messa-access-status" class="messa-access" role="status" aria-live="polite">
+    Verifica accesso…
+    <a id="messa-login-link" href="area-riservata/" hidden>Accedi all’area riservata</a>
+  </div>
+  <main id="messa-content" class="messa-content" hidden>
+    <header class="messa-heading">
+      <p class="eyebrow">AGESCI Canicattini 1 · Celebrazione domenicale</p>
+      <h1>Messa</h1>
+      <p id="messa-date" class="messa-date"></p>
+    </header>
+    <p id="messa-liturgy-status" class="messa-status" role="status" aria-live="polite">
+      Caricamento della liturgia del giorno…
+    </p>
+    <p class="messa-attribution">Liturgia del giorno: Conferenza Episcopale Italiana.</p>
+
+    <div id="messa-entrance-antiphon" class="messa-daily-opening" hidden></div>
+
+    <section class="messa-step" aria-labelledby="messa-intro-heading">
+      <p class="messa-step-number">01</p>
+      <h2 id="messa-intro-heading">Riti di introduzione</h2>
+      <div id="messa-intro" class="messa-text"></div>
+      <div id="messa-gloria" class="messa-text" hidden></div>
+      <div id="messa-collect" class="messa-daily-text" hidden></div>
+    </section>
+
+    <section class="messa-step" aria-labelledby="messa-word-heading">
+      <p class="messa-step-number">02</p>
+      <h2 id="messa-word-heading">Liturgia della Parola</h2>
+      <div id="messa-word" class="messa-readings"></div>
+      <div id="messa-reading-responses" class="messa-text"></div>
+      <div id="messa-creed" class="messa-text"></div>
+      <section class="messa-prayer" aria-labelledby="messa-faithful-heading">
+        <h3 id="messa-faithful-heading">Preghiera dei fedeli</h3>
+        <label for="messa-faithful-text">Intenzioni condivise per questa domenica</label>
+        <textarea id="messa-faithful-text" rows="9" maxlength="12000"></textarea>
+        <button id="messa-faithful-save" class="button button-primary" type="button">
+          Salva e condividi
+        </button>
+        <p id="messa-faithful-status" class="messa-status" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+
+    <section class="messa-step" aria-labelledby="messa-eucharist-heading">
+      <p class="messa-step-number">03</p>
+      <h2 id="messa-eucharist-heading">Liturgia eucaristica</h2>
+      <div id="messa-offering" class="messa-text"></div>
+      <div id="messa-offering-prayer" class="messa-daily-text" hidden></div>
+      <div id="messa-preface" class="messa-daily-text" hidden></div>
+      <div id="messa-eucharistic-preface" class="messa-text"></div>
+      <div id="messa-eucharistic-prayer" class="messa-text"></div>
+      <div id="messa-communion-antiphon" class="messa-daily-opening" hidden></div>
+      <div id="messa-communion" class="messa-text"></div>
+      <div id="messa-after-communion" class="messa-daily-text" hidden></div>
+    </section>
+
+    <section class="messa-step messa-conclusion" aria-labelledby="messa-conclusion-heading">
+      <p class="messa-step-number">04</p>
+      <h2 id="messa-conclusion-heading">Riti di conclusione</h2>
+      <div id="messa-conclusion-text" class="messa-text"></div>
+    </section>
+  </main>
+  <script src="config/site.js" defer></script>
+  <script src="assets/js/activities-model.js" defer></script>
+  <script src="assets/js/shared/accesso.js" defer></script>
+  <script src="assets/js/messa.js" defer></script>
+</body>
+</html>
