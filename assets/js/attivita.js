@@ -881,7 +881,7 @@
     quantity.inputMode = 'decimal'; quantity.value = item.quantity ?? ''; quantity.placeholder = 'Quantità';
     quantity.dataset.materialQuantity = '';
     const unit = node('input'); unit.type = 'text'; unit.maxLength = 32; unit.value = item.unit || '';
-    unit.placeholder = 'Unità'; unit.dataset.materialUnit = '';
+    unit.placeholder = 'Unità'; unit.dataset.materialUnit = ''; unit.setAttribute('list', 'material-unit-suggestions');
     const remove = button('×', () => { row.remove(); renderMaterialsSummary(); });
     remove.setAttribute('aria-label', 'Rimuovi materiale del momento');
     name.addEventListener('keydown', event => {
@@ -920,6 +920,203 @@
         place: field('place'), description: field('description'),
         materials, materialNote: row.dataset.legacyMaterials !== undefined && note === row.dataset.legacyMaterials ? '' : note };
     });
+  }
+  function materialSummarySources(item) {
+    const sources = [];
+    const program = readProgram();
+    const programMaterials = program.flatMap(moment => Array.isArray(moment.materials) ? moment.materials : []);
+    let activityIndex = 0;
+    for (const [key, material] of materialOptions) {
+      const optionOnly = material.quantity === undefined &&
+        programMaterials.some(value => materialKey(value.title || '', value.unit || '') ===
+          materialKey(material.title || '', material.unit || ''));
+      if (!optionOnly && materialKey(material.title || '', material.unit || '') === item.key)
+        sources.push({ type: 'activity', id: `activity-${activityIndex}`, key, material });
+      activityIndex++;
+    }
+    for (const material of editingEvent?.shopping || [])
+      if (materialKey(String(material.title || ''), String(material.unit || '')) === item.key) sources.push(null);
+    for (const [momentIndex, moment] of [...$('event-program').querySelectorAll('.activity-program-item')].entries()) {
+      const legacy = moment.dataset.legacyMaterials;
+      if (legacy !== undefined) {
+        if (legacy.trim() && materialKey(legacy, '') === item.key) sources.push(null);
+      } else {
+        for (const [materialIndex, row] of [...moment.querySelectorAll('.program-material-row')].entries()) {
+          const name = row.querySelector('[data-material-name]').value;
+          const unit = row.querySelector('[data-material-unit]').value;
+          if (name.trim() && materialKey(name, unit) === item.key)
+            sources.push({ type: 'program', id: `program-${momentIndex}-${materialIndex}`,
+              titleInput: row.querySelector('[data-material-name]'),
+              quantityInput: row.querySelector('[data-material-quantity]'),
+              unitInput: row.querySelector('[data-material-unit]') });
+        }
+      }
+      const note = moment.querySelector('[data-legacy-material-note]').value.trim();
+      if (note && note !== legacy && materialKey(note, '') === item.key) sources.push(null);
+    }
+    return sources;
+  }
+  function mobileMaterialQuantity(item) {
+    const details = item.details.filter(detail => !detail.note);
+    if (!details.length || details.some(detail => detail.quantity === null)) return null;
+    const quantities = details.map(detail => detail.quantity);
+    return item.reused ? Math.max(...quantities) : quantities.reduce((sum, value) => sum + value, 0);
+  }
+  function formatMaterialQuantity(quantity, unit) {
+    return `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(quantity)}${unit ? ' ' + unit : ''}`;
+  }
+  function focusMobileMaterialControl(sourceId, controlName, action) {
+    const controls = [...$('event-materials-mobile').querySelectorAll('[data-material-source]')];
+    controls.find(control => control.dataset.materialSource === sourceId &&
+      control.dataset.materialControl === controlName &&
+      (action === undefined || control.dataset.materialAction === action))?.focus();
+  }
+  function changeMobileMaterialQuantity(source, direction) {
+    const raw = source.type === 'program' ? source.quantityInput.value : source.material.quantity;
+    const current = raw === '' || raw === null || raw === undefined ? null : Number(raw);
+    const quantity = current === null ? direction > 0 ? 1 : 0 :
+      Math.max(0, Math.min(1000000, current + direction));
+    if (source.type === 'program') {
+      source.quantityInput.value = String(quantity);
+      source.quantityInput.dispatchEvent(new Event('input', { bubbles: true }));
+      source.quantityInput.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      materialOptions.set(source.key, { ...source.material, quantity });
+      renderMaterialsSummary();
+    }
+    focusMobileMaterialControl(source.id, 'quantity', direction > 0 ? 'increase' : 'decrease');
+  }
+  function changeMobileMaterialUnit(source, value) {
+    const previousKey = materialKey(source.titleInput.value, source.unitInput.value);
+    const previousOption = materialOptions.get(previousKey);
+    source.unitInput.value = value;
+    source.unitInput.dispatchEvent(new Event('input', { bubbles: true }));
+    source.unitInput.dispatchEvent(new Event('change', { bubbles: true }));
+    const nextKey = materialKey(source.titleInput.value, value);
+    if (previousKey !== nextKey && previousOption && previousOption.quantity === undefined &&
+        !readProgram().some(moment => Array.isArray(moment.materials) &&
+          moment.materials.some(material => materialKey(material.title, material.unit || '') === previousKey))) {
+      materialOptions.delete(previousKey);
+      const existing = materialOptions.get(nextKey);
+      materialOptions.set(nextKey, { ...previousOption, ...existing, title: source.titleInput.value, unit: value });
+      renderMaterialsSummary();
+    }
+    focusMobileMaterialControl(source.id, 'unit');
+  }
+  function renderMobileMaterialSummary(items, visible) {
+    const list = $('event-materials-mobile');
+    list.replaceChildren(...visible.map(item => {
+      const row = node('li', undefined, 'event-material-summary-row event-material-mobile-card');
+      row.dataset.materialTitle = item.title;
+      const sources = materialSummarySources(item);
+      const heading = node('div', undefined, 'event-material-mobile-heading');
+      heading.append(node('strong', item.title));
+      const statusText = item.done ? 'Pronto' : item.shopping ? 'Da comprare' : 'Da preparare';
+      const status = button(statusText, () => {
+        setMaterialOption(item, { done: !item.done });
+        renderMaterialsSummary();
+        [...list.querySelectorAll('[data-material-ready]')].find(control =>
+          control.dataset.materialReady === item.key)?.focus();
+      });
+      status.classList.add('event-material-status');
+      status.dataset.materialReady = item.key;
+      status.setAttribute('aria-pressed', String(item.done));
+      status.setAttribute('aria-label', item.done ? `Segna ${item.title} come non pronto` : `Segna ${item.title} pronto`);
+      heading.append(status);
+      const total = mobileMaterialQuantity(item);
+      row.append(heading);
+      if (item.details.some(detail => !detail.note)) {
+        const summary = node('div', undefined, 'event-material-mobile-total');
+        summary.append(node('strong', total === null ? 'Quantità da definire' : formatMaterialQuantity(total, item.unit),
+          total === null ? 'event-material-quantity-missing' : ''));
+        row.append(summary);
+      }
+
+      const details = node('div', undefined, 'event-material-mobile-details');
+      item.details.forEach((detail, index) => {
+        const source = sources[index];
+        if (detail.note) {
+          const note = node('p', undefined, 'event-material-legacy-note');
+          note.textContent = `${detail.moment === 'Attività' ? '' : detail.moment + ' · '}Nota: ${detail.note}`;
+          details.append(note);
+          return;
+        }
+        const detailRow = node('div', undefined, source ? 'event-material-source' : 'event-material-detail');
+        const description = node('div', undefined, 'event-material-source-description');
+        if (detail.moment !== 'Attività') description.append(node('strong', detail.moment));
+        description.append(node('span', detail.quantity === null ? 'Quantità da definire' :
+          formatMaterialQuantity(detail.quantity, detail.unit),
+        detail.quantity === null ? 'event-material-quantity-missing' : ''));
+        detailRow.append(description);
+        if (source) {
+          const controls = node('div', undefined, 'event-material-source-controls');
+          if (source.type === 'program') {
+            const currentUnit = source.unitInput.value;
+            const commonUnits = ['pezzi', 'fogli', 'kg', 'g', 'l', 'ml', 'm', 'cm', 'rotoli', 'kit'];
+            const units = currentUnit
+              ? [currentUnit, ...commonUnits.filter(unit => unit.toLocaleLowerCase('it') !== currentUnit.toLocaleLowerCase('it'))]
+              : ['', ...commonUnits];
+            const unit = node('select');
+            options(unit, units.map(value => [value, value || 'Senza unità']));
+            unit.value = currentUnit;
+            unit.setAttribute('aria-label', `Unità di ${item.title}${detail.moment === 'Attività' ? '' : ` · ${detail.moment}`}`);
+            unit.dataset.materialSource = source.id;
+            unit.dataset.materialControl = 'unit';
+            unit.onchange = () => changeMobileMaterialUnit(source, unit.value);
+            controls.append(unit);
+          }
+          const quantity = detail.quantity;
+          const stepper = node('div', undefined, 'event-material-stepper');
+          const decrease = button('−', () => changeMobileMaterialQuantity(source, -1));
+          decrease.disabled = quantity === null || quantity <= 0;
+          decrease.dataset.materialSource = source.id;
+          decrease.dataset.materialControl = 'quantity';
+          decrease.dataset.materialAction = 'decrease';
+          decrease.setAttribute('aria-label', `Diminuisci ${item.title}${detail.moment === 'Attività' ? '' : ` · ${detail.moment}`}`);
+          const output = node('output', quantity === null ? '—' : formatMaterialQuantity(quantity, detail.unit));
+          output.setAttribute('aria-label', `Quantità ${item.title}`);
+          const increase = button('+', () => changeMobileMaterialQuantity(source, 1));
+          increase.disabled = quantity !== null && quantity >= 1000000;
+          increase.dataset.materialSource = source.id;
+          increase.dataset.materialControl = 'quantity';
+          increase.dataset.materialAction = 'increase';
+          increase.setAttribute('aria-label', `Aumenta ${item.title}${detail.moment === 'Attività' ? '' : ` · ${detail.moment}`}`);
+          stepper.append(decrease, output, increase);
+          controls.append(stepper);
+          detailRow.append(controls);
+        }
+        details.append(detailRow);
+      });
+      row.append(details);
+
+      const controls = node('div', undefined, 'event-material-mobile-actions');
+      const shopping = button(item.shopping ? 'Passa a Da preparare' : 'Segna da comprare', () => {
+        setMaterialOption(item, { shopping: !item.shopping });
+        renderMaterialsSummary();
+        [...list.querySelectorAll('[data-material-shopping]')].find(control =>
+          control.dataset.materialShopping === item.key)?.focus();
+      });
+      shopping.dataset.materialShopping = item.key;
+      shopping.setAttribute('aria-pressed', String(item.shopping));
+      controls.append(shopping);
+      const reusedLabel = node('label', 'Totale necessario', 'material-reused');
+      const reused = node('select');
+      options(reused, [['true', 'Riutilizzo gli stessi · massimo tra i momenti'],
+        ['false', 'Occorrono per ogni momento · somma']]);
+      reused.value = String(item.reused);
+      reused.setAttribute('aria-label', `Totale necessario: ${item.title}`);
+      reused.dataset.materialReuse = item.key;
+      reused.onchange = () => {
+        setMaterialOption(item, { reused: reused.value === 'true' });
+        renderMaterialsSummary();
+        [...list.querySelectorAll('[data-material-reuse]')].find(control =>
+          control.dataset.materialReuse === item.key)?.focus();
+      };
+      reusedLabel.append(reused);
+      controls.append(reusedLabel);
+      row.append(controls);
+      return row;
+    }));
   }
   function renderMaterialsSummary() {
     const items = AM.materialSummary(readProgram(), [...materialOptions.values()], editingEvent?.shopping || []);
@@ -977,6 +1174,14 @@
       reusedLabel.append(reused);
       controls.append(ready, shopping, reusedLabel); row.append(controls); return row;
     }));
+    renderMobileMaterialSummary(items, visible);
+    const missingQuantities = items.reduce((count, item) =>
+      count + item.details.filter(detail => detail.quantity === null && !detail.note).length, 0);
+    const warning = $('event-material-warning');
+    warning.hidden = missingQuantities === 0;
+    warning.textContent = missingQuantities === 1
+      ? '1 voce senza quantità. Completa la quantità dove manca.'
+      : `${missingQuantities} voci senza quantità. Completa le quantità dove mancano.`;
     $('event-materials-section').querySelector(':scope > summary').textContent =
       items.length ? `Materiali · ${items.length}` : 'Materiali';
     $('event-materials-empty').hidden = visible.length > 0;

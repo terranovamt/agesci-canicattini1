@@ -118,6 +118,7 @@
       <details id="event-materials-section" class="event-editor-section">
         <summary>Materiali</summary>
         <p id="event-materials-empty" class="members-note" hidden>Nessun materiale nel programma.</p>
+        <p id="event-material-warning" class="members-note event-material-warning" role="status" hidden></p>
         <section id="event-shopping" class="event-shopping" aria-label="Lista della spesa" hidden>
           <h4>Lista della spesa</h4>
           <ul id="event-shopping-list"></ul>
@@ -132,15 +133,23 @@
           <button type="button" data-material-filter="shopping" aria-pressed="false">Da comprare</button>
         </div>
         <ul id="event-materials" class="event-material-summary"></ul>
+        <ul id="event-materials-mobile" class="event-material-summary event-material-summary-mobile"
+          aria-label="Elenco materiali"></ul>
         <div class="event-material-add">
           <label>Materiale<input id="activity-material-name" type="text" list="material-suggestions" maxlength="200" autocomplete="off"></label>
           <label>Quantità<input id="activity-material-quantity" type="number" min="0" max="1000000" step="any" inputmode="decimal"></label>
-          <label>Unità<input id="activity-material-unit" type="text" maxlength="32" placeholder="pezzi, kg…"></label>
+          <label>Unità<input id="activity-material-unit" type="text" list="material-unit-suggestions" maxlength="32" placeholder="pezzi, kg…"></label>
           <label>Totale necessario<select id="activity-material-reused"><option value="true">Riutilizzo gli stessi · massimo tra i momenti</option><option value="false">Occorrono per ogni momento · somma</option></select></label>
           <label class="activities-check"><input id="activity-material-shopping" type="checkbox">Da comprare</label>
           <button id="add-event-material" type="button" class="button button-secondary">Aggiungi</button>
         </div>
         <datalist id="material-suggestions"></datalist>
+        <datalist id="material-unit-suggestions">
+          <option value="pezzi"></option><option value="fogli"></option><option value="kg"></option>
+          <option value="g"></option><option value="l"></option><option value="ml"></option>
+          <option value="m"></option><option value="cm"></option><option value="rotoli"></option>
+          <option value="kit"></option>
+        </datalist>
       </details>
       <details id="event-tasks-section" class="event-editor-section">
         <summary>Attività e cose da fare</summary>

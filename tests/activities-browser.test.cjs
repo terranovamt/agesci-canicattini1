@@ -297,6 +297,234 @@ test("demo screens expose navigation, individual paths, clear attendance and com
     }
   });
 
+test("mobile materials aggregate sources, edit original quantities and preserve saved values",
+  { skip: !chrome, timeout: 90000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-materials-mobile-"));
+    const app = await startNasDemo();
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async route => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      const click = selector => page.evaluate(`{
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element?.checkVisibility()) throw new Error('Control not visible: ' + ${JSON.stringify(selector)});
+        element.scrollIntoView({block:'nearest',inline:'nearest'}); element.click();
+      }`);
+      await go("");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
+      const event = await page.evaluate(`(async () => {
+        return ACCESSO.request('activities/events', 'POST', {
+          branch: 'L/C', kind: 'riunione', title: 'Materiali mobile',
+          date: '2027-01-02', startTime: '07:00', endTime: '11:00', feeCents: 0,
+          attendance: [], tasks: [],
+          program: [
+            { date: '2027-01-02', time: '08:00', title: 'Gioco uno', materials: [
+              { title: 'Cerchi', quantity: 6, unit: 'pezzi' },
+              { title: 'Cartelloni', quantity: null, unit: 'fogli' }
+            ] },
+            { date: '2027-01-02', time: '09:00', title: 'Gioco due', materials: [
+              { title: 'cerchi', quantity: 4, unit: 'pezzi' }
+            ], materialNote: 'Da riportare' }
+          ],
+          materials: [
+            { title: 'Cerchi', done: false, reused: false, shopping: false, unit: 'pezzi' },
+            { title: 'Pasta', done: false, reused: true, shopping: true, quantity: 4, unit: 'kg' }
+          ],
+          shopping: []
+        });
+      })()`);
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 844, deviceScaleFactor: 1, mobile: true });
+      await go(`attivita.html?event=${event.id}&vista=programma`);
+      await wait("document.getElementById('event-dialog')?.open");
+      await page.evaluate("document.getElementById('event-materials-section').open = true");
+      await wait("document.querySelector('#event-materials-mobile .event-material-mobile-card')");
+
+      for (const [width, mobile] of [[360, true], [390, true], [768, false]]) {
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width, height: 844, deviceScaleFactor: 1, mobile,
+        });
+        const layout = await page.evaluate(`(() => ({
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          mobileList: getComputedStyle(document.getElementById('event-materials-mobile')).display !== 'none',
+          desktopList: getComputedStyle(document.getElementById('event-materials')).display !== 'none',
+          oldListsVisible: document.getElementById('event-shopping').checkVisibility() ||
+            document.getElementById('event-prepare').checkVisibility(),
+          cards: [...document.querySelectorAll('#event-materials-mobile .event-material-mobile-card')]
+            .map(card => card.dataset.materialTitle),
+          cerchiTotal: document.querySelector('#event-materials-mobile [data-material-title="Cerchi"] .event-material-mobile-total').textContent.trim(),
+          cerchiSources: document.querySelectorAll('#event-materials-mobile [data-material-title="Cerchi"] .event-material-source').length,
+          legacyNote: document.querySelector('#event-materials-mobile [data-material-title="Da riportare"] .event-material-legacy-note')?.textContent.trim(),
+          legacyHasQuantity: !!document.querySelector('#event-materials-mobile [data-material-title="Da riportare"] .event-material-mobile-total'),
+          activityPlaceholder: document.getElementById('event-materials-mobile').textContent.includes('Attività:'),
+          missingWarning: document.getElementById('event-material-warning').textContent,
+          quickAddAligned: Math.abs(
+            document.getElementById('activity-material-name').getBoundingClientRect().top -
+            document.getElementById('add-event-material').getBoundingClientRect().top
+          ) < 2,
+          suggestions: document.getElementById('activity-material-name').getAttribute('list'),
+          unitSuggestions: document.getElementById('activity-material-unit').getAttribute('list')
+        }))()`);
+        assert.equal(layout.overflow, false, `${width}px material list has no horizontal overflow`);
+        if (mobile) {
+          assert.equal(layout.mobileList, true);
+          assert.equal(layout.desktopList, false);
+          assert.equal(layout.oldListsVisible, false);
+          assert.deepEqual(layout.cards, ['Cartelloni', 'Cerchi', 'Da riportare', 'Pasta']);
+          assert.equal(layout.cerchiTotal, '10 pezzi');
+          assert.equal(layout.cerchiSources, 2, "duplicate source rows remain available");
+          assert.match(layout.legacyNote, /Nota: Da riportare/);
+          assert.equal(layout.legacyHasQuantity, false, "legacy notes stay secondary to the material quantity");
+          assert.equal(layout.activityPlaceholder, false, "the old activity placeholder is removed");
+          assert.match(layout.missingWarning, /1 voce senza quantità/);
+          assert.equal(layout.quickAddAligned, true, "material name and add action share one row");
+          assert.equal(layout.suggestions, 'material-suggestions');
+          assert.equal(layout.unitSuggestions, 'material-unit-suggestions');
+        } else {
+          assert.equal(layout.mobileList, false);
+          assert.equal(layout.desktopList, true);
+        }
+      }
+
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 844, deviceScaleFactor: 1, mobile: true });
+      await page.evaluate(`{
+        const card = document.querySelector('#event-materials-mobile [data-material-title="Cerchi"]');
+        [...card.querySelectorAll('.event-material-source')].find(row => row.textContent.includes('Gioco uno'))
+          .querySelector('[data-material-action="increase"]').click();
+      }`);
+      await wait(`document.querySelector('#event-materials-mobile [data-material-title="Cerchi"] .event-material-mobile-total').textContent.includes('11 pezzi')`);
+      assert.equal(await page.evaluate(`[...document.querySelectorAll('.program-material-row')]
+        .find(row => row.querySelector('[data-material-name]').value === 'Cerchi')
+        .querySelector('[data-material-quantity]').value`), '7',
+      "the stepper updates the original program quantity input");
+
+      await page.evaluate(`{
+        const unit = document.querySelector('#event-materials-mobile [data-material-source="program-0-0"][data-material-control="unit"]');
+        unit.value = 'fogli'; unit.dispatchEvent(new Event('change', {bubbles:true}));
+      }`);
+      await page.evaluate(`{
+        const unit = document.querySelector('#event-materials-mobile [data-material-source="program-1-0"][data-material-control="unit"]');
+        unit.value = 'fogli'; unit.dispatchEvent(new Event('change', {bubbles:true}));
+      }`);
+      await wait(`document.querySelectorAll('#event-materials-mobile [data-material-title="Cerchi"]').length === 1 &&
+        document.querySelector('#event-materials-mobile [data-material-title="Cerchi"] .event-material-mobile-total').textContent.includes('11 fogli')`);
+
+      await click('#event-materials-mobile [data-material-title="Cartelloni"] [data-material-action="increase"]');
+      await wait("document.getElementById('event-material-warning').hidden");
+      await page.evaluate(`{
+        const card = document.querySelector('#event-materials-mobile [data-material-title="Cartelloni"]');
+        const unit = card.querySelector('.event-material-source-controls select');
+        unit.value = 'pezzi'; unit.dispatchEvent(new Event('change', {bubbles:true}));
+      }`);
+      await wait(`document.querySelector('#event-materials-mobile [data-material-title="Cartelloni"] .event-material-mobile-total').textContent.includes('1 pezzi')`);
+      assert.equal(await page.evaluate(`[...document.querySelectorAll('.program-material-row')]
+        .find(row => row.querySelector('[data-material-name]').value === 'Cartelloni')
+        .querySelector('[data-material-unit]').value`), 'pezzi',
+      "the quick unit choice updates the original input");
+
+      await click('#event-materials-mobile [data-material-title="Pasta"] .event-material-status');
+      await wait(`document.querySelector('#event-materials-mobile [data-material-title="Pasta"] .event-material-status').textContent === 'Pronto'`);
+      await click('#event-materials-mobile [data-material-title="Pasta"] .event-material-status');
+      await wait(`document.querySelector('#event-materials-mobile [data-material-title="Pasta"] .event-material-status').textContent === 'Da comprare'`);
+      await click('[data-material-filter="shopping"]');
+      assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('#event-materials-mobile .event-material-mobile-card')]
+        .map(card => card.dataset.materialTitle)`), ['Pasta'], "the existing filters apply to the unified list");
+      await click('[data-material-filter="all"]');
+
+      await click('#event-form button[type="submit"]');
+      await wait("document.getElementById('event-confirm-dialog').open");
+      await click('#event-confirm-save');
+      await wait("!document.getElementById('event-dialog').open || " +
+        "document.getElementById('event-error').textContent !== 'Salvataggio in corso…'");
+      assert.equal(await page.evaluate("document.getElementById('event-dialog').open"), false,
+        await page.evaluate("document.getElementById('event-error').textContent") || "activity save did not close the editor");
+      const saved = await page.evaluate(`ACCESSO.request('activities').then(data =>
+        data.events.find(item => item.id === ${event.id}))`);
+      assert.deepEqual(saved.program.map(moment => moment.materials), [
+        [{ title: 'Cerchi', quantity: 7, unit: 'fogli' }, { title: 'Cartelloni', quantity: 1, unit: 'pezzi' }],
+        [{ title: 'cerchi', quantity: 4, unit: 'fogli' }],
+      ]);
+      assert.equal(saved.program[1].materialNote, 'Da riportare');
+      await go(`attivita.html?event=${event.id}&vista=programma`);
+      await wait("document.getElementById('event-dialog')?.open");
+      await page.evaluate("document.getElementById('event-materials-section').open = true");
+      assert.equal(await page.evaluate(`document.querySelector('#event-materials-mobile [data-material-title="Cerchi"] .event-material-mobile-total').textContent.trim()`),
+        '11 fogli', "the updated aggregate survives save and reopen");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+test("a second authorized session can watch an activity draft without editable controls",
+  { skip: !chrome, timeout: 60000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-live-watch-ui-"));
+    const editorDirectory = path.join(directory, "editor"), viewerDirectory = path.join(directory, "viewer");
+    await fs.mkdir(editorDirectory); await fs.mkdir(viewerDirectory);
+    const app = await startNasDemo();
+    let editor, viewer;
+    try {
+      editor = await browser(editorDirectory);
+      viewer = await browser(viewerDirectory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async (page, expression) => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async (page, route) => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait(page, "document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      await go(editor, "");
+      await editor.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
+      await go(viewer, "");
+      await viewer.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
+      const event = await editor.evaluate(`(async () => {
+        const data = await ACCESSO.request('activities');
+        return ACCESSO.request('activities/events', 'POST', {
+          branch: 'L/C', kind: 'riunione', title: 'Riunione osservata',
+          date: data.events[0].date, startTime: '15:00', endTime: '17:00',
+          attendance: [], program: [], tasks: []
+        });
+      })()`);
+      await go(editor, "attivita.html?event=" + event.id);
+      await wait(editor, "document.getElementById('event-dialog')?.open");
+      await editor.evaluate(`{
+        const title = document.querySelector('#event-form [name=title]');
+        title.value = 'Riunione aggiornata live';
+        title.dispatchEvent(new Event('input', {bubbles:true}));
+      }`);
+      await go(viewer, "attivita.html?event=" + event.id);
+      await wait(viewer, "document.getElementById('activity-watch-dialog')?.open");
+      await wait(viewer, "document.getElementById('activity-watch-heading').textContent === 'Riunione aggiornata live'");
+      assert.equal(await viewer.evaluate(`!!document.querySelector(
+        '#activity-watch-content input, #activity-watch-content select, #activity-watch-content textarea, #activity-watch-content button')`), false);
+      assert.match(await viewer.evaluate("document.getElementById('activity-watch-owner').textContent"), /sola lettura/);
+      assert.deepEqual(editor.errors, []);
+      assert.deepEqual(viewer.errors, []);
+    } finally {
+      if (viewer) await viewer.stop();
+      if (editor) await editor.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
 test("Messa follows one Sunday liturgy at /messa and shares its prayer intentions",
   { skip: !chrome, timeout: 120000 }, async () => {
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-browser-"));
