@@ -79,9 +79,11 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
 .members-page label, .members-dialog label, .members-settings-grid form { min-width: 0; overflow-wrap: anywhere; }
 .members-dialog::backdrop { background: #20112899; }
 .members-dialog h2 { margin: .4rem 0; }
-#member-dialog .member-section-nav { display: flex; gap: .35rem; margin: .8rem 0 .4rem; padding: 4px; overflow-x: auto; overscroll-behavior-x: contain; background: #f2edf6; border-radius: 12px; scrollbar-width: thin; }
-#member-dialog .member-section-nav [role="tab"] { flex: 1 0 auto; min-width: max-content; min-height: 44px; padding: .5rem .65rem; border: 0; border-radius: 9px; background: transparent; color: #604879; font: inherit; font-size: .85rem; font-weight: 700; white-space: nowrap; }
-#member-dialog .member-section-nav [aria-selected="true"] { background: #fff; color: #462678; box-shadow: 0 1px 4px #39234c1a; }
+#member-dialog .member-section-nav { display: flex; gap: .3rem; margin: .8rem 0 .4rem; padding: 5px; overflow-x: auto; overscroll-behavior-x: contain; background: #f7f4fa; border: 1px solid #e6dfed; border-radius: 14px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+#member-dialog .member-section-nav [role="tab"] { flex: 0 0 auto; min-width: max-content; min-height: 44px; padding: .5rem .75rem; border: 0; border-radius: 10px; background: transparent; color: #625269; font: inherit; font-size: .85rem; font-weight: 700; white-space: nowrap; scroll-snap-align: start; }
+#member-dialog .member-section-nav [role="tab"]:hover { background: #eee8f4; color: #50336a; }
+#member-dialog .member-section-nav [aria-selected="true"] { background: #50336a; color: #fff; box-shadow: 0 2px 6px #39234c20; }
+#member-dialog .member-section-nav [role="tab"]:focus-visible { outline: 3px solid #926bb5; outline-offset: 2px; }
 .member-section-panel { min-height: 180px; }
 .member-section-panel > h3 { margin: .8rem 0 .4rem; font-size: 1rem; }
 .member-section-panel[hidden] { display: none !important; }
@@ -384,8 +386,8 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
 }
 @media (max-width: 760px) {
   #member-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  #member-dialog .member-section-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; overflow: visible; }
-  #member-dialog .member-section-nav [role="tab"] { min-width: 0; padding: .5rem .3rem; white-space: normal; overflow-wrap: anywhere; font-size: .82rem; }
+  #member-dialog .member-section-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; overflow: visible; scroll-snap-type: none; }
+  #member-dialog .member-section-nav [role="tab"] { min-width: 0; width: 100%; padding: .45rem .3rem; white-space: normal; overflow-wrap: anywhere; font-size: .82rem; text-align: center; }
   #member-form .members-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   #member-dialog #member-panel-education > #member-education { grid-template-columns: minmax(0, 1fr); }
   #member-form .members-wide { grid-column: 1 / -1; }
