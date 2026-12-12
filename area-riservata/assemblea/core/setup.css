@@ -28,9 +28,9 @@ input:not([type=checkbox]), select { min-height: 44px }
 input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--v) }
 #login form { display: flex; gap: 8px }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: start; min-width: 0 }
-.primary-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; flex: 1; min-width: 280px }
-.tabs button { text-align: center; background: var(--w); color: var(--v); padding: 10px 16px }
-.tabs button.on { background: var(--v); color: var(--w) }
+.primary-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: 1; min-width: 280px; padding: 5px; border: 1px solid var(--vl); border-radius: var(--radius-lg); background: var(--bg) }
+.tabs button { text-align: center; background: var(--w); color: var(--v); padding: 10px 16px; transition: background-color var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast) }
+.tabs button.on { background: var(--v); color: var(--w); box-shadow: var(--shadow-card) }
 .setup-tools { flex: 1; min-width: 280px; border: 1px solid var(--v2); border-radius: var(--radius-md); background: var(--w) }
 .setup-tools > summary { min-height: 44px; padding: 8px 12px; cursor: pointer; color: var(--v); font-weight: 700 }
 .setup-tools > summary small { font-size: 11px; font-weight: 500; margin-left: 6px }
@@ -133,7 +133,7 @@ dialog a { color: var(--v); font-weight: 700 }
 #slide-editor-campi { overflow-y: auto; min-height: 0; padding: 0 4px }
 .dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid var(--vl) }
 #slide-editor-tipo { width: 100%; font: inherit; padding: 9px; margin: 6px 0 12px; border: 1px solid var(--vl); border-radius: 8px }
-.tabs button.on:focus-visible { outline-color: var(--y) }
+.tabs button:focus-visible { outline: 3px solid var(--y); outline-offset: 2px }
 #year-dialog { width: min(1100px, calc(100% - 24px)); max-width: 1100px; max-height: calc(100dvh - 24px); padding: 16px 20px; overflow: hidden }
 #year-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 56px); min-height: 0 }
 .year-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--vl); flex-shrink: 0 }
@@ -201,6 +201,8 @@ dialog a { color: var(--v); font-weight: 700 }
   .intro { margin: 6px 0; font-size: 13px; line-height: 1.45 }
   .workflow-note { margin-bottom: 12px }
   .tabs button { min-height: 44px; padding: 8px 10px }
+  .primary-tabs { gap: 3px; padding: 4px }
+  .primary-tabs button { padding: 8px 5px; font-size: 13px }
   .primary-tabs, .setup-tools { min-width: 0; flex-basis: 100% }
   .tools-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) }
     .slide-add { grid-template-columns: minmax(0, 1fr) }
