@@ -112,13 +112,22 @@
   }
   function roster() { return data.members.filter(member => member.branch === branch() && !M.isNonFrequentante(member)); }
   function pathRoster() { return roster(); }
+  const lcNewcomerRoles = new Set([
+    M.unitRoles('L/C', 'Branco').at(-1), M.unitRoles('L/C', 'Cerchio').at(-1),
+  ]);
   function compareUnitRole(a, b, branchName) {
     const roles = M.unitRoles(branchName);
     const order = role => {
+      if (branchName === 'L/C' && lcNewcomerRoles.has(role)) return 3;
       const index = roles.indexOf(role);
       return index < 0 ? roles.length : index;
     };
     return order(a.role) - order(b.role) || a.name.localeCompare(b.name, 'it');
+  }
+  function orderUnitMembers(members, branchName = branch()) {
+    return ['L/C', 'E/G'].includes(branchName)
+      ? members.slice().sort((a, b) => compareUnitRole(a, b, branchName))
+      : members;
   }
   function unitRoleBadge(person) {
     const roles = M.unitRoles('E/G'), index = roles.indexOf(person?.role);
@@ -368,9 +377,7 @@
         summary.append(node('span', `${unit} · ${members.length}`));
         group.append(summary);
         const list = node('div', undefined, 'activity-path-unit-members');
-        const orderedMembers = branch() === 'E/G'
-          ? members.slice().sort((a, b) => compareUnitRole(a, b, 'E/G'))
-          : members;
+        const orderedMembers = orderUnitMembers(members);
         list.append(...orderedMembers.flatMap(member => {
           const link = () => {
             const anchor = node('a', undefined, 'path-member-link');
@@ -1223,7 +1230,7 @@
   function renderTournamentControls(persons, item) {
     const prior = new Map((item?.tournament?.members || []).map(person => [person.personId, person]));
     const groups = new Map();
-    for (const person of persons) {
+    for (const person of orderUnitMembers(persons)) {
       const unit = person.unit || 'Senza sestiglia';
       if (!groups.has(unit)) groups.set(unit, []);
       groups.get(unit).push(person);
@@ -1955,9 +1962,7 @@
         row.append(summary, controls, payment);
         return row;
       };
-      const orderedGroup = branch() === 'E/G'
-        ? group.slice().sort((a, b) => compareUnitRole(a, b, 'E/G'))
-        : group;
+      const orderedGroup = orderUnitMembers(group);
       container.append(...orderedGroup.map(createPersonRow));
       return container;
     }));

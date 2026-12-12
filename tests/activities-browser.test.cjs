@@ -607,6 +607,81 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
     }
   });
 
+test("L/C members use chief, deputy, older and younger order in activity views",
+  { skip: !chrome, timeout: 60000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-sestiglia-order-"));
+    const app = await startNasDemo();
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async route => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      await go("");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
+      const fixture = await page.evaluate(`(async () => {
+        const data = await ACCESSO.request('activities');
+        const event = await ACCESSO.request('activities/events', 'POST', {
+          branch: 'L/C', kind: 'caccia', title: 'Ordine sestiglia',
+          date: '2027-01-03', startTime: '08:00', endTime: '12:00',
+          feeCents: 0, attendance: [], program: [], tasks: []
+        });
+        return {eventId:event.id, members:data.members};
+      })()`);
+      const checkRoles = async selector => page.evaluate(`(() => {
+        const members = ${JSON.stringify(fixture.members)};
+        const rank = role => role === 'Capo sestiglia' ? 0
+          : role === 'Vice capo sestiglia' ? 1
+          : role === 'Sestigliere' ? 2
+          : ['Cucciolo', 'Cocci'].includes(role) ? 3 : 4;
+        const rows = [...document.querySelectorAll(${JSON.stringify(selector)})];
+        const roles = rows.map(row => {
+          const id = Number(row.dataset.personId || new URL(row.href, location.href).searchParams.get('member'));
+          return members.find(member => member.id === id)?.role || '';
+        });
+        const ranks = roles.map(rank);
+        return {roles, ordered:ranks.every((value, index) => !index || ranks[index - 1] <= value)};
+      })()`);
+
+      await go("attivita.html");
+      await wait("document.querySelector('#paths-members .activity-path-unit')");
+      const paths = await page.evaluate(`(() => {
+        const group = [...document.querySelectorAll('#paths-members .activity-path-unit')]
+          .find(item => item.querySelector('summary').textContent.includes('Bianchi'));
+        return group ? [...new Set([...group.querySelectorAll('.path-member-link')]
+          .map(link => new URL(link.href).searchParams.get('member')))] : [];
+      })()`);
+      assert.equal(paths.length, 5, "the demo Bianchi sestiglia has five members");
+      const pathSelector = paths.map(id => `#paths-members .path-member-link[href*="member=${id}"]`).join(',');
+      const pathOrder = await checkRoles(pathSelector);
+      assert.equal(pathOrder.ordered, true, "path members put chiefs, deputies, older and younger in order");
+
+      await go(`attivita.html?event=${fixture.eventId}&vista=presenze`);
+      await wait("document.getElementById('event-dialog')?.open");
+      const attendance = await checkRoles('#event-attendance [data-unit=\"Bianchi\"] .activity-person');
+      assert.equal(attendance.ordered, true, "attendance and quota rows use sestiglia role order");
+
+      await go(`attivita.html?event=${fixture.eventId}&vista=torneo`);
+      await wait("document.getElementById('event-dialog')?.open");
+      const tournament = await checkRoles('#tournament-members tbody[data-unit=\"Bianchi\"] .tournament-person');
+      assert.equal(tournament.ordered, true, "tournament members use sestiglia role order");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
 test("a second authorized session can watch an activity draft without editable controls",
   { skip: !chrome, timeout: 60000 }, async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-live-watch-ui-"));
