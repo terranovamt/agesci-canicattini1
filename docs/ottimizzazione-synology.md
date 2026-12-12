@@ -4,9 +4,11 @@
 
 ## Ordine di installazione
 
-Questa guida riguarda il branch `NAS`, non `main`. Le nuove modifiche devono
-essere pubblicate su GitHub prima di installarle sul NAS. Nessun comando di
-questa guida installa qualcosa sul NAS dal terminale Windows automaticamente.
+Questa guida riguarda il deploy NAS: le nuove modifiche devono essere pubblicate
+su GitHub prima di installarle. L'updater legge il branch `NAS`, non `main`;
+un'eventuale pubblicazione aggiuntiva su `main` e' separata e non cambia il
+target di deploy. Nessun comando di questa guida installa qualcosa sul NAS dal
+terminale Windows automaticamente.
 
 1. Verificare che la linea Sky WiFi consenta HTTPS in ingresso su IP pubblico.
 2. Registrare il nome gratuito `nomegruppo.synology.me` in DSM.
@@ -98,7 +100,8 @@ primo accesso. Se e' gia' nell'elenco persone, non va aggiunto una seconda volta
    `.env` reali o database. Il file `nas.env.example` contiene solo esempi.
 3. Creare un commit con un messaggio riconoscibile e usare **Push/Sincronizza**.
    Se l'accesso GitHub fallisce, ripristinarlo personalmente, senza condividere
-   credenziali in chat. Non unire questo lavoro a `main` per installarlo sul NAS.
+   credenziali in chat. Per installare sul NAS pubblicare su `NAS`; un'eventuale
+   pubblicazione su `main` e' separata e non viene usata dall'updater.
 4. Verificare su GitHub che il branch `NAS` mostri quel commit e i file
    `server/monitor.cjs`, `deploy/synology/update.sh` e questa guida.
 5. Soltanto dopo passare ai comandi sul NAS. Dopo il primo setup, i successivi

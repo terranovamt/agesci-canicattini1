@@ -248,7 +248,10 @@
           <summary id="member-activities-summary">Attività e quote</summary>
           <p id="member-activities-status" role="status" aria-live="polite"></p>
           <button id="member-activities-retry" type="button" class="button button-secondary" hidden>Riprova storico</button>
-          <label class="members-check"><input id="member-activities-all" type="checkbox">Anche assenze e da registrare</label>
+          <div class="member-activity-filters">
+            <label class="members-check"><input id="member-activities-all" type="checkbox">Anche assenze e da registrare</label>
+            <label class="members-check"><input id="member-activities-dues" type="checkbox">Solo quote da ricevere</label>
+          </div>
           <ol id="member-activities-list" aria-label="Storico attività, più recenti prima"></ol>
         </details>
       </section>

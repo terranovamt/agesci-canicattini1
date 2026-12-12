@@ -66,6 +66,7 @@ test("member sections navigate accessibly while adult sheets skip youth controls
         if(route.startsWith('activities/members/')) return {events:[
           {id:1,title:'Uscita confermata',date:'2026-10-10',branch:'E/G',kind:'Uscita',status:'presente',due:true,feeCents:1000,paidCents:400},
           {id:2,title:'Uscita assente',date:'2026-09-10',branch:'E/G',kind:'Uscita',status:'assente',due:false,feeCents:1000,paidCents:0},
+          {id:3,title:'Messa senza quota',date:'2026-08-10',branch:'E/G',kind:'Messa',status:'presente',due:false,feeCents:0,paidCents:0},
         ]};
         if(route === 'members' && method === 'POST') return {member:{
           id:99, code:'', name:value.profile.givenName + ' ' + value.profile.surname,
@@ -150,11 +151,21 @@ test("member sections navigate accessibly while adult sheets skip youth controls
           assert(JSON.stringify(sections()) === JSON.stringify(['activities','education','profile','contacts','medical','guardians','censuses']), 'youth sections restored');
           assert($('member-section-progress').textContent.startsWith('Sezione 1 di 7'), 'youth progress');
           assert(!$('member-panel-activities').hidden && !$('member-activities').hidden &&
-            $('member-activities-list').children.length === 1 &&
+            $('member-activities-list').children.length === 2 &&
             $('member-activities-list').textContent.includes('Uscita confermata') &&
+            !$('member-activities-list').textContent.includes('Gratuita') &&
+            [...$('member-activities-list').children].find(row => row.textContent.includes('Messa senza quota'))
+              .querySelector('.member-history-fee') === null &&
+            $('member-activities-list').querySelector('.member-history-marker[data-status="presente"]') &&
             $('member-outstanding').textContent.includes('6.00'), 'participations and fees open first');
           $('member-activities-all').click();
-          assert($('member-activities-list').children.length === 2, 'history filter preserved');
+          assert($('member-activities-list').children.length === 3 &&
+            $('member-activities-list').querySelector('.member-history-marker[data-status="assente"]'), 'history filter preserved');
+          $('member-activities-dues').click();
+          assert($('member-activities-list').children.length === 1 &&
+            $('member-activities-list').textContent.includes('Da ricevere'), 'outstanding fee filter');
+          $('member-activities-dues').click();
+          assert($('member-activities-list').children.length === 3, 'all activity filters can be reset independently');
           $('member-tab-guardians').click();
           assert(!$('member-panel-guardians').hidden, 'youth guardian context');
           assert(!$('member-form').elements['guardian:0:fullName'].disabled, 'youth guardians editable');
@@ -164,7 +175,7 @@ test("member sections navigate accessibly while adult sheets skip youth controls
           assert(!$('member-form').elements['extra:tappa'].disabled, 'youth education editable');
           $('member-form').elements['extra:tappa'].value = 'Tappa della scoperta';
           key($('member-tab-education'), 'Home');
-          assert($('member-activities-all').checked && $('member-activities-list').children.length === 2 &&
+          assert($('member-activities-all').checked && $('member-activities-list').children.length === 3 &&
             $('member-form').elements['profile:phone'].value === '123456' &&
             $('member-form').elements['extra:tappa'].value === 'Tappa della scoperta', 'all drafts and history filter survive navigation');
           $('member-form').elements['profile:email'].value = 'invalid-email';

@@ -7,30 +7,56 @@
     const element = document.createElement(tag); element.textContent = text; return element;
   }
   function render() {
-    const visible = events.filter(event => $('member-activities-all').checked || event.status === 'presente');
+    const showAll = $('member-activities-all').checked;
+    const onlyOutstanding = $('member-activities-dues').checked;
+    const visible = events.filter(event => (showAll || event.status === 'presente') &&
+      (!onlyOutstanding || event.feeCents > event.paidCents));
     list.replaceChildren(...visible.map(event => {
       const card = document.createElement('li');
       card.className = 'member-history-row';
+      const marker = node('span', '');
+      marker.className = 'member-history-marker';
+      marker.dataset.status = event.status || 'da registrare';
+      marker.setAttribute('aria-hidden', 'true');
+      const content = document.createElement('div');
+      content.className = 'member-history-content';
+      const heading = document.createElement('div');
+      heading.className = 'member-history-heading';
+      const kind = node('span', event.kind || 'Attività');
+      kind.className = 'member-history-kind';
       const link = node('a', event.title);
       link.href = 'attivita.html?event=' + event.id;
-      const heading = document.createElement('h4'); heading.append(link);
+      const title = document.createElement('h4'); title.append(link);
       const date = new Date(event.date + 'T12:00:00').toLocaleDateString('it-IT');
       const time = node('time', date); time.dateTime = event.date;
       const status = node('span', event.status || 'Da registrare');
       status.className = 'member-history-status'; status.dataset.status = event.status || '';
-      const meta = node('p', event.kind + ' · ' + event.branch + ' · '); meta.append(status);
-      card.append(time, heading, meta);
-      const expected = event.feeCents;
-      const fee = node('p', !event.feeCents && !event.paidCents ? 'Gratuita' :
-        'Quota ' + AM.money(expected) + ' · Versato ' + AM.money(event.paidCents) +
-        ' · Da ricevere ' + AM.money(Math.max(0, expected - event.paidCents)) +
-        (event.paidCents > expected ? ' · In più ' + AM.money(event.paidCents - expected) : ''));
-      fee.className = 'member-history-fee'; card.append(fee);
+      const meta = document.createElement('p');
+      meta.className = 'member-history-meta';
+      if (event.branch) meta.append(node('span', event.branch));
+      meta.append(status);
+      heading.append(kind, title, time);
+      content.append(heading, meta);
+      const expected = Math.max(0, event.feeCents || 0);
+      const paid = Math.max(0, event.paidCents || 0);
+      const outstanding = Math.max(0, expected - paid);
+      const feeDetails = [];
+      if (expected) feeDetails.push('Quota ' + AM.money(expected));
+      if (paid) feeDetails.push('Versato ' + AM.money(paid));
+      if (outstanding) feeDetails.push('Da ricevere ' + AM.money(outstanding));
+      if (paid > expected) feeDetails.push('In più ' + AM.money(paid - expected));
+      if (feeDetails.length) {
+        const fee = node('p', feeDetails.join(' · '));
+        fee.className = 'member-history-fee';
+        content.append(fee);
+      }
+      card.append(marker, content);
       return card;
     }));
-    if (!visible.length) list.append(node('li', $('member-activities-all').checked
-      ? 'Nessuna attività registrata per questo socio nelle branche accessibili.'
-      : 'Nessuna presenza confermata. Attiva «Anche assenze e da registrare» per vedere tutto.'));
+    if (!visible.length) list.append(node('li', onlyOutstanding
+      ? 'Nessuna quota da ricevere.'
+      : showAll ? 'Nessuna attività registrata per questo socio nelle branche accessibili.'
+        : 'Nessuna presenza confermata. Attiva «Anche assenze e da registrare» per vedere tutto.'));
   }
   window.MEMBER_ACTIVITIES = {
     async load(member) {
@@ -41,6 +67,7 @@
       balance.hidden = panel.hidden; balance.textContent = panel.hidden ? '' : 'Saldo attività · caricamento…';
       balance.dataset.outstanding = '';
       $('member-activities-all').checked = false;
+      $('member-activities-dues').checked = false;
       $('member-activities-summary').textContent = 'Attività e quote';
       $('member-activities-retry').hidden = true;
       if (panel.hidden) return;
@@ -70,4 +97,5 @@
     },
   };
   $('member-activities-all').onchange = render;
+  $('member-activities-dues').onchange = render;
 })();

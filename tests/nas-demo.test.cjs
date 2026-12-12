@@ -83,10 +83,13 @@ test("local demo provides fictional data, working logins, branch scope and edita
       assert.ok(scoped.events.length >= 50);
       assert.ok(scoped.events.every(event => event.branch === branch));
       const event = scoped.events.find(event => event.kind === "riunione");
+      const lockRoute = "activities/locks/events/" + event.id;
+      await request(lockRoute, "POST");
       await request("activities/events/" + event.id, "PATCH", {
         ...event, attendance: event.attendance.map((person, number) =>
           number === 2 ? { ...person, paidCents: 1000 } : person),
       });
+      await request(lockRoute, "DELETE");
       const updated = (await request("activities")).events.find(item => item.id === event.id);
       assert.equal(updated.attendance[2].paidCents, 1000);
       assert.equal(updated.revision, event.revision + 1);

@@ -279,7 +279,10 @@ negli elenchi con piu di 12 soci; i filtri rimangono ripiegati finche non servon
 Nella scheda socio il saldo, quando presente, e sotto il nome;
 lo **Storico attività** e' gia aperto, con partecipazioni confermate dalla piu recente; un interruttore
 include anche assenze e presenze da
-registrare. Ogni voce riporta data, branca, presenza, quota e link all'attivita.
+registrare. La timeline evidenzia lo stato con marcatori verdi per i presenti
+e bianchi per gli assenti; un filtro mostra solo le quote ancora da ricevere.
+I dettagli economici compaiono solo se ci sono importi. Ogni voce riporta data,
+branca, tipo, presenza e link all'attivita'.
 I capi vedono solo eventi della propria branca e soci attualmente accessibili;
 l'amministratore puo consultare lo storico anche delle branche precedenti.
 
