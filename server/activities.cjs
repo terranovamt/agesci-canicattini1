@@ -461,7 +461,7 @@ function createActivities(db, people, audit) {
           const status = paidCents > 0 ? "presente" : item.status;
           return { personId: item.personId, name: member.name, status,
             due: feeCents > 0 && status === "presente" && paidCents < feeCents, paidCents,
-            unit: previous?.unit ?? member.unit ?? "" };
+            unit: member.unit ?? previous?.unit ?? "" };
         });
         if (existing?.attendance.some(person => person.paidCents > 0 && !seen.has(person.personId)))
           fail(400, "Non puoi rimuovere un socio con versamenti registrati: correggi prima il versamento");

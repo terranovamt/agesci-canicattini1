@@ -1388,7 +1388,7 @@ test("branch chiefs land on today's program, including the last camp day, across
       }` });
       await go("");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
-      await page.evaluate(`(async () => {
+      const assignmentTest = await page.evaluate(`(async () => {
         window.testChiefs = {};
         const people = (await ACCESSO.request('people')).people;
         for (const [index, branch] of ['L/C','E/G','R/S'].entries()) {
@@ -1411,9 +1411,20 @@ test("branch chiefs land on today's program, including the last camp day, across
         }
         const unitless = await ACCESSO.request('members', 'POST', {code:'490003', branch:'E/G',
           profile:{givenName:'Socio', surname:'Senza squadriglia'}, values:{}});
+        const aironi = (await ACCESSO.request('members')).units.find(unit =>
+          unit.branch === 'E/G' && unit.name === 'Aironi');
+        const attendanceEvent = await ACCESSO.request('activities/events', 'POST', {
+          branch:'E/G', kind:'riunione', title:'Riunione assegnazione squadriglia',
+          date:'2027-01-05', startTime:'08:30', endTime:'17:00',
+          attendance:[{personId:unitless.member.id, status:'assente'}], tasks:[], program:[],
+        });
         await ACCESSO.request('activities/paths', 'POST', {branch:'E/G', kind:'badge',
           personId:unitless.member.id, title:'Percorso senza squadriglia',
           steps:[{title:'Tappa di prova',done:false}], closed:false});
+        return {
+          eventId:attendanceEvent.id, memberId:unitless.member.id,
+          revision:unitless.member.revision, unitId:aironi.id,
+        };
       })()`);
       assert.deepEqual(await page.evaluate(`ACCESSO.request('activities').then(data => {
         const event = data.events.find(item => item.title === 'Oggi con la branca L/C');
@@ -1571,6 +1582,16 @@ test("branch chiefs land on today's program, including the last camp day, across
               group.style.getPropertyValue('--unit-color') === identity.color &&
               group.style.getPropertyValue('--unit-color-secondary') === identity.color2;
           })()`), true, "E/G path groups show the same guidone and patrol colors as the Libro soci");
+          await page.evaluate(`ACCESSO.request('members/units/assign', 'PATCH', {
+              memberId:${assignmentTest.memberId}, revision:${assignmentTest.revision},
+              unitId:${assignmentTest.unitId}, role:'Squadrigliere',
+          })`);
+          await go("attivita.html?event=" + assignmentTest.eventId + "&vista=presenze");
+          await wait("document.getElementById('event-dialog')?.open");
+          assert.equal(await page.evaluate(`(() => {
+            const row = document.querySelector('#event-attendance [data-name="socio senza squadriglia"]');
+            return row?.dataset.unit || '';
+          })()`), "Aironi", "an existing meeting reflects the member's current squadron assignment");
         }
         await page.evaluate("ACCESSO.request('auth/view-as', 'DELETE')");
       }

@@ -2197,7 +2197,7 @@
     const savedUnits = new Map((item?.tournament?.members || []).map(person => [person.personId, person.unit]));
     const person = entry => {
       const current = data.members.find(member => member.id === entry.personId);
-      return { ...entry, unit: savedUnits.get(entry.personId) ?? entry.unit ?? current?.unit ?? '',
+      return { ...entry, unit: savedUnits.get(entry.personId) ?? current?.unit ?? entry.unit ?? '',
         role: current?.role ?? entry.role ?? '' };
     };
     const persons = [...attendance.map(person), ...roster().filter(member => !attendance.some(entry => entry.personId === member.id))
