@@ -202,13 +202,23 @@
       ? `${date} · ${item.startTime}–${item.endTime}` : date;
   }
   function updateEventContext() {
-    $('event-context').textContent = `${eventForm.elements.kind.value} · ` + dateRange({
+    const kind = eventForm.elements.kind.selectedOptions[0]?.textContent || eventForm.elements.kind.value;
+    const range = dateRange({
       kind: eventForm.elements.kind.value,
       date: eventForm.elements.date.value,
       endDate: eventForm.elements.endDate.value,
       startTime: eventForm.elements.startTime.value,
       endTime: eventForm.elements.endTime.value,
     });
+    const feeValue = eventForm.elements.fee.value.trim();
+    const fee = feeValue === '' ? 'Quota da definire' : new Intl.NumberFormat('it-IT', {
+      style: 'currency', currency: 'EUR',
+    }).format(Number(feeValue));
+    $('event-context').textContent = `${kind} · ${range}`;
+    $('event-mobile-meta').textContent = `${kind} · ${range}`;
+    $('event-settings-summary').textContent = ` · ${kind} · ${range} · ${fee}`;
+    $('event-heading').textContent = eventForm.elements.title.value.trim() ||
+      (editingEvent ? 'Attività' : 'Nuova attività');
   }
   function syncEventKindFields() {
     const mass = isMassEvent(), meeting = isTimedMeetingEvent(), date = eventForm.elements.date.value;
@@ -1772,7 +1782,8 @@
     }
     $('event-heading').textContent = item ? item.title : 'Nuova attività';
     $('event-draft-banner').hidden = !!item;
-    $('event-settings').open = true;
+    $('event-mobile-draft').hidden = !!item;
+    $('event-settings').open = !matchMedia('(max-width: 760px)').matches;
     $('event-filters').open = false;
     $('event-program-section').open = true;
     $('event-materials-section').open = matchMedia('(min-width: 1100px)').matches;
@@ -1796,6 +1807,7 @@
     syncEventKindFields();
     checkMeetingTime();
     if (winterCamp) eventForm.elements.title.value = 'Campo invernale';
+    updateEventContext();
     const attendance = (item?.attendance || []).map(person => ({
       ...person, status: person.status || 'assente',
     }));
@@ -2257,10 +2269,20 @@
   };
   pathForm.elements.personId.onchange = () => guidance();
   pathForm.elements.closed.onchange = closure;
-  for (const section of [$('event-settings'), $('event-tasks').closest('details')]) {
-    section.open = true; section.classList.add('event-fixed-section');
-    section.querySelector(':scope > summary').addEventListener('click', event => event.preventDefault());
+  const eventSettings = $('event-settings');
+  eventSettings.querySelector(':scope > summary').addEventListener('click', event => {
+    if (!matchMedia('(max-width: 760px)').matches) event.preventDefault();
+  });
+  function syncEventSettingsDisclosure() {
+    const mobile = matchMedia('(max-width: 760px)').matches;
+    eventSettings.classList.toggle('event-fixed-section', !mobile);
+    if (!mobile) eventSettings.open = true;
   }
+  window.addEventListener('resize', syncEventSettingsDisclosure);
+  syncEventSettingsDisclosure();
+  const eventTasks = $('event-tasks').closest('details');
+  eventTasks.open = true; eventTasks.classList.add('event-fixed-section');
+  eventTasks.querySelector(':scope > summary').addEventListener('click', event => event.preventDefault());
   $('activities-branch').onchange = () => { pathFilter.state = ''; pathFilter.kind = ''; render(); };
   $('activities-search').oninput = render;
   eventForm.addEventListener('invalid', event => {
@@ -2292,7 +2314,11 @@
   }, true);
   for (const control of $('event-view-nav').querySelectorAll('[data-event-view]'))
     control.onclick = () => setEventView(control.dataset.eventView);
-  eventForm.elements.fee.oninput = updateAttendance;
+  eventForm.elements.title.addEventListener('input', updateEventContext);
+  eventForm.elements.fee.oninput = () => {
+    updateAttendance();
+    updateEventContext();
+  };
   $('event-place').oninput = () => {
     activityPlaceChanged = true;
     for (const place of $('event-program').querySelectorAll('input[name^="program-place-"]'))

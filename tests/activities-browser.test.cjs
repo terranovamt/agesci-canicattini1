@@ -468,6 +468,145 @@ test("mobile materials aggregate sources, edit original quantities and preserve 
     }
   });
 
+test("mobile activity editor keeps its header, save action and view tabs reachable",
+  { skip: !chrome, timeout: 60000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-activity-shell-"));
+    const app = await startNasDemo();
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async route => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      const click = selector => page.evaluate(`{
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element?.checkVisibility()) throw new Error('Control not visible: ' + ${JSON.stringify(selector)});
+        element.click();
+      }`);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 360, height: 844, deviceScaleFactor: 1, mobile: true,
+      });
+      await go("");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
+      await go("attivita.html");
+      await click("#new-event");
+      await wait("document.getElementById('event-dialog')?.open");
+      await page.evaluate(`{
+        const set = (selector, value, type) => {
+          const field = document.querySelector(selector);
+          field.value = value;
+          field.dispatchEvent(new Event(type, {bubbles:true}));
+        };
+        set('#event-form [name=kind]', 'caccia', 'change');
+        set('#event-form [name=title]', 'Caccia al bosco', 'input');
+        set('#event-form [name=date]', '2027-01-03', 'input');
+        set('#event-form [name=fee]', '12.50', 'input');
+      }`);
+      const mobile = await page.evaluate(`(() => {
+        const dialog = document.getElementById('event-dialog');
+        const header = document.querySelector('#event-form > .members-dialog-heading');
+        const nav = document.getElementById('event-view-nav');
+        const save = document.querySelector('#event-form .event-save-bar');
+        const saveButton = save.querySelector('button[type=submit]');
+        const ora = nav.querySelector('[data-event-view=ora]');
+        const oraWasHidden = ora.hidden;
+        ora.hidden = true;
+        const hiddenOraDisplay = getComputedStyle(ora).display;
+        ora.hidden = oraWasHidden;
+        const navRect = nav.getBoundingClientRect();
+        const saveRect = save.getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          fullscreen: Math.abs(dialog.getBoundingClientRect().width - innerWidth) < 1 &&
+            Math.abs(dialog.getBoundingClientRect().height - innerHeight) < 1,
+          stickyHeader: getComputedStyle(header).position === 'sticky',
+          meta: document.getElementById('event-mobile-meta').textContent,
+          title: document.getElementById('event-heading').textContent,
+          draftVisible: document.getElementById('event-mobile-draft').checkVisibility(),
+          draftLabel: document.getElementById('event-mobile-draft').textContent.trim(),
+          desktopBannerHidden: getComputedStyle(document.getElementById('event-draft-banner')).display === 'none',
+          settingsClosed: !document.getElementById('event-settings').open,
+          summary: document.getElementById('event-settings-summary').textContent,
+          navPosition: getComputedStyle(nav).position,
+          savePosition: getComputedStyle(save).position,
+          saveAboveTabs: saveRect.bottom <= navRect.top + 1,
+          saveTarget: {
+            width: saveButton.getBoundingClientRect().width,
+            height: saveButton.getBoundingClientRect().height,
+          },
+          tabsHaveIcons: [...nav.querySelectorAll('button:not([hidden]) .event-tab-icon')]
+            .every(icon => getComputedStyle(icon).display !== 'none'),
+          activeProgram: nav.querySelector('[data-event-view=programma]').getAttribute('aria-pressed'),
+          hiddenOraDisplay,
+        };
+      })()`);
+      assert.equal(mobile.overflow, false, "360px layout has no horizontal overflow");
+      assert.equal(mobile.fullscreen, true);
+      assert.equal(mobile.stickyHeader, true);
+      assert.match(mobile.meta, /Caccia/);
+      assert.equal(mobile.title, "Caccia al bosco");
+      assert.equal(mobile.draftVisible, true);
+      assert.equal(mobile.draftLabel, "Bozza");
+      assert.equal(mobile.desktopBannerHidden, true);
+      assert.equal(mobile.settingsClosed, true);
+      assert.match(mobile.summary, /Caccia/);
+      assert.match(mobile.summary, /12,50/);
+      assert.equal(mobile.navPosition, "fixed");
+      assert.equal(mobile.savePosition, "fixed");
+      assert.equal(mobile.saveAboveTabs, true);
+      assert.ok(mobile.saveTarget.width >= 44 && mobile.saveTarget.height >= 44);
+      assert.equal(mobile.tabsHaveIcons, true);
+      assert.equal(mobile.activeProgram, "true");
+      assert.equal(mobile.hiddenOraDisplay, "none", "Ora is not displayed while its tab is hidden");
+
+      await click("#event-settings > summary");
+      assert.equal(await page.evaluate("document.getElementById('event-settings').open"), true,
+        "the mobile activity settings disclosure opens");
+      assert.equal(await page.evaluate("document.querySelectorAll('#event-settings [name=title]').length"), 1,
+        "the summary opens the original form fields");
+      await click('[data-event-view="quote"]');
+      assert.equal(await page.evaluate(`document.querySelector('[data-event-view=quote]').getAttribute('aria-pressed')`), "true");
+
+      for (const [width, mobileViewport] of [[390, true], [768, false]]) {
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width, height: 844, deviceScaleFactor: 1, mobile: mobileViewport,
+        });
+        const layout = await page.evaluate(`(() => ({
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          navPosition: getComputedStyle(document.getElementById('event-view-nav')).position,
+          savePosition: getComputedStyle(document.querySelector('#event-form .event-save-bar')).position,
+          headerMetaVisible: document.getElementById('event-mobile-meta').checkVisibility(),
+          settingsOpen: document.getElementById('event-settings').open,
+        }))()`);
+        assert.equal(layout.overflow, false, `${width}px layout has no horizontal overflow`);
+        if (mobileViewport) {
+          assert.equal(layout.navPosition, "fixed");
+          assert.equal(layout.savePosition, "fixed");
+          assert.equal(layout.headerMetaVisible, true);
+        } else {
+          assert.notEqual(layout.navPosition, "fixed", "desktop navigation keeps its existing layout");
+          assert.notEqual(layout.savePosition, "fixed", "desktop save action keeps its existing layout");
+          assert.equal(layout.headerMetaVisible, false);
+          assert.equal(layout.settingsOpen, true, "desktop activity settings remain expanded");
+        }
+      }
+      assert.deepEqual(page.errors, []);
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
 test("a second authorized session can watch an activity draft without editable controls",
   { skip: !chrome, timeout: 60000 }, async () => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-live-watch-ui-"));

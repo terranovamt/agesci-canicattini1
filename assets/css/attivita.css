@@ -649,3 +649,80 @@
 #tournament-panel .tournament-progress i { display: block; height: 100%; background: #2f8f4e; }
 #tournament-panel .tournament-detail { margin: 0; font-size: .82rem; }
 @media (min-width: 900px) { #tournament-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 12px; } }
+.event-mobile-meta, .event-mobile-draft, .event-settings-summary, .event-tab-icon { display: none; }
+@media (max-width: 760px) {
+  #event-dialog {
+    position: fixed; inset: 0;
+    width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;
+    margin: 0; padding: 0; border: 0; border-radius: 0;
+  }
+  #event-form {
+    --event-mobile-nav-height: 60px;
+    --event-mobile-save-height: 64px;
+    overflow: hidden;
+  }
+  #event-form > .members-dialog-heading {
+    position: sticky; top: 0; z-index: 20;
+    display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto auto;
+    align-items: center; gap: 4px; margin: 0; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+    background: #fff;
+  }
+  #event-form > .members-dialog-heading h2 {
+    min-width: 0; margin: 0; overflow: hidden; font-size: .9rem;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  #event-form > .members-dialog-heading button {
+    min-width: 44px; max-width: none; min-height: 44px; padding: 6px;
+    overflow: hidden; font-size: .68rem; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .event-mobile-meta {
+    min-width: 0; overflow: hidden; color: #625269; font-size: .68rem;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .event-mobile-draft {
+    padding: 4px 6px; border-radius: 999px; background: #fff0c4;
+    color: #674b10; font-size: .64rem; font-weight: 800;
+  }
+  .event-editor-body {
+    padding: 8px 12px calc(var(--event-mobile-nav-height) + var(--event-mobile-save-height) + env(safe-area-inset-bottom) + 16px);
+    scrollbar-gutter: auto; scroll-padding-bottom: calc(var(--event-mobile-nav-height) + var(--event-mobile-save-height) + env(safe-area-inset-bottom));
+  }
+  #event-draft-banner, #event-context { display: none !important; }
+  .event-mobile-meta, .event-tab-icon { display: block; }
+  .event-mobile-draft:not([hidden]) { display: block; }
+  .event-settings-summary {
+    display: inline; min-width: 0; overflow: hidden; color: #625269;
+    font-size: .76rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #event-form .event-settings > summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .event-view-nav {
+    position: fixed; right: 0; bottom: 0; left: 0; z-index: 30;
+    display: flex; flex-wrap: nowrap; gap: 2px; box-sizing: border-box;
+    height: calc(var(--event-mobile-nav-height) + env(safe-area-inset-bottom));
+    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+    border-top: 1px solid #ddd3e7; background: #fff; box-shadow: 0 -3px 12px #39234c18;
+  }
+  .event-view-nav button:not([hidden]) {
+    display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; min-width: 0; min-height: 52px; padding: 2px 0;
+    border: 0; border-radius: 8px; background: transparent; color: #625269;
+    font-size: .62rem; line-height: 1.05; white-space: nowrap;
+  }
+  .event-view-nav button[aria-pressed="true"]:not([hidden]) {
+    border: 0; background: #f0eaf5; color: #50336a;
+  }
+  .event-tab-icon {
+    width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  }
+  #event-form .event-save-bar {
+    position: fixed; right: 0; bottom: calc(var(--event-mobile-nav-height) + env(safe-area-inset-bottom));
+    left: 0; z-index: 29; box-sizing: border-box; height: var(--event-mobile-save-height);
+    min-height: 0; margin: 0; padding: 8px 12px; border-top: 1px solid #ddd3e7;
+    background: #fff; box-shadow: 0 -4px 12px #39234c18;
+  }
+  #event-form .event-save-bar .activity-save-state {
+    max-height: 48px; overflow: hidden; font-size: .68rem; line-height: 1.2;
+  }
+  #event-form .event-save-bar > button { max-width: 52%; min-width: 112px; min-height: 44px; }
+}

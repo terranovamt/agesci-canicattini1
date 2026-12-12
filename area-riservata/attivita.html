@@ -76,15 +76,20 @@
   </main>
   <dialog id="event-dialog" class="members-dialog activities-dialog" aria-labelledby="event-heading">
     <form id="event-form">
-      <div class="members-dialog-heading"><h2 id="event-heading">Nuova attività</h2><button class="button button-secondary" type="button" data-close="event-dialog">Torna alle attività</button></div>
+      <div class="members-dialog-heading">
+        <h2 id="event-heading">Nuova attività</h2>
+        <span id="event-mobile-meta" class="event-mobile-meta"></span>
+        <span id="event-mobile-draft" class="event-mobile-draft" hidden>Bozza</span>
+        <button class="button button-secondary" type="button" data-close="event-dialog">Torna alle attività</button>
+      </div>
       <div class="event-editor-body">
       <p id="event-draft-banner" class="event-draft-banner" hidden>Bozza non registrata. L’attività nasce con «Salva attività».</p>
       <nav id="event-view-nav" class="event-view-nav" aria-label="Cosa vuoi fare">
-        <button type="button" data-event-view="presenze">Presenze</button>
-        <button type="button" data-event-view="quote">Quote</button>
-        <button type="button" data-event-view="programma">Programma</button>
-        <button type="button" data-event-view="torneo" hidden>Torneo</button>
-        <button type="button" data-event-view="ora">Ora</button>
+        <button type="button" data-event-view="presenze"><svg class="event-tab-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M3.5 20v-1a5.5 5.5 0 0 1 11 0v1M16 5.5a3 3 0 0 1 0 5.8M17 15a4.5 4.5 0 0 1 3.5 4.4v.6"></path></svg><span>Presenze</span></button>
+        <button type="button" data-event-view="quote"><svg class="event-tab-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5c-.7-.8-1.6-1.2-3-1.2-1.7 0-2.8.9-2.8 2.2s1 2 2.8 2.3 2.8 1 2.8 2.4-1.1 2.3-2.9 2.3c-1.4 0-2.6-.5-3.3-1.5M12.5 6v12"></path></svg><span>Quote</span></button>
+        <button type="button" data-event-view="programma"><svg class="event-tab-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"></rect><path d="M7.5 3v4M16.5 3v4M3.5 10h17M8 14h3M8 17h6"></path></svg><span>Programma</span></button>
+        <button type="button" data-event-view="torneo" hidden><svg class="event-tab-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4h8l1 5a5 5 0 0 1-10 0l1-5ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 14v4M8 21h8M9 18h6"></path></svg><span>Torneo</span></button>
+        <button type="button" data-event-view="ora"><svg class="event-tab-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span>Ora</span></button>
       </nav>
       <section id="event-live" class="event-live" tabindex="-1" aria-labelledby="event-live-heading" hidden>
         <p id="event-live-clock" class="eyebrow"></p>
@@ -95,7 +100,7 @@
       <div id="event-program-view" data-event-panel="programma">
       <p id="event-context" class="members-note"></p>
       <details id="event-settings" class="event-settings" open>
-        <summary>Dati dell’attività</summary>
+        <summary>Dati dell’attività <span id="event-settings-summary" class="event-settings-summary"></span></summary>
         <div class="members-form-grid">
           <div class="event-schedule-fields members-wide">
             <label>Tipo<select name="kind" required></select></label>
