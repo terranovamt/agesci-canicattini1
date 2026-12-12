@@ -1,6 +1,9 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { test } = require("node:test");
 const { startNasDev } = require("../tools/nas-dev.cjs");
+const { renderHtml } = require("../tools/site-layout.cjs");
 const { parsePage, validDate } = require("../server/liturgy.cjs");
 
 const page = `<!doctype html><main id="cci_documenti_main_content">
@@ -19,6 +22,17 @@ const page = `<!doctype html><main id="cci_documenti_main_content">
     <div class="cci-liturgia-giorno-section-content"><p>Dal Vangelo.<br>Parola del Signore.</p></div>
   </div>
 </main><div class="col-md-4 cci-sidebar-container"></div>`;
+
+test("Messa uses the responsive public-site header", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "messa.html"), "utf8");
+  const html = renderHtml(source, "messa.html");
+  assert.match(html, /<body class="messa-page">/);
+  assert.match(html, /<header class="site-header">/);
+  assert.match(html, /id="menu-toggle"/);
+  assert.match(html, /id="main-nav"/);
+  assert.match(html, /src="assets\/js\/site-menu\.js" defer/);
+  assert.doesNotMatch(html, /reserved-page|reserved-header/);
+});
 
 test("liturgy dates reject impossible calendar days", () => {
   assert.equal(validDate("20261213"), true);

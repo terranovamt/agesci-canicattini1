@@ -11,10 +11,18 @@
   <link rel="stylesheet" href="assets/css/nas.css">
   <link rel="stylesheet" href="assets/css/messa.css">
 </head>
-<body class="reserved-page messa-page">
-  <header class="reserved-header">
+<body class="messa-page">
+  <a class="skip-link" href="#messa-access-status">Vai al contenuto</a>
+  <header class="site-header">
     <!-- include:brand -->
-    <a href="./">Sito del gruppo →</a>
+    <!-- include:menu-toggle -->
+    <nav id="main-nav" aria-label="Navigazione principale">
+      <a href="peg/">Il PEG</a>
+      <a href="./#eventi">Eventi</a>
+      <a href="canzoniere/">Canzoniere</a>
+      <a href="documenti/">Documenti</a>
+      <a class="nav-access" href="area-riservata/">Area riservata</a>
+    </nav>
   </header>
 <section id="messa-access-status" class="messa-access" aria-labelledby="messa-access-title">
   <div class="messa-access-card">
@@ -99,6 +107,7 @@
     </button>
   </div>
   <!-- include:footer {"top":"messa-content"} -->
+  <script src="assets/js/site-menu.js" defer></script>
   <script src="config/site.js" defer></script>
   <script src="assets/js/activities-model.js" defer></script>
   <script src="assets/js/messa.js" defer></script>
