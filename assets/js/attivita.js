@@ -28,7 +28,9 @@
     ['loyalty', 'Lealtà'], ['balooRules', 'Regole di Baloo'], ['huntNotebook', 'Quaderno di caccia'],
     ['style', 'Stile'], ['behavior', 'Comportamento'],
   ];
+  const programSheetFocus = new WeakMap();
   let data, editingEvent, editingPath, busy = false, originalForm = '', previousStartDate = '', pendingEventSave = null;
+  let invalidProgramSheetQueued = false;
   let programIndex = 0, eventView = 'programma';
   const eventViews = new Map();
   const branch = () => $('activities-branch').value;
@@ -59,6 +61,11 @@
       row.querySelector('.program-now').hidden = !current;
       updateProgramSummary(row);
     }
+  }
+  function scrollToCurrentProgram() {
+    if (!matchMedia('(max-width: 760px)').matches) return;
+    $('event-program').querySelector('.activity-program-item[data-time-state="current"]')
+      ?.scrollIntoView({ block: 'center' });
   }
   function options(select, values) {
     select.replaceChildren(...values.map(([value, label]) => {
@@ -513,6 +520,7 @@
         : control.dataset.eventView === 'torneo' && !tournamentEnabled;
     }
     renderLiveProgram();
+    if (view === 'programma' && $('event-dialog').open) scrollToCurrentProgram();
     updateAttendance();
   }
   function updateEventSaveState() {
@@ -569,7 +577,10 @@
     const summary = node('summary', dateShort(date));
     const rows = node('div', undefined, 'activity-program-day-rows');
     const add = button('+ Aggiungi momento', () => {
-      selectProgramDay(date); appendProgram({ date }, true).querySelector('input[name^="program-title-"]').focus();
+      selectProgramDay(date);
+      const row = appendProgram({ date }, true);
+      if (matchMedia('(max-width: 760px)').matches) openProgramSheet(row, add);
+      else row.querySelector('input[name^="program-title-"]').focus();
     });
     add.classList.add('activity-program-day-add');
     group.append(summary, rows, add);
@@ -583,7 +594,8 @@
   }
   function renderDayTabs() {
     const groups = [...$('event-program').children], tabs = $('event-day-tabs');
-    tabs.hidden = groups.length < 2;
+    tabs.hidden = !groups.length;
+    tabs.dataset.singleDay = String(groups.length === 1);
     tabs.replaceChildren(...groups.map(group => {
       const count = group.querySelectorAll('.activity-program-item').length;
       const tab = button(dateShort(group.dataset.date) + (count ? ` (${count})` : ''), () => {
@@ -601,9 +613,71 @@
     if (open) row.dataset.open = 'true'; else delete row.dataset.open;
     for (const control of row.querySelectorAll('[data-row-toggle]')) control.setAttribute('aria-expanded', String(open));
   }
+  function openProgramSheet(row, opener = document.activeElement, focusTarget) {
+    const sheet = row.querySelector('.program-item-sheet');
+    if (!sheet || sheet.open) return;
+    const content = sheet.querySelector('.program-item-sheet-content');
+    const titleField = row.querySelector('.program-title-field');
+    const times = row.querySelector('.activity-program-times');
+    const extra = row.querySelector('.activity-program-extra');
+    programSheetFocus.set(sheet, opener);
+    setRowOpen(row, true);
+    content.append(titleField, times, extra);
+    const title = row.querySelector('input[name^="program-title-"]');
+    const label = title.value.trim() || 'Nuovo momento';
+    sheet.querySelector('.program-item-sheet-heading').textContent = label;
+    sheet.setAttribute('aria-label', `Modifica momento: ${label}`);
+    sheet.showModal();
+    refreshProgramOrderButtons(row);
+    (focusTarget || title).focus();
+  }
+  function closeProgramSheet(row, restoreFocus = true) {
+    const sheet = row.querySelector('.program-item-sheet');
+    if (!sheet) return;
+    if (sheet.open) sheet.close();
+    const detail = row.querySelector('.program-detail-toggle');
+    const titleField = row.querySelector('.program-title-field');
+    const times = row.querySelector('.activity-program-times');
+    const extra = row.querySelector('.activity-program-extra');
+    row.insertBefore(times, detail);
+    row.insertBefore(titleField, detail);
+    row.insertBefore(extra, sheet);
+    setRowOpen(row, false);
+    const opener = programSheetFocus.get(sheet);
+    programSheetFocus.delete(sheet);
+    if (restoreFocus && opener?.isConnected) opener.focus();
+  }
+  function refreshProgramOrderButtons(row) {
+    const rows = [...row.closest('.activity-program-day-rows').children];
+    const index = rows.indexOf(row);
+    const time = row.querySelector('input[name^="program-time-"]').value;
+    const previous = rows[index - 1]?.querySelector('input[name^="program-time-"]').value;
+    const next = rows[index + 1]?.querySelector('input[name^="program-time-"]').value;
+    row.querySelector('.program-move-up').disabled = index === 0 || time === previous;
+    row.querySelector('.program-move-down').disabled = index === rows.length - 1 || time === next;
+  }
+  function moveProgramMoment(row, direction) {
+    const rows = [...row.closest('.activity-program-day-rows').children];
+    const index = rows.indexOf(row), adjacent = rows[index + direction];
+    if (!adjacent) return;
+    const time = row.querySelector('input[name^="program-time-"]');
+    const adjacentTime = adjacent.querySelector('input[name^="program-time-"]');
+    if (time.value === adjacentTime.value) return;
+    [time.value, adjacentTime.value] = [adjacentTime.value, time.value];
+    for (const input of [time, adjacentTime]) {
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    sortProgramDay(row.closest('.activity-program-day'));
+    updateProgramTimeline();
+    refreshProgramOrderButtons(row);
+    const nextControl = row.querySelector(direction < 0 ? '.program-move-down' : '.program-move-up');
+    (nextControl.disabled ? row.querySelector('.program-sheet-done') : nextControl).focus();
+  }
   function updateProgramSummary(row) {
     const value = name => row.querySelector(`[name^="program-${name}-"]`).value;
     const time = value('time'), end = momentEndLabel(row), place = value('place');
+    const timeText = [time, end].filter(Boolean).join('–');
     row.querySelector('.program-row-summary').replaceChildren(
       node('strong', (time || '--:--') + (end ? '–' + end : '')),
       node('span', value('title') || 'Nuovo momento'), ...(place ? [node('small', place)] : []));
@@ -680,7 +754,7 @@
     const title = node('input'); title.type = 'text'; title.maxLength = 200; title.required = true; title.value = item.title || '';
     title.name = `program-title-${index}`;
     title.placeholder = 'es. Lancio o gioco uno';
-    const place = node('input'); place.type = 'hidden';
+    const place = node('input'); place.type = 'text'; place.maxLength = 200;
     place.value = activityPlaceChanged || !Object.hasOwn(item, 'place') ? $('event-place').value : item.place || '';
     place.name = `program-place-${index}`;
     const description = node('textarea'); description.rows = 2; description.maxLength = 2000;
@@ -698,9 +772,6 @@
       const row = appendProgramMaterial(materialList);
       row.querySelector('[data-material-name]').focus();
     });
-    const remove = button('Rimuovi momento', () => {
-      row.remove(); renderDayTabs(); renderMaterialsSummary(); updateProgramTimeline();
-    });
     const extra = node('div', undefined, 'activity-program-extra');
     const daySelect = node('select', undefined, 'program-day-select');
     const dayField = label('Giorno', daySelect);
@@ -715,6 +786,8 @@
       updateProgramTimeline();
       daySelect.focus();
     });
+    const placeField = label('Luogo', place);
+    placeField.className = 'program-place-field';
     const noteDetails = node('details', undefined, 'program-material-note');
     noteDetails.open = !!note.value.trim();
     noteDetails.append(node('summary', 'Nota materiali'), label('Nota aggiuntiva', note));
@@ -724,21 +797,70 @@
     materialsColumn.append(node('h4', 'Materiali'), materialList, addMaterial);
     const content = node('div', undefined, 'program-extra-content');
     content.append(descriptionColumn, materialsColumn);
-    extra.append(dayField, content, noteDetails, remove);
+    const orderControls = node('div', undefined, 'program-sheet-order');
+    const moveUp = button('↑ Sposta su', () => moveProgramMoment(row, -1));
+    moveUp.classList.add('program-move-up');
+    const moveDown = button('↓ Sposta giù', () => moveProgramMoment(row, 1));
+    moveDown.classList.add('program-move-down');
+    orderControls.append(moveUp, moveDown);
+    const remove = button('Rimuovi momento', () => {
+      if (!confirm('Rimuovere questo momento?')) return;
+      const rows = row.closest('.activity-program-day-rows');
+      const fallback = row.nextElementSibling || row.previousElementSibling;
+      closeProgramSheet(row, false);
+      row.remove();
+      renderDayTabs(); renderMaterialsSummary(); updateProgramTimeline();
+      (fallback?.querySelector('.program-row-summary') || rows.closest('.activity-program-day')
+        .querySelector('.activity-program-day-add'))?.focus();
+    });
+    remove.classList.add('program-remove-moment');
+    extra.append(dayField, placeField, content, noteDetails, orderControls, remove);
     const legacyPlace = node('p', place.value ? 'Luogo: ' + place.value : 'Luogo non indicato', 'program-legacy-place members-note');
     legacyPlace.hidden = !$('event-place-note').dataset.mixed;
     const times = node('div', undefined, 'activity-program-times');
     times.append(label('Inizio', time));
     const toggle = () => setRowOpen(row, row.dataset.open !== 'true');
-    const summary = button('', toggle); summary.className = 'program-row-summary'; summary.dataset.rowToggle = '';
+    const summary = button('', () => openProgramSheet(row)); summary.className = 'program-row-summary'; summary.dataset.rowToggle = '';
+    summary.setAttribute('aria-haspopup', 'dialog');
     const detail = button('Dettagli', toggle); detail.className = 'program-detail-toggle'; detail.dataset.rowToggle = '';
     for (const control of [summary, detail]) control.setAttribute('aria-expanded', 'false');
     const now = node('span', 'In corso', 'program-now'); now.hidden = true;
-    row.append(day, place, summary, times, label('Momento', title), detail, now, legacyPlace, extra);
+    const titleField = label('Momento', title);
+    titleField.classList.add('program-title-field');
+    row.append(day, summary, times, titleField, detail, now, legacyPlace, extra);
+    const sheet = node('dialog', undefined, 'program-item-sheet');
+    sheet.id = `program-item-sheet-${index}`;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', `Modifica momento: ${title.value || 'Nuovo momento'}`);
+    summary.setAttribute('aria-controls', sheet.id);
+    const sheetHeading = node('h3', title.value || 'Nuovo momento', 'program-item-sheet-heading');
+    const sheetHeader = node('div', undefined, 'program-item-sheet-header');
+    sheetHeader.append(sheetHeading);
+    const sheetContent = node('div', undefined, 'program-item-sheet-content');
+    const sheetActions = node('div', undefined, 'program-item-sheet-actions');
+    const done = button('Fatto', () => closeProgramSheet(row));
+    done.classList.add('program-sheet-done');
+    sheetActions.append(done);
+    sheet.append(sheetHeader, sheetContent, sheetActions);
+    row.append(sheet);
+    sheet.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeProgramSheet(row);
+    });
+    sheet.addEventListener('click', event => {
+      if (event.target === sheet) closeProgramSheet(row);
+    });
+    title.addEventListener('input', () => {
+      const value = title.value.trim() || 'Nuovo momento';
+      sheetHeading.textContent = value;
+      sheet.setAttribute('aria-label', `Modifica momento: ${value}`);
+    });
     time.addEventListener('change', () => {
       checkMeetingTime();
       sortProgramDay(row.closest('.activity-program-day'));
       updateProgramTimeline();
+      refreshProgramOrderButtons(row);
     });
     programDay(day.value).querySelector('.activity-program-day-rows').append(row);
     sortProgramDay(programDay(day.value));
@@ -746,6 +868,8 @@
     checkMeetingTime();
     refreshDaySelects();
     if (isNew) { setRowOpen(row, true); renderDayTabs(); }
+    updateProgramTimeline();
+    refreshProgramOrderButtons(row);
     return row;
   }
   function appendProgramMaterial(container, item = {}) {
@@ -1627,6 +1751,7 @@
     for (const programItem of item?.kind === 'messa' ? [] : item?.program || []) appendProgram(programItem);
     prepareProgramDays();
     checkMeetingTime();
+    updateProgramTimeline();
     renderMaterialsSummary();
     for (const filter of $('event-program-view').querySelectorAll('[data-material-filter]'))
       filter.setAttribute('aria-pressed', String(filter.dataset.materialFilter === materialFilter));
@@ -1637,6 +1762,7 @@
     setEventView(focusTournament ? 'torneo' : focusAttendance ? 'presenze' : eventViews.get(item?.id) || 'programma');
     updateAttendance();
     openDialog('event-dialog', eventForm);
+    if (eventView === 'programma') queueMicrotask(scrollToCurrentProgram);
     if (focusAttendance) queueMicrotask(() =>
       [...$('event-attendance').querySelectorAll('.activity-person')].find(row => !row.hidden)?.focus());
     if (focusTournament) queueMicrotask(() => $('event-tournament').querySelector('[data-presentation]')?.focus());
@@ -1945,7 +2071,19 @@
       parent = parent.parentElement;
     }
     const invalidRow = event.target.closest('.activity-program-item');
-    if (invalidRow) { setRowOpen(invalidRow, true); renderDayTabs(); }
+    if (invalidRow) {
+      setRowOpen(invalidRow, true);
+      renderDayTabs();
+      if (matchMedia('(max-width: 760px)').matches && !invalidProgramSheetQueued) {
+        invalidProgramSheetQueued = true;
+        const invalidControl = event.target;
+        queueMicrotask(() => {
+          invalidProgramSheetQueued = false;
+          if (invalidControl.isConnected && invalidRow.isConnected)
+            openProgramSheet(invalidRow, invalidRow.querySelector('.program-row-summary'), invalidControl);
+        });
+      }
+    }
   }, true);
   for (const control of $('event-view-nav').querySelectorAll('[data-event-view]'))
     control.onclick = () => setEventView(control.dataset.eventView);

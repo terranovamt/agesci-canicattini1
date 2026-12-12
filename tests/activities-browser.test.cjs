@@ -159,6 +159,8 @@ test("demo screens expose navigation, individual paths, clear attendance and com
         assert.equal(await page.evaluate("document.getElementById('event-settings').checkVisibility()"), true,
           "activity data appear in Program");
         await page.evaluate("[...document.querySelector('.activity-program-item').querySelectorAll('[data-row-toggle]')].find(control => control.checkVisibility()).click()");
+        assert.equal(await page.evaluate("document.querySelector('.program-item-sheet').open === matchMedia('(max-width: 760px)').matches"), true,
+          label + ": mobile moment cards open the editing sheet");
         assert.equal(await page.evaluate("document.querySelectorAll('#event-program .activity-program-day-add').length === document.querySelectorAll('#event-program .activity-program-day').length && !document.getElementById('add-program-item')"), true,
           "each day has its own add action and the duplicate global action is gone");
         assert.equal(await page.evaluate(`[...document.querySelectorAll('.activity-program-item input[type=date]')].some(input=>input.checkVisibility())`), false);
@@ -172,6 +174,8 @@ test("demo screens expose navigation, individual paths, clear attendance and com
         if (width >= 1000)
           assert.ok(await page.evaluate("document.getElementById('event-dialog').getBoundingClientRect().width") >= Math.min(1100,width*.8));
         await shot(label + "-correzioni-programma");
+        if (await page.evaluate("document.querySelector('.program-item-sheet').open"))
+          await click('.program-item-sheet .program-sheet-done');
         await click('#event-form button[type=submit]');
         await wait("document.getElementById('event-confirm-dialog').open");
         await click('#event-confirm-save');
@@ -1549,6 +1553,9 @@ test("login autofill, education dates, activities and progression work on four s
       assert.equal(await page.evaluate("document.querySelector('#event-form [name=title]').value"), "Campo invernale");
       assert.equal(await page.evaluate("document.querySelector('#event-form [name=date]').value"), "2027-01-02");
       assert.equal(await page.evaluate("document.querySelector('#event-form [name=endDate]').value"), "2027-01-05");
+      const useMobileProgramEditor = label === "desktop";
+      if (useMobileProgramEditor)
+        await page.send("Emulation.setDeviceMetricsOverride", { width:390, height:844, deviceScaleFactor:1, mobile:true });
       await click("#event-program .activity-program-day[open] .activity-program-day-add");
       assert.equal(await page.evaluate(`(() => {
         const start = document.querySelector('#event-program [name="program-time-1"]');
@@ -1556,16 +1563,97 @@ test("login autofill, education dates, activities and progression work on four s
           !document.querySelector('#event-program [name^="program-end-time-"]') &&
           document.activeElement === document.querySelector('#event-program [name="program-title-1"]');
       })()`), true, "new moments have only an optional start time and open with the title focused");
+      assert.equal(await page.evaluate("!document.querySelector('#event-program .program-row-summary').textContent.includes('--:--')"),
+        true, "empty times are not rendered as placeholder dashes");
+      if (label === "telefono") {
+        for (const width of [360, 390]) {
+          await page.send("Emulation.setDeviceMetricsOverride", { width, height:844, deviceScaleFactor:1, mobile:true });
+          const layout = await page.evaluate(`(() => {
+            const row = document.querySelector('#event-program .activity-program-item');
+            const sheet = row.querySelector('.program-item-sheet');
+            const fab = document.querySelector('#event-program .activity-program-day[open] .activity-program-day-add');
+            const bounds = fab.getBoundingClientRect();
+            return {
+              overflow:document.documentElement.scrollWidth > innerWidth,
+              selectedDays:document.querySelectorAll('#event-program .activity-program-day[open]').length,
+              tabsVisible:document.getElementById('event-day-tabs').checkVisibility(),
+              pressedTabs:document.querySelectorAll('#event-day-tabs [aria-pressed="true"]').length,
+              sheet:sheet.open && sheet.getAttribute('role') === 'dialog' && sheet.getAttribute('aria-modal') === 'true',
+              titleInSheet:sheet.contains(row.querySelector('[name="program-title-1"]')),
+              sourceTitleCount:document.querySelectorAll('[name="program-title-1"]').length,
+              outsideInputsVisible:[...row.querySelectorAll('input,textarea,select')].some(control =>
+                !sheet.contains(control) && control.checkVisibility()),
+              fabVisible:fab.checkVisibility() && bounds.left >= 0 && bounds.right <= innerWidth
+            };
+          })()`);
+          assert.deepEqual(layout, {
+            overflow:false, selectedDays:1, tabsVisible:true, pressedTabs:1, sheet:true,
+            titleInSheet:true, sourceTitleCount:1, outsideInputsVisible:false, fabVisible:true,
+          }, `${width}px program sheet keeps source fields accessible without page overflow`);
+        }
+        await click('#event-program .program-sheet-done');
+        await page.evaluate("document.getElementById('event-form').requestSubmit()");
+        await wait("document.querySelector('.program-item-sheet').open");
+        assert.equal(await page.evaluate("document.activeElement === document.querySelector('#event-program [name=\"program-title-1\"]')"),
+          true, "an invalid hidden title opens its sheet and receives focus before save");
+        await click('#event-program .program-sheet-done');
+        const rowDate = await page.evaluate("document.querySelector('#event-program [name=\"program-date-1\"]').value");
+        const otherDate = await page.evaluate(`document.querySelector('#event-day-tabs button:not([data-date="${rowDate}"])').dataset.date`);
+        await click(`#event-day-tabs [data-date="${otherDate}"]`);
+        assert.equal(await page.evaluate("document.querySelector('#event-program .activity-program-item').checkVisibility()"), false,
+          "switching days hides moments from the previous day");
+        await click(`#event-day-tabs [data-date="${rowDate}"]`);
+        assert.equal(await page.evaluate("document.querySelector('#event-program .activity-program-item').checkVisibility()"), true,
+          "the selected day shows its moments");
+        await page.send("Emulation.setDeviceMetricsOverride", { width:768, height:844, deviceScaleFactor:1, mobile:false });
+        assert.equal(await page.evaluate("document.documentElement.scrollWidth > innerWidth"), false,
+          "768px program layout has no horizontal page overflow");
+        await page.send("Emulation.setDeviceMetricsOverride", { width:390, height:844, deviceScaleFactor:1, mobile:true });
+        await click('#event-program .activity-program-item .program-row-summary');
+      }
       await fill('#event-program [name="program-time-1"]', "08:00", "change");
       await fill('#event-program [name="program-title-1"]', "Lancio");
       await fill('#event-place', "Sede scout");
+      assert.equal(await page.evaluate(`(() => {
+        const summary = document.querySelector('#event-program .program-row-summary').textContent;
+        return summary.includes('08:00') && summary.includes('Lancio') &&
+          summary.includes('Sede scout') && !summary.includes('–');
+      })()`), true, "a missing end time shows no dash while the available place stays visible");
       await fill("#event-program textarea", "Ci troviamo e presentiamo il campo.");
       await click("#event-program .program-materials-column button");
       await fill("#event-program [data-material-name]", "Cerchi");
       await fill("#event-program [data-material-quantity]", "6");
       await fill("#event-program [data-material-unit]", "pezzi");
+      if (label === "telefono" || useMobileProgramEditor) await click('#event-program .program-sheet-done');
+      if (useMobileProgramEditor) {
+        await click('#event-program .activity-program-day[open] .activity-program-day-add');
+        await fill('#event-program [name="program-time-2"]', "09:00", "change");
+        await fill('#event-program [name="program-title-2"]', "Chiusura");
+        assert.equal(await page.evaluate(`(() => {
+          const sheet = document.querySelector('.program-item-sheet[open]');
+          return !!sheet && !sheet.querySelector('.program-move-up').disabled &&
+            sheet.querySelector('.program-move-down').disabled;
+        })()`), true, "program moments can be reordered from the sheet");
+        await click('#event-program .program-item-sheet[open] .program-move-up');
+        assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('#event-program .activity-program-item')].map(row => [
+          row.querySelector('input[name^="program-title-"]').value,
+          row.querySelector('input[name^="program-time-"]').value
+        ])`), [["Chiusura", "08:00"], ["Lancio", "09:00"]],
+        "moving a moment up swaps start times and preserves chronological order");
+        await page.evaluate("window.originalProgramConfirm = window.confirm; window.confirm = () => false");
+        await click('#event-program .program-item-sheet[open] .program-remove-moment');
+        assert.equal(await page.evaluate("document.querySelectorAll('#event-program .activity-program-item').length === 2 && document.querySelector('.program-item-sheet[open]') !== null"), true,
+          "cancelling removal keeps the moment and its sheet open");
+        await page.evaluate("window.confirm = window.originalProgramConfirm; delete window.originalProgramConfirm");
+        await click('#event-program .program-sheet-done');
+      }
+      if (useMobileProgramEditor)
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor:1, mobile:false });
       await page.evaluate(`{
-        document.querySelector('.activity-program-day').open = true;
+        const row = document.querySelector('.activity-program-item');
+        const date = row.querySelector('input[name^="program-date-"]').value;
+        for (const day of document.querySelectorAll('.activity-program-day'))
+          day.open = day.dataset.date === date;
         document.querySelector('.activity-program-item').dataset.open = '';
         delete document.querySelector('.activity-program-item').dataset.open;
         document.querySelector('.activity-program-item').scrollIntoView({block:'center'});
@@ -1616,7 +1704,16 @@ test("login autofill, education dates, activities and progression work on four s
         }`);
         await wait("document.getElementById('event-dialog').open");
         assert.equal(await page.evaluate("document.querySelector('#event-form [name=endDate]').value"), "2027-01-05");
-        assert.equal(await page.evaluate("document.querySelector('#event-program [name=program-title-1]').value"), "Lancio");
+        assert.equal(await page.evaluate("document.querySelector('#event-program [name=program-title-1]').value"), "Chiusura");
+        assert.deepEqual(await page.evaluate(`ACCESSO.request('activities').then(data => {
+          const event = data.events.find(item => item.id === ${Number(campId)});
+          return event.program.map(({time,title,place,description,materials}) =>
+            ({time,title,place,description,materials}));
+        })`), [
+          { time:"08:00", title:"Chiusura", place:"Sede scout", description:"", materials:[] },
+          { time:"09:00", title:"Lancio", place:"Sede scout", description:"Ci troviamo e presentiamo il campo.",
+            materials:[{ title:"Cerchi", quantity:6, unit:"pezzi" }] },
+        ], "program moments retain swapped times, order and fields after save and reopen");
         assert.match(await page.evaluate("document.getElementById('event-materials').textContent"), /Cerchi — 6 pezzi.*Pasta — 4 kg/);
         await page.evaluate("document.getElementById('event-dialog').close()");
         await go("");
