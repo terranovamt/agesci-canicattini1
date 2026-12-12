@@ -33,6 +33,7 @@
   const eventViews = new Map();
   const branch = () => $('activities-branch').value;
   function node(tag, text, className) {
+  let syncTournamentMobile = () => {};
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
     if (className) element.className = className;
@@ -1175,6 +1176,212 @@
       $('event-live-clock').textContent = live.finished ? 'Riunione conclusa' : 'Fuori dai giorni dell’attività';
       $('event-live-moment').replaceChildren(node('p', live.finished
         ? 'L’orario della riunione è terminato.' : 'Il programma di oggi non è attivo. Apri Programma per preparare i prossimi momenti.'));
+    const previousMobile = $('tournament-mobile');
+    if (previousMobile) previousMobile.remove();
+    const mobile = node('div', undefined, 'tournament-mobile');
+    mobile.id = 'tournament-mobile';
+    const summary = node('p', undefined, 'members-note tournament-mobile-summary');
+    summary.setAttribute('role', 'status');
+    const unitTabs = node('div', undefined, 'tournament-mobile-units');
+    unitTabs.setAttribute('role', 'group');
+    unitTabs.setAttribute('aria-label', 'Scegli la sestiglia');
+    const presentationCard = node('section', undefined, 'tournament-mobile-presentation');
+    presentationCard.append(node('h4', 'Presentazione della sestiglia'));
+    const presentationScale = node('div', undefined, 'tournament-mobile-scale');
+    presentationCard.append(presentationScale);
+    const memberCards = node('div', undefined, 'tournament-mobile-members');
+    const sheet = node('dialog', undefined, 'tournament-score-sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    mobile.append(summary, unitTabs, presentationCard, memberCards, sheet);
+    $('tournament-members').after(mobile);
+
+    const units = [...table.querySelectorAll('tbody')].map(body => ({
+      name: body.dataset.unit,
+      body,
+    }));
+    let selectedUnit = units[0]?.name || '';
+    let activeRow = null;
+    let openerPersonId = '';
+    const sourceField = (row, field) => row.querySelector(`[data-tournament-field="${field}"]`);
+    const sourceRows = unit => units.find(item => item.name === unit)?.body.querySelectorAll('.tournament-person') || [];
+    const setSourceValue = (control, value) => {
+      control.value = value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const personName = row => row.querySelector('th[scope="row"] a')?.textContent || '';
+    const scoreState = row => {
+      const controls = [...row.querySelectorAll('[data-tournament-field]')];
+      const completed = controls.filter(control => control.value !== '').length;
+      const points = tournamentFields.reduce((sum, [field]) => sum + (Number(sourceField(row, field).value) || 0), 0);
+      return { completed, points };
+    };
+    const refreshSheetPressed = () => {
+      if (!activeRow) return;
+      for (const control of sheet.querySelectorAll('[data-score-field]'))
+        control.setAttribute('aria-pressed', String(sourceField(activeRow, control.dataset.scoreField).value === control.dataset.scoreValue));
+      const punctuality = sourceField(activeRow, 'punctuality').value;
+      for (const control of sheet.querySelectorAll('[data-punctuality]'))
+        control.setAttribute('aria-pressed', String(punctuality === control.dataset.punctuality));
+    };
+    const renderMobile = focus => {
+      const selected = units.find(unit => unit.name === selectedUnit) || units[0];
+      const people = selected ? [...sourceRows(selected.name)] : [];
+      const present = people.filter(row => !row.classList.contains('is-absent'));
+      const complete = present.filter(row => scoreState(row).completed === 6).length;
+      summary.textContent = selected
+        ? `Torneo · Sestiglia ${selected.name} · ${complete} di ${present.length} presenti completi`
+        : 'Torneo · Nessuna sestiglia';
+      unitTabs.hidden = units.length < 2;
+      unitTabs.replaceChildren(...units.map(unit => {
+        const tab = button(unit.name, () => {
+          selectedUnit = unit.name;
+          renderMobile({ type: 'unit', value: unit.name });
+        });
+        tab.classList.add('tournament-mobile-unit');
+        tab.dataset.unit = unit.name;
+        tab.setAttribute('aria-pressed', String(unit.name === selectedUnit));
+        return tab;
+      }));
+      const presentation = selected?.body.querySelector('[data-presentation]');
+      presentationScale.replaceChildren(...Array.from({ length: 6 }, (_, value) => {
+        const option = button(String(value), () => {
+          setSourceValue(presentation, String(value));
+          renderMobile({ type: 'presentation', value: String(value) });
+        });
+        option.dataset.presentationValue = String(value);
+        option.setAttribute('aria-label', `Presentazione della sestiglia ${selected?.name}: ${value}`);
+        option.setAttribute('aria-pressed', String(presentation?.value === String(value)));
+        return option;
+      }));
+      memberCards.replaceChildren(...people.map(row => {
+        const name = personName(row);
+        const { completed, points } = scoreState(row);
+        if (row.classList.contains('is-absent')) {
+          const card = node('article', undefined, 'tournament-mobile-person is-absent');
+          const heading = node('div', undefined, 'tournament-mobile-person-heading');
+          heading.append(node('strong', name), node('span', 'Non presente'));
+          card.append(heading, node('p', 'Segna la presenza per valutarlo', 'members-note'));
+          const attendanceLink = button('Vai a Presenze', () => {
+            setEventView('presenze');
+            $('event-view-nav').querySelector('[data-event-view="presenze"]').focus();
+          });
+          attendanceLink.classList.add('tournament-mobile-attendance-link');
+          card.append(attendanceLink);
+          return card;
+        }
+        const state = completed === 6 ? 'Completo' : completed ? `${completed}/6` : 'Da valutare';
+        const card = button('', () => openSheet(row));
+        card.classList.add('tournament-mobile-person');
+        card.dataset.personId = row.dataset.personId;
+        card.setAttribute('aria-label', `${name}, ${state}, ${completed} di 6 criteri compilati, totale ${points} su 25 punti. Apri valutazione.`);
+        const heading = node('span', undefined, 'tournament-mobile-person-heading');
+        heading.append(node('strong', name), node('span', state));
+        const progress = node('progress', undefined, 'tournament-mobile-progress');
+        progress.max = 6;
+        progress.value = completed;
+        progress.setAttribute('aria-label', `${name}: ${completed} di 6 criteri compilati`);
+        card.append(heading, progress, node('span', `Totale ${points}/25 punti`, 'tournament-mobile-points'));
+        return card;
+      }));
+      refreshSheetPressed();
+      if (focus?.type === 'unit')
+        [...unitTabs.querySelectorAll('.tournament-mobile-unit')].find(tab => tab.dataset.unit === focus.value)?.focus();
+      if (focus?.type === 'presentation')
+        presentationScale.querySelector(`[data-presentation-value="${focus.value}"]`)?.focus();
+    };
+    const closeSheet = restoreFocus => {
+      const personId = openerPersonId;
+      if (sheet.open) sheet.close();
+      activeRow = null;
+      openerPersonId = '';
+      if (restoreFocus && personId)
+        memberCards.querySelector(`[data-person-id="${personId}"]`)?.focus();
+    };
+    const renderSheet = (row, focusSelector) => {
+      activeRow = row;
+      const name = personName(row);
+      sheet.setAttribute('aria-label', `Valutazione di ${name}`);
+      const heading = node('header', undefined, 'tournament-sheet-heading');
+      heading.append(node('h3', name));
+      const sourceLink = row.querySelector('th[scope="row"] a');
+      if (sourceLink) {
+        const profile = node('a', 'Scheda socio', 'tournament-sheet-profile');
+        profile.href = sourceLink.href;
+        heading.append(profile);
+      }
+      const close = button('Fatto', () => closeSheet(true));
+      close.classList.add('tournament-sheet-close');
+      heading.append(close);
+      const punctualityControl = sourceField(row, 'punctuality');
+      const punctuality = node('fieldset', undefined, 'tournament-sheet-field');
+      punctuality.append(node('legend', 'Puntualità'));
+      const punctualityChoices = node('div', undefined, 'tournament-sheet-choices');
+      for (const [value, labelText] of [['true', 'Puntuale'], ['false', 'In ritardo']]) {
+        const choice = button(labelText, () => {
+          setSourceValue(punctualityControl, punctualityControl.value === value ? '' : value);
+          renderMobile();
+          renderSheet(row, `[data-punctuality="${value}"]`);
+        });
+        choice.dataset.punctuality = value;
+        choice.setAttribute('aria-pressed', String(punctualityControl.value === value));
+        punctualityChoices.append(choice);
+      }
+      punctuality.append(punctualityChoices);
+      const criteria = tournamentFields.map(([field, labelText]) => {
+        const control = sourceField(row, field);
+        const group = node('fieldset', undefined, 'tournament-sheet-field');
+        group.append(node('legend', labelText));
+        const scale = node('div', undefined, 'tournament-mobile-scale');
+        for (let value = 0; value <= 5; value++) {
+          const option = button(String(value), () => {
+            setSourceValue(control, String(value));
+            renderMobile();
+            renderSheet(row, `[data-score-field="${field}"][data-score-value="${value}"]`);
+          });
+          option.dataset.scoreField = field;
+          option.dataset.scoreValue = String(value);
+          option.setAttribute('aria-label', `${labelText}: ${value}`);
+          option.setAttribute('aria-pressed', String(control.value === String(value)));
+          scale.append(option);
+        }
+        group.append(scale);
+        return group;
+      });
+      const navigation = node('div', undefined, 'tournament-sheet-navigation');
+      const presentRows = [...sourceRows(selectedUnit)].filter(person => !person.classList.contains('is-absent'));
+      const currentIndex = presentRows.indexOf(row);
+      const previous = button('Precedente', () => {
+        const target = presentRows[currentIndex - 1];
+        if (target) { openerPersonId = target.dataset.personId; renderSheet(target); }
+      });
+      previous.disabled = currentIndex <= 0;
+      const next = button('Successivo', () => {
+        const target = presentRows[currentIndex + 1];
+        if (target) { openerPersonId = target.dataset.personId; renderSheet(target); }
+      });
+      next.disabled = currentIndex < 0 || currentIndex >= presentRows.length - 1;
+      navigation.append(previous, next);
+      sheet.replaceChildren(heading, punctuality, ...criteria, navigation);
+      if (focusSelector) sheet.querySelector(focusSelector)?.focus();
+      else close.focus();
+    };
+    const openSheet = row => {
+      if (row.classList.contains('is-absent')) return;
+      openerPersonId = row.dataset.personId;
+      renderSheet(row);
+      sheet.showModal();
+    };
+    sheet.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeSheet(true);
+    });
+    sheet.addEventListener('click', event => {
+      if (event.target === sheet) closeSheet(true);
+    });
+    syncTournamentMobile = renderMobile;
+    renderMobile();
       return;
     }
     $('event-live-clock').textContent = 'Oggi · ' + dateLabel(live.date) + ' · ' + live.time + ' · ora italiana';
@@ -1186,6 +1393,7 @@
       ? `${live.next.endTime}${live.next.endDate && live.next.endDate !== live.next.date
         ? ' · ' + dateShort(live.next.endDate) : ''}` : '';
     const hasTimedMoments = readProgram().some(item => item.date === live.date && item.time);
+    syncTournamentMobile();
     const meetingRange = isTimedMeetingEvent() &&
       eventForm.elements.startTime.value && eventForm.elements.endTime.value
       ? `${eventForm.elements.startTime.value}–${eventForm.elements.endTime.value}` : '';
@@ -1828,3 +2036,9 @@
   if (window.NAS?.user && (window.NAS.user.admin || kinds[window.NAS.user.serviceBranch])) load();
   else $('activities-login').hidden = false;
 })();
+    if (event.target.matches('#tournament-members [data-tournament-field], #tournament-members [data-presentation]'))
+      syncTournamentMobile();
+  eventForm.addEventListener('change', event => {
+    if (event.target.matches('#tournament-members [data-tournament-field], #tournament-members [data-presentation]'))
+      syncTournamentMobile();
+  });

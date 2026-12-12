@@ -1656,6 +1656,28 @@ test("login autofill, education dates, activities and progression work on four s
         await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open");
         await click("#tournament-tab");
+        await page.evaluate(`{
+          const activity = [...document.querySelectorAll('#tournament-events article')]
+            .find(card => card.textContent.includes('Caccia torneo di prova'));
+          activity.querySelector('button').click();
+        }`);
+        await wait("document.getElementById('event-dialog').open && document.getElementById('event-heading').textContent === 'Caccia torneo di prova'");
+        const savedTournamentValues = await page.evaluate(`(() => {
+          const first = document.querySelector('#tournament-members .tournament-person[data-person-id="${firstPresentId}"]');
+          const second = document.querySelector('#tournament-members .tournament-person[data-person-id="${secondPresentId}"]');
+          return {
+            presentation:document.querySelector('#tournament-members [data-presentation]').value,
+            punctuality:first.querySelector('[data-tournament-field="punctuality"]').value,
+            loyalty:first.querySelector('[data-tournament-field="loyalty"]').value,
+            balooRules:first.querySelector('[data-tournament-field="balooRules"]').value,
+            secondPresent:document.querySelector('#event-attendance .activity-person[data-person-id="${secondPresentId}"] select').value
+          };
+        })()`);
+        assert.deepEqual(savedTournamentValues, {
+          presentation:"4", punctuality:"true", loyalty:"4", balooRules:"5", secondPresent:"presente",
+        }, "mobile tournament controls save and reload the same source values");
+        await page.evaluate("document.getElementById('event-dialog').close()");
+        await wait("!document.getElementById('event-dialog').open");
         assert.ok(await page.evaluate("!!document.querySelector('#tournament-rankings tbody')"), "the LC leaderboard should render saved scores");
         assert.match(await page.evaluate("document.querySelector('#tournament-rankings tbody').textContent"), /\d+\.\d%/,
           "the leaderboard renders calculated tournament scores for meetings and hunts");
@@ -1693,3 +1715,79 @@ test("login autofill, education dates, activities and progression work on four s
     await fs.rm(directory, { recursive: true, force: true, maxRetries:10, retryDelay:100 });
   }
 });
+        const secondPresentId = await page.evaluate(`(() => {
+          const body = document.querySelector('#tournament-members .tournament-person').closest('tbody');
+          const row = [...body.querySelectorAll('.tournament-person')].at(-1);
+          const attendance = [...document.querySelectorAll('#event-attendance .activity-person')]
+            .find(person => person.dataset.personId === row.dataset.personId);
+          const status = attendance.querySelector('select');
+          status.value = 'presente';
+          status.dispatchEvent(new Event('change', {bubbles:true}));
+          return row.dataset.personId;
+        })()`);
+        const firstPresentId = await page.evaluate(`document.querySelector('#tournament-members .tournament-person').dataset.personId`);
+        for (const width of [360, 390, 768]) {
+          await page.send("Emulation.setDeviceMetricsOverride", {
+            width, height:844, deviceScaleFactor:1, mobile:width < 500,
+          });
+          const mobileTournament = await page.evaluate(`(() => ({
+            overflow:document.documentElement.scrollWidth > innerWidth,
+            sourceHidden:getComputedStyle(document.getElementById('tournament-members')).display === 'none',
+            cardsVisible:getComputedStyle(document.getElementById('tournament-mobile')).display !== 'none',
+            selectorCount:document.querySelectorAll('#tournament-mobile .tournament-mobile-unit').length,
+            absentAction:!!document.querySelector('#tournament-mobile .tournament-mobile-person.is-absent .tournament-mobile-attendance-link'),
+            completeCard:document.querySelector('#tournament-mobile .tournament-mobile-person[data-person-id="${firstPresentId}"]')
+              ?.getAttribute('aria-label')
+          }))()`);
+          assert.equal(mobileTournament.overflow, false, `${width}px tournament editor has no horizontal page overflow`);
+          assert.equal(mobileTournament.sourceHidden, true, `${width}px hides the source grid from interaction`);
+          assert.equal(mobileTournament.cardsVisible, true, `${width}px shows the mobile tournament cards`);
+          assert.ok(mobileTournament.selectorCount > 1, "mobile tournament offers sestiglia selection");
+          assert.equal(mobileTournament.absentAction, true, "absent members have a presence action");
+          assert.match(mobileTournament.completeCard, /Completo, 6 di 6 criteri compilati, totale 25 su 25 punti/);
+        }
+        await page.evaluate(`{
+          const option = document.querySelector('#tournament-mobile [data-presentation-value="4"]');
+          option.click();
+        }`);
+        assert.equal(await page.evaluate("document.querySelector('#event-tournament [data-presentation]').value"), "4",
+          "mobile presentation buttons update the original field");
+        await page.evaluate(`document.querySelector('#tournament-mobile .tournament-mobile-person[data-person-id="${firstPresentId}"]').click()`);
+        await wait("document.getElementById('tournament-mobile').querySelector('.tournament-score-sheet').open");
+        const scoreSheet = await page.evaluate(`(() => {
+          const sheet = document.querySelector('#tournament-mobile .tournament-score-sheet');
+          return {
+            role:sheet.getAttribute('role'),
+            modal:sheet.getAttribute('aria-modal'),
+            profile:sheet.querySelector('.tournament-sheet-profile')?.getAttribute('href'),
+            scoreButtons:sheet.querySelectorAll('[data-score-field]').length,
+            punctualityButtons:sheet.querySelectorAll('[data-punctuality]').length,
+            nextEnabled:!sheet.querySelector('.tournament-sheet-navigation button:last-child').disabled
+          };
+        })()`);
+        assert.deepEqual([scoreSheet.role, scoreSheet.modal], ["dialog", "true"]);
+        assert.match(scoreSheet.profile, /soci\.html\?member=/);
+        assert.equal(scoreSheet.scoreButtons, 30, "the sheet exposes five 0–5 score scales");
+        assert.equal(scoreSheet.punctualityButtons, 2, "the sheet exposes both punctuality choices");
+        assert.equal(scoreSheet.nextEnabled, true, "navigation skips absent members in the selected sestiglia");
+        await click('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]');
+        const syncedScore = await page.evaluate(`(() => ({
+          source:document.querySelector('#tournament-members [name="tournament-loyalty-${firstPresentId}"]').value,
+          selected:document.querySelector('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]').getAttribute('aria-pressed')
+        }))()`);
+        assert.deepEqual(syncedScore, { source:"4", selected:"true" }, "the sheet writes through to the original scoring field");
+        await click('#tournament-mobile .tournament-score-sheet .tournament-sheet-navigation button:last-child');
+        assert.equal(await page.evaluate("document.querySelector('#tournament-mobile .tournament-score-sheet h3').textContent"),
+          await page.evaluate(`document.querySelector('#tournament-members .tournament-person[data-person-id="${secondPresentId}"] th a').textContent`),
+          "Next skips absent members");
+        await click('#tournament-mobile .tournament-score-sheet .tournament-sheet-navigation button:first-child');
+        await page.send("Input.dispatchKeyEvent", { type:"keyDown", key:"Escape" });
+        await page.send("Input.dispatchKeyEvent", { type:"keyUp", key:"Escape" });
+        await wait("!document.querySelector('#tournament-mobile .tournament-score-sheet').open");
+        assert.equal(await page.evaluate("document.activeElement.dataset.personId"), firstPresentId,
+          "closing the sheet restores focus to its member card");
+        await click('#tournament-mobile .tournament-mobile-person.is-absent .tournament-mobile-attendance-link');
+        assert.equal(await page.evaluate("document.getElementById('event-form').dataset.view"), "presenze",
+          "the absent-member action opens the attendance view");
+        await click('[data-event-view="torneo"]');
+        await page.send("Emulation.setDeviceMetricsOverride", { width:1366, height:768, deviceScaleFactor:1, mobile:false });
