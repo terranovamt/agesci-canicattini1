@@ -32,8 +32,8 @@
   let programIndex = 0, eventView = 'programma';
   const eventViews = new Map();
   const branch = () => $('activities-branch').value;
-  function node(tag, text, className) {
   let syncTournamentMobile = () => {};
+  function node(tag, text, className) {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
     if (className) element.className = className;
