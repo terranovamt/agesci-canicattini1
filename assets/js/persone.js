@@ -5,6 +5,9 @@
   const branchNav = document.getElementById('people-branches');
   const count = document.getElementById('people-count');
   const reload = document.getElementById('reload-people');
+  const auditList = document.getElementById('audit-list');
+  const auditStatus = document.getElementById('audit-status');
+  const reloadAudit = document.getElementById('reload-audit');
   const login = document.getElementById('people-login');
   const A = window.ACCESSO;
   function announce(message) {
@@ -181,6 +184,59 @@
     loaded = true;
     app.hidden = false;
   }
+  async function fetchAudit() {
+    auditStatus.textContent = 'Caricamento del registro…';
+    const result = await A.request('audit');
+    if (!Array.isArray(result.entries)) throw new Error('Risposta registro non valida.');
+    const labels = {
+      'page.view': 'ha aperto',
+      'activity.create': 'ha creato',
+      'activity.update': 'ha modificato',
+      'activity.delete': 'ha eliminato',
+      'content.change': 'ha modificato',
+      'data.change': 'ha eseguito',
+    };
+    const fieldLabels = {
+      title: 'titolo', kind: 'tipo', date: 'data', endDate: 'data finale', feeCents: 'quota',
+      attendance: 'presenze e quote', program: 'programma', tasks: 'cose da fare', materials: 'materiali',
+      shopping: 'lista della spesa', tournament: 'valutazioni', steps: 'tappe', closed: 'stato',
+      personId: 'socio', branch: 'branca', memberName: 'socio',
+    };
+    auditList.replaceChildren(...result.entries.map(entry => {
+      const item = document.createElement('li');
+      const time = document.createElement('time');
+      time.dateTime = new Date(entry.createdAt).toISOString();
+      time.textContent = new Date(entry.createdAt).toLocaleString('it-IT');
+      const text = document.createElement('p');
+      const actor = entry.actorName === entry.effectiveName
+        ? entry.actorName : `${entry.actorName} (visualizza come ${entry.effectiveName})`;
+      const details = entry.details || {};
+      const action = labels[entry.action] || entry.action;
+      const target = entry.target + (details.title ? ` · «${details.title}»` : '');
+      text.textContent = `${actor} ${action} ${entry.action === 'page.view' ? 'la pagina' : ''} ${target}`;
+      item.append(time, text);
+      if (Array.isArray(details.changedFields) && details.changedFields.length) {
+        const fields = document.createElement('p');
+        fields.textContent = Array.isArray(details.changes) && details.changes.length
+          ? 'Modifiche: ' + details.changes.map(change =>
+            `${fieldLabels[change.field] || change.field}: ${change.before} → ${change.after}`).join('; ')
+          : 'Campi modificati: ' + details.changedFields.map(field => fieldLabels[field] || field).join(', ');
+        item.append(fields);
+      } else if (details.method) {
+        const method = document.createElement('p');
+        method.textContent = `Operazione: ${details.method}`;
+        item.append(method);
+      } else if (details.operation) {
+        const operation = document.createElement('p');
+        operation.textContent = `Operazione: ${details.operation}`;
+        item.append(operation);
+      }
+      return item;
+    }));
+    auditStatus.textContent = result.entries.length
+      ? `${result.entries.length} ${result.entries.length === 1 ? 'evento recente' : 'eventi recenti'} degli ultimi 30 giorni. Sono registrate le visite delle pagine e le modifiche completate.`
+      : 'Nessun accesso o modifica registrati.';
+  }
   async function load() {
     if (busy || expired) return;
     busy = true;
@@ -193,6 +249,11 @@
       feedback.clear();
       chooseVisible();
       announce('');
+      try { await fetchAudit(); }
+      catch (error) {
+        auditStatus.textContent = `Registro non disponibile: ${error.message}`;
+        if (isExpired(error)) expire();
+      }
     } catch (error) {
       if (isExpired(error)) expire();
       else {
@@ -238,5 +299,11 @@
     }
   }
   reload.onclick = load;
+  reloadAudit.onclick = async () => {
+    reloadAudit.disabled = true;
+    try { await fetchAudit(); }
+    catch (error) { auditStatus.textContent = `Registro non aggiornato: ${error.message}`; }
+    finally { reloadAudit.disabled = false; }
+  };
   load();
 })();

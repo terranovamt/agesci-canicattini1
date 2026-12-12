@@ -127,7 +127,7 @@ questa guida, nei test o nella memoria dell'assistente.
 | `area-riservata/soci.html`, `assets/js/soci.js`, `assets/css/soci.css` | schede, filtri, import con anteprima, selezione, campi, stampa |
 | `server/people.cjs` | identita account, password, allowlist e branca di servizio, non percorso educativo |
 | `server/nas.cjs` | dispatch del modulo dopo `people.handle`; origine, sessione e risposte no-store condivise |
-| `server/Dockerfile` | copia sia `members.cjs` sia il modello condiviso nell'immagine Node |
+| `server/Dockerfile` | copia i moduli backend e i modelli condivisi nell'immagine Node |
 | `deploy/synology/nginx.conf` | pagina `soci.html` tra quelle protette; API inoltrate al backend |
 
 ### Navigazione per sezioni delle interfacce
@@ -426,6 +426,18 @@ un conflitto restituisce 409, non un salvataggio silenzioso.
   disabilitati); il server non impone il catalogo. `DELETE
   /api/activities/paths/ID` richiede `{ revision }`, il perimetro di branca e
   rimuove anche la bozza locale.
+  Gli elementi esistenti sono modificabili solo con un blocco SQLite per
+  sessione (45 secondi, rinnovato ogni 15); vale sia in Attività sia dalle
+  tappe nella scheda socio. La conferma di un’attività esistente mostra solo
+  i campi e le voci effettivamente cambiati. Le visite alle pagine autenticate
+  (percorso senza query), le scritture API e i dettagli delle modifiche a
+  eventi/percorsi sono registrati in `audit_log` e rimossi dopo 30 giorni;
+  l’amministratore consulta gli ultimi 300 eventi del mese in
+  `area-riservata/persone.html`. La vista “Visualizza come” conserva l’identità
+  reale dell’amministratore nel registro. Chi ha accesso alla branca può
+  aprire in sola lettura un’attività o un percorso già bloccato e ricevere
+  le bozze in tempo reale, incluse presenze e quote; le bozze restano in
+  memoria e la vista si chiude quando termina il blocco.
   La scheda socio apre lo storico cronologico e mostra il residuo vicino al nome.
   `activities-model.js` condivide selezione evento e momento corrente:
   date finali incluse, fuso Europe/Rome, solo momenti della giornata,

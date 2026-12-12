@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/nas-telemetry.js"), "utf8");
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+const telemetryCalls = app => app.calls.filter(call => /\/api\/telemetry(?:\/config)?$/.test(call.url));
 
 function browser(enabled = true, preview = false, storage = new Map(), route = "/") {
   const calls = [],
@@ -45,9 +46,10 @@ function browser(enabled = true, preview = false, storage = new Map(), route = "
 test("browser telemetry counts a view and heartbeat and never includes query strings or error messages", async () => {
   const app = browser();
   await flush();
-  let payload = JSON.parse(app.calls[1].options.body);
+  let payload = JSON.parse(telemetryCalls(app)[1].options.body);
   assert.equal(payload.type, "view");
   assert.equal(payload.page, "home");
+  assert.equal(payload.path, "/");
   assert.equal(payload.visitor, app.storage.get("nas-live-visitor-id"));
   await app.window.fetch("/broken?token=secret-value");
   app.events.get("error")({
@@ -93,8 +95,25 @@ test("disabled telemetry and preview do not create visitor IDs or periodic beaco
     assert.equal(app.storage.size, 0);
     assert.equal(app.intervals.length, 0);
   }
-  assert.deepEqual(disabled.calls.map((call) => call.url), ["/api/telemetry/config"]);
+  assert.deepEqual(telemetryCalls(disabled).map((call) => call.url), ["/api/telemetry/config"]);
+  assert.ok(disabled.calls.some(call => call.url === "/api/audit/page"));
   assert.equal(preview.calls.length, 0);
+});
+
+test("authenticated login records the current page even when it loaded before sign-in", async () => {
+  const app = browser(false);
+  await flush();
+  app.window.NAS = { user: null };
+  app.events.get("nas:identitychange")();
+  app.window.NAS.user = { id: 1 };
+  app.events.get("nas:identitychange")();
+  await flush();
+  assert.equal(app.calls.filter(call => call.url === "/api/audit/page").length, 2);
+  app.window.NAS.user = { id: 2 };
+  app.events.get("nas:identitychange")();
+  await flush();
+  assert.equal(app.calls.filter(call => call.url === "/api/audit/page").length, 2,
+    "switching to Visualizza come must not duplicate the page access");
 });
 
 test("tracking distinguishes statistics, document management, preparatory documents and slides", async () => {
@@ -106,16 +125,18 @@ test("tracking distinguishes statistics, document management, preparatory docume
   ]) {
     const app = browser(true, false, new Map(), route);
     await flush();
-    assert.equal(JSON.parse(app.calls[1].options.body).page, category);
+    assert.equal(JSON.parse(telemetryCalls(app)[1].options.body).page, category);
+    assert.equal(JSON.parse(telemetryCalls(app)[1].options.body).path, route);
   }
 });
 
 test("telemetry stays under the NAS site prefix", async () => {
   const app = browser(true, false, new Map(), "/agesci-canicattini1/area-riservata/statistiche.html");
   await flush();
-  assert.equal(app.calls[0].url, "/agesci-canicattini1/api/telemetry/config");
-  assert.equal(app.calls[1].url, "/agesci-canicattini1/api/telemetry");
-  assert.equal(JSON.parse(app.calls[1].options.body).page, "statistiche");
+  assert.equal(telemetryCalls(app)[0].url, "/agesci-canicattini1/api/telemetry/config");
+  assert.equal(telemetryCalls(app)[1].url, "/agesci-canicattini1/api/telemetry");
+  assert.equal(JSON.parse(telemetryCalls(app)[1].options.body).page, "statistiche");
+  assert.equal(JSON.parse(telemetryCalls(app)[1].options.body).path, "/area-riservata/statistiche.html");
 });
 
 test("another tab shares a recent visit ID but renews one after inactivity", async () => {
@@ -125,11 +146,11 @@ test("another tab shares a recent visit ID but renews one after inactivity", asy
   ]);
   const recent = browser(true, false, storage);
   await flush();
-  assert.equal(JSON.parse(recent.calls[1].options.body).id, "aaaaaaaa-1234-1234-1234-123456789abc");
+  assert.equal(JSON.parse(telemetryCalls(recent)[1].options.body).id, "aaaaaaaa-1234-1234-1234-123456789abc");
   storage.set("nas-visit-time", String(Date.now() - 1800001));
   const expired = browser(true, false, storage);
   await flush();
-  assert.notEqual(JSON.parse(expired.calls[1].options.body).id, "aaaaaaaa-1234-1234-1234-123456789abc");
+  assert.notEqual(JSON.parse(telemetryCalls(expired)[1].options.body).id, "aaaaaaaa-1234-1234-1234-123456789abc");
 });
 
 test("live visitor ID remains anonymous and stable across tabs", () => {

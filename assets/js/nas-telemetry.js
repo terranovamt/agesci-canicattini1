@@ -3,6 +3,22 @@
   const nativeFetch = window.fetch.bind(window);
   const route = location.pathname.toLowerCase();
   const basePath = route.startsWith("/agesci-canicattini1/") ? "/agesci-canicattini1" : "";
+  const pagePath = route.startsWith(basePath + "/") ? route.slice(basePath.length) : route;
+  let auditAuthenticated = !!window.NAS?.user;
+  function recordPage() {
+    nativeFetch(basePath + "/api/audit/page", {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: pagePath }),
+    }).catch(() => {});
+  }
+  recordPage();
+  addEventListener("nas:identitychange", () => {
+    const authenticated = !!window.NAS?.user;
+    if (authenticated && !auditAuthenticated) recordPage();
+    auditAuthenticated = authenticated;
+  });
   function visitorId() {
     const key = "nas-live-visitor-id";
     try {
@@ -98,6 +114,7 @@
       tab,
       ...(visitor ? { visitor } : {}),
       page,
+      path: route.startsWith(basePath + "/") ? route.slice(basePath.length) : route,
       type,
       visible: document.visibilityState !== "hidden",
       events,

@@ -25,6 +25,15 @@
     <section id="people-app" hidden>
       <nav id="people-branches" class="people-branches" aria-label="Filtra capi per branca"></nav>
       <div id="people-list" class="people-list"></div>
+      <section class="people-audit" aria-labelledby="people-audit-heading">
+        <div class="people-list-heading">
+          <div><h2 id="people-audit-heading">Registro accessi e modifiche</h2>
+            <p class="muted">Eventi degli ultimi 30 giorni · massimo 300 mostrati.</p></div>
+          <button id="reload-audit" class="button button-secondary" type="button">Aggiorna registro</button>
+        </div>
+        <p id="audit-status" role="status" aria-live="polite"></p>
+        <ol id="audit-list" reversed></ol>
+      </section>
       <details class="people-help"><summary>Guida: branca, vista e reset password</summary>
         <p><strong>Chi compare.</strong> Solo i capi abilitati in <code>NAS_CAPO_CODES</code>, escluso l’amministratore. Non si aggiungono utenti da questa pagina.</p>
         <p><strong>Branca di servizio.</strong> Limita le schede consultabili dal capo. Scegli la branca nella riga del capo: si salva subito. «Visualizza come» apre l’area riservata con i permessi di quel capo (serve una branca); «Torna admin» resta sempre in alto.</p>
@@ -36,6 +45,7 @@
   <!-- include:footer {"top":"reserved-content"} -->
   <script src="../config/site.js"></script>
   <script src="../assets/js/nas-nav.js" defer></script>
+  <script src="../assets/js/nas-telemetry.js" defer></script>
   <script src="../assets/js/shared/accesso.js"></script>
   <script src="../assets/js/persone.js"></script>
 </body>

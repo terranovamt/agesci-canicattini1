@@ -13,6 +13,7 @@ const { createCanzoniere } = require("./canzoniere.cjs");
 const { createVotes } = require("./votes.cjs");
 const { createSharedFiles } = require("./shared-files.cjs");
 const { createLiturgy } = require("./liturgy.cjs");
+const { createAudit } = require("./audit.cjs");
 const documents = require("../assets/js/documents-model.js");
 
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
@@ -130,8 +131,9 @@ async function createNasServer({
     database.exec("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
   }
   const people = await createPeople(database, password, censusCodes);
+  const audit = createAudit(database, people);
   const members = createMembers(database, people);
-  const activities = createActivities(database, people);
+  const activities = createActivities(database, people, audit);
   const canzoniere = createCanzoniere(database, people);
   const votes = createVotes(database, people);
   const sharedFiles = createSharedFiles(filesDir, people);
@@ -228,6 +230,14 @@ async function createNasServer({
           String(response.getHeader("Content-Type") || "").startsWith("text/event-stream"),
         );
       } catch {}
+      if (response.statusCode < 400 && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
+          requestPath.startsWith("/api/") && !/^\/api\/(activities|audit\/page|documents|auth\/|logout|telemetry)/.test(requestPath)) {
+        try {
+          audit.record(people.user(sessionId(request)), "data.change", requestPath, { method: request.method });
+        } catch (error) {
+          console.error("Audit log write failed:", error.message);
+        }
+      }
     });
     try {
       const url = new URL(request.url, publicOrigin);
@@ -253,6 +263,7 @@ async function createNasServer({
       if (await activities.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await votes.handle(url.pathname, request, response, { body, send, sessionId, ip })) return;
       if (await sharedFiles.handle(url.pathname, request, response, { body, send, sessionId, url })) return;
+      if (await audit.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await liturgy.handle(url.pathname, request, response, {
         body, database, people, send, sessionId, url,
       })) return;
@@ -260,7 +271,8 @@ async function createNasServer({
         return send(response, 200, { enabled: monitor.enabled });
       if (url.pathname === "/api/telemetry" && method === "POST") {
         rateLimit("telemetry:" + ip, 1200, 60000);
-        monitor.telemetry(await body(request, 8192));
+        const value = await body(request, 8192);
+        monitor.telemetry(value);
         return send(response, 200, { ok: true });
       }
       if (url.pathname === "/api/metrics" && method === "GET") {
@@ -394,6 +406,7 @@ async function createNasServer({
           write("documents", JSON.stringify(items));
           return items;
         });
+        audit.record(current, "content.change", "documents", { operation: change.operation });
         return send(response, 200, next);
       }
       if (url.pathname === "/api/content/dati.js") {
@@ -429,6 +442,8 @@ async function createNasServer({
   server.headersTimeout = 10000;
   const cleanup = setInterval(() => {
     const now = Date.now();
+    activities.cleanup(now);
+    audit.cleanup(now);
     for (const [id, value] of presence) if (value.t < now - 90000) presence.delete(id);
     for (const [id, value] of attempts) if (value.until < now) attempts.delete(id);
     database.prepare("DELETE FROM sessions WHERE expires < ?").run(now);

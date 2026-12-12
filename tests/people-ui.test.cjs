@@ -87,6 +87,24 @@ test("only configured non-admin chiefs in a table, branch saved on change, restr
   assert.match(html, /<details class="people-help"><summary>/);
 });
 
+test("admin audit renders visited pages and detailed activity changes with the real actor", async () => {
+  const ui = setup({ request: async route => route === "people" ? { people: chiefs() } : ({
+    entries: [{
+      id: 1, action: "activity.update", target: "events/12", createdAt: Date.now(),
+      actorName: "Admin", effectiveName: "Giulia Capo",
+      details: { title: "Campo", changedFields: ["title"], changes: [
+        { field: "title", before: "Uscita", after: "Campo" },
+      ] },
+    }],
+  }) });
+  await tick();
+  await tick();
+  assert.equal(ui.get("audit-list").children.length, 1);
+  assert.match(ui.get("audit-list").children[0].children[1].textContent, /Admin \(visualizza come Giulia Capo\)/);
+  assert.match(ui.get("audit-list").children[0].children[2].textContent, /titolo: Uscita → Campo/);
+  assert.equal(ui.get("audit-status").textContent.startsWith("1 evento recente"), true);
+});
+
 test("Visualizza come is one tap from the row and only for chiefs with a branch", async () => {
   const ui = setup();
   await tick();
