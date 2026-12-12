@@ -14,22 +14,38 @@
 <body class="reserved-page messa-page">
   <header class="reserved-header">
     <!-- include:brand -->
-    <nav aria-label="Navigazione principale">
-      <a href="./">Home</a>
-    </nav>
+    <a href="./">Sito del gruppo →</a>
   </header>
-  <div id="messa-access-status" class="messa-access" role="status" aria-live="polite">Verifica disponibilità…</div>
+<section id="messa-access-status" class="messa-access" aria-labelledby="messa-access-title">
+  <div class="messa-access-card">
+    <div class="messa-access-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="16" cy="17" r="10.5" />
+        <path d="M16 11v6l4 2M12 3h8M16 3v3" />
+      </svg>
+    </div>
+    <p class="messa-access-eyebrow">AGESCI Canicattini 1 · Celebrazione domenicale</p>
+    <h1 id="messa-access-title">La Messa della domenica</h1>
+    <p id="messa-availability-message" class="messa-access-copy" role="status" aria-live="polite">
+      La guida sarà disponibile da sabato alle 17:00 a domenica a mezzanotte, ora italiana.
+    </p>
+    <div class="messa-access-window">
+      <span>Quando puoi seguirla</span>
+      <p>Sabato dalle 17:00 e per tutta la domenica</p>
+    </div>
+    <a class="messa-access-link" href="./">Torna al sito del gruppo <span aria-hidden="true">→</span></a>
+  </div>
+</section>
   <main id="messa-content" class="messa-content" hidden>
     <header class="messa-heading">
       <p class="eyebrow">AGESCI Canicattini 1 · Celebrazione domenicale</p>
       <h1>Messa</h1>
       <p id="messa-date" class="messa-date"></p>
     </header>
-    <p id="messa-liturgy-status" class="messa-status" role="status" aria-live="polite">
+    <p id="messa-liturgy-status" class="messa-status messa-status--quiet" role="status" aria-live="polite">
       Caricamento della liturgia del giorno…
     </p>
     <p class="messa-attribution">Liturgia del giorno: Conferenza Episcopale Italiana.</p>
-
     <div id="messa-entrance-antiphon" class="messa-daily-opening" hidden></div>
 
     <section class="messa-step" aria-labelledby="messa-intro-heading">
@@ -44,18 +60,10 @@
       <p class="messa-step-number">02</p>
       <h2 id="messa-word-heading">Liturgia della Parola</h2>
       <div id="messa-word" class="messa-readings"></div>
-      <div id="messa-reading-responses" class="messa-text"></div>
       <div id="messa-creed" class="messa-text"></div>
       <section class="messa-prayer" aria-labelledby="messa-faithful-heading">
         <h3 id="messa-faithful-heading">Preghiera dei fedeli</h3>
-        <div id="messa-faithful-readonly" class="messa-faithful-readonly" hidden></div>
-        <div id="messa-faithful-editor" hidden>
-          <label for="messa-faithful-text">Intenzioni condivise per questa domenica</label>
-          <textarea id="messa-faithful-text" rows="9" maxlength="12000"></textarea>
-          <button id="messa-faithful-save" class="button button-primary" type="button">
-            Salva e condividi
-          </button>
-        </div>
+        <div id="messa-faithful-readonly" class="messa-faithful-readonly"></div>
         <p id="messa-faithful-status" class="messa-status" role="status" aria-live="polite"></p>
       </section>
     </section>
@@ -79,9 +87,20 @@
       <div id="messa-conclusion-text" class="messa-text"></div>
     </section>
   </main>
+  <div id="messa-reading-tools" class="messa-reading-tools" hidden>
+    <div id="messa-reading-menu" class="messa-reading-menu" role="group" aria-label="Dimensione del testo" hidden>
+      <button id="messa-reading-smaller" class="messa-reading-size messa-reading-size--small" type="button" aria-label="Riduci il testo" title="Riduci il testo">a</button>
+      <button id="messa-reading-larger" class="messa-reading-size messa-reading-size--large" type="button" aria-label="Ingrandisci il testo" title="Ingrandisci il testo">A</button>
+    </div>
+    <button id="messa-reading-menu-toggle" class="messa-reading-menu-toggle" type="button" aria-label="Apri le opzioni di lettura" aria-expanded="false" aria-controls="messa-reading-menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 6h16M4 12h16M4 18h16"></path>
+      </svg>
+    </button>
+  </div>
+  <!-- include:footer {"top":"messa-content"} -->
   <script src="config/site.js" defer></script>
   <script src="assets/js/activities-model.js" defer></script>
-  <script src="assets/js/shared/accesso.js" defer></script>
   <script src="assets/js/messa.js" defer></script>
 </body>
 </html>

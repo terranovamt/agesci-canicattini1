@@ -297,7 +297,6 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
   { skip: !chrome, timeout: 120000 }, async () => {
     const profile = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-messa-browser-"));
     const nextSunday = activitiesModel.nextSunday(activitiesModel.clock().date);
-    const dateKey = nextSunday.replace(/-/g, "");
     const saturday = new Date(nextSunday + "T00:00:00Z");
     saturday.setUTCDate(saturday.getUTCDate() - 1);
     const fakeNow = saturday.toISOString().slice(0, 10) + "T18:00:00Z";
@@ -305,11 +304,13 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
     }).format(new Date(nextSunday + "T00:00:00Z"));
     const sections = [
-      ["Antifona d’ingresso", "Antifona della domenica."],
-      ["Colletta", "Preghiera propria della domenica."],
-      ["Prima lettura", "Lettura della domenica."],
-      ["Salmo responsoriale", "Ritornello del salmo."],
-      ["Vangelo", "Vangelo della domenica."],
+      ["Antifona", "Antifona della domenica."],
+      ["Colletta", "Preghiera propria della domenica.\nPrima frase del versetto.\nSeconda frase del versetto.\nOppure:\nSeconda preghiera.\nPrimo verso alternativo.\nSecondo verso alternativo."],
+      ["Prima lettura", "Lettura della domenica.\nPrimo versetto.\nSecondo versetto.\nParola di Dio."],
+      ["Salmo responsoriale", "R. Ritornello del salmo.\nVerso della strofa. R.\nSeconda strofa. R."],
+      ["Seconda lettura", "Seconda lettura della domenica.\nPrimo versetto.\nParola di Dio."],
+      ["Acclamazione al Vangelo", "Alleluia, alleluia."],
+      ["Vangelo", "Dal Vangelo secondo Giovanni\nGv 1,1-10\nIl testo del Vangelo.\nParola del Signore."],
       ["Orazione sulle offerte", "Preghiera sulle offerte."],
       ["Prefazio", "Prefazio proprio della domenica."],
       ["Antifona alla comunione", "Antifona della comunione."],
@@ -320,6 +321,7 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       <h3 class="cci_content_single_title">DOMENICA DEL TEMPO ORDINARIO - ANNO A</h3>
       ${sections.map(([title, text]) => `<div class="cci-liturgia-giorno-dettagli-content">
         <h2 class="cci-liturgia-giorno-section-title">${title}</h2>
+        ${title === "Vangelo" ? '<h3 class="cci-liturgia-giorno-section-subtitle">In mezzo a voi sta uno che non conoscete.</h3>' : ""}
         <div class="cci-liturgia-giorno-section-content"><p>${text}</p></div>
       </div>`).join("")}
     </main><div class="col-md-4 cci-sidebar-container"></div>`;
@@ -359,13 +361,21 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
       await wait("document.getElementById('messa-faithful-status').textContent.includes('Proposta di preghiera')");
       const publicPrayer = await page.evaluate(`({
-        editorHidden: document.getElementById('messa-faithful-editor').hidden,
+        editorExists: !!document.getElementById('messa-faithful-editor'),
         readonlyHidden: document.getElementById('messa-faithful-readonly').hidden,
-        readonlyText: document.getElementById('messa-faithful-readonly').textContent
+        readonlyText: document.getElementById('messa-faithful-readonly').textContent,
+        speakers: [...document.querySelectorAll('#messa-faithful-readonly .messa-turn-speaker')]
+          .map(item => item.textContent.trim()),
+        assemblyWeight: getComputedStyle(document.querySelector('#messa-faithful-readonly .messa-turn--assembly'))
+          .fontWeight,
+        statusAtEnd: document.querySelector('.messa-prayer').lastElementChild.id === 'messa-faithful-status'
       })`);
-      assert.equal(publicPrayer.editorHidden, true);
+      assert.equal(publicPrayer.editorExists, false);
       assert.equal(publicPrayer.readonlyHidden, false);
       assert.match(publicPrayer.readonlyText, /Ascoltaci, Signore/);
+      assert.deepEqual(publicPrayer.speakers.slice(0, 3), ['C -', 'L -', 'A -']);
+      assert.ok(Number(publicPrayer.assemblyWeight) >= 700);
+      assert.equal(publicPrayer.statusAtEnd, true);
       await page.send("Page.navigate", { url: base + "/area-riservata/" });
       await wait("document.readyState === 'complete' && !!window.ACCESSO");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
@@ -373,8 +383,55 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       await wait("document.readyState === 'complete' && !document.getElementById('messa-content').hidden");
       await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
       await wait("document.getElementById('messa-faithful-status').textContent.includes('Proposta di preghiera')");
-      assert.equal(await page.evaluate("document.getElementById('messa-faithful-editor').hidden"), false);
-      await wait("document.querySelectorAll('.messa-rite-section').length === 9");
+      assert.deepEqual(await page.evaluate(`({
+        editorExists: !!document.getElementById('messa-faithful-editor'),
+        readonlyHidden: document.getElementById('messa-faithful-readonly').hidden,
+        saveButtonExists: !!document.getElementById('messa-faithful-save'),
+        statusAtEnd: document.querySelector('.messa-prayer').lastElementChild.id === 'messa-faithful-status'
+      })`), { editorExists: false, readonlyHidden: false, saveButtonExists: false, statusAtEnd: true });
+      await wait("document.querySelectorAll('.messa-rite-section').length === 8");
+      await wait("document.querySelector('#messa-intro .messa-turn--assembly .messa-turn-speaker')");
+      const participation = await page.evaluate(`(() => ({
+        introSpeakers: [...document.querySelectorAll('#messa-intro .messa-turn-speaker')]
+          .map(item => item.textContent.trim()),
+        assemblyReplies: [...document.querySelectorAll('#messa-intro .messa-turn--assembly')]
+          .map(item => item.textContent),
+        assemblyTag: document.querySelector('#messa-intro .messa-turn--assembly')?.tagName,
+        celebrantLabels: [...document.querySelectorAll('#messa-intro .messa-turn--minister .messa-turn-speaker')]
+          .map(item => item.textContent.trim()),
+        assemblyLabels: [...document.querySelectorAll('#messa-intro .messa-turn--assembly .messa-turn-speaker')]
+          .map(item => item.textContent.trim()),
+        speechHasWrapperSpan: !!document.querySelector('#messa-intro .messa-turn--minister span:not(.messa-turn-speaker)'),
+        assemblyAlign: getComputedStyle(document.querySelector('#messa-intro .messa-turn--assembly')).textAlign,
+        celebrantAlign: getComputedStyle(document.querySelector('#messa-intro .messa-turn--minister')).textAlign,
+        celebrantRoleWeight: getComputedStyle(document.querySelector('#messa-intro .messa-turn-speaker')).fontWeight,
+        statusVisible: getComputedStyle(document.getElementById('messa-liturgy-status')).position !== 'absolute',
+        shortResponseEmphasized: document.querySelector('#messa-intro .messa-turn--response')?.textContent,
+        pause: document.querySelector('#messa-intro .messa-rubric--pause')?.textContent,
+        creedRole: document.querySelector('#messa-creed .messa-turn-speaker')?.textContent.trim(),
+        creedEmphasized: document.querySelector('#messa-creed .messa-turn--assembly')?.classList.contains('messa-turn--response'),
+        guide: !!document.querySelector('.messa-participation-guide'),
+      }))()`);
+      assert.ok(participation.introSpeakers.includes('Celebrante:'));
+      assert.ok(participation.introSpeakers.includes('C -'));
+      assert.ok(participation.introSpeakers.includes('Assemblea:'));
+      assert.ok(participation.introSpeakers.includes('A -'));
+      assert.ok(participation.assemblyReplies.some(text => /A -\s+E con il tuo spirito\./.test(text)));
+      assert.equal(participation.assemblyTag, 'P');
+      assert.equal(participation.celebrantLabels[0], 'Celebrante:');
+      assert.ok(participation.celebrantLabels.slice(1).includes('C -'));
+      assert.equal(participation.assemblyLabels[0], 'Assemblea:');
+      assert.ok(participation.assemblyLabels.slice(1).includes('A -'));
+      assert.equal(participation.speechHasWrapperSpan, false);
+      assert.equal(participation.assemblyAlign, 'right');
+      assert.equal(participation.celebrantAlign, 'left');
+      assert.equal(participation.celebrantRoleWeight, '500');
+      assert.equal(participation.statusVisible, false);
+      assert.match(participation.shortResponseEmphasized, /Amen\./);
+      assert.equal(participation.pause, 'Breve silenzio.');
+      assert.equal(participation.creedRole, 'A -');
+      assert.equal(participation.creedEmphasized, false);
+      assert.equal(participation.guide, false);
 
       const rendered = await page.evaluate(`(() => {
         const content = document.getElementById('messa-content');
@@ -382,8 +439,71 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
           date: document.getElementById('messa-date').textContent,
           text: content.innerText,
           headings: [...content.querySelectorAll('.messa-step > h2')].map(item => item.textContent),
+          psalm: (() => {
+            const article = [...content.querySelectorAll('#messa-word .messa-daily-section')]
+              .find(item => item.querySelector('h3')?.textContent === 'Salmo responsoriale');
+            const paragraph = article?.querySelector('p');
+            return {
+              responses: [...(paragraph?.querySelectorAll('.messa-psalm-response') || [])]
+                .map(item => item.textContent),
+              verses: paragraph?.querySelectorAll('.messa-psalm-verse').length || 0,
+              verseMargin: paragraph?.querySelector('.messa-psalm-verse') &&
+                getComputedStyle(paragraph.querySelector('.messa-psalm-verse')).marginBottom,
+              quoteBlocks: paragraph?.querySelectorAll('blockquote').length || 0,
+              indent: paragraph ? getComputedStyle(paragraph).marginLeft : null,
+            };
+          })(),
+          gospel: (() => {
+            const article = [...content.querySelectorAll('#messa-word .messa-daily-section')]
+              .find(item => item.querySelector('h3')?.textContent === 'Vangelo');
+            return {
+              headings: [...(article?.querySelectorAll('h3') || [])].map(item => item.textContent),
+              theme: article?.querySelector('.messa-reading-theme')?.textContent,
+              source: article?.querySelector('.messa-reading-source')?.textContent,
+              reference: article?.querySelector('.messa-reading-reference')?.textContent,
+              text: article?.querySelector('.messa-reading-body')?.textContent,
+              responseRubrics: [...(article?.querySelectorAll('.messa-reading-acclamation .messa-rubric') || [])]
+                .map(item => item.textContent),
+              responseTurns: [...(article?.querySelectorAll('.messa-reading-acclamation .messa-turn') || [])]
+                .map(item => item.textContent),
+              greeting: [...document.querySelectorAll('#messa-word .messa-reading-acclamation .messa-turn')]
+                .find(item => item.textContent.includes('Dal Vangelo secondo'))?.textContent.trim(),
+            };
+          })(),
+          readingTools: {
+            visible: !document.getElementById('messa-reading-tools').hidden,
+            menuHidden: document.getElementById('messa-reading-menu').hidden,
+          },
+          readingEndings: [...document.querySelectorAll('#messa-word .messa-daily-section')]
+            .filter(article => /^(?:prima|seconda) lettura$/i.test(article.querySelector('h3')?.textContent.trim() || ''))
+            .map(article => ({
+              body: article.querySelector('.messa-reading-body')?.textContent,
+              acclamation: article.querySelector('.messa-reading-acclamation')?.innerText,
+            })),
+          wordText: document.querySelector('#messa-word').innerText,
+          staticAcclamationHeading: [...document.querySelectorAll('#messa-word h3')]
+            .some(item => item.textContent === 'Acclamazioni della Parola'),
+          entranceTitle: document.querySelector('#messa-entrance-antiphon h3')?.textContent,
+          wordHeadings: [...document.querySelectorAll('#messa-word h3')].map(item => item.textContent),
+          collect: (() => {
+            const article = document.querySelector('#messa-collect .messa-daily-section');
+            return {
+              title: article?.querySelector('h3')?.textContent,
+              opening: article?.querySelector('.messa-collect-prayer')?.textContent,
+              openingWhiteSpace: article?.querySelector('.messa-collect-prayer') &&
+                getComputedStyle(article.querySelector('.messa-collect-prayer')).whiteSpace,
+              label: article?.querySelector('.messa-collect-option-label')?.textContent,
+              labelWeight: article?.querySelector('.messa-collect-option-label') &&
+                getComputedStyle(article.querySelector('.messa-collect-option-label')).fontWeight,
+              labelColor: article?.querySelector('.messa-collect-option-label') &&
+                getComputedStyle(article.querySelector('.messa-collect-option-label')).color,
+              alternative: article?.querySelector('.messa-collect-alternative')?.textContent,
+              alternativeWhiteSpace: article?.querySelector('.messa-collect-alternative') &&
+                getComputedStyle(article.querySelector('.messa-collect-alternative')).whiteSpace,
+            };
+          })(),
           order: ['messa-entrance-antiphon','messa-intro','messa-gloria','messa-collect','messa-word',
-            'messa-reading-responses','messa-creed','messa-faithful-heading','messa-offering',
+            'messa-creed','messa-faithful-heading','messa-offering',
             'messa-offering-prayer','messa-preface','messa-eucharistic-prayer','messa-communion-antiphon',
             'messa-communion','messa-after-communion','messa-conclusion-text']
             .map(id => document.getElementById(id).getBoundingClientRect().top),
@@ -396,11 +516,79 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       assert.match(rendered.text, /Antifona della domenica/);
       assert.match(rendered.text, /Preghiera propria della domenica/);
       assert.match(rendered.text, /Lettura della domenica/);
+      assert.equal(rendered.entranceTitle, 'Antifona d’ingresso');
+      assert.equal(rendered.wordHeadings[0], 'Prima lettura');
+      assert.equal(rendered.staticAcclamationHeading, false);
+      assert.deepEqual(rendered.collect, {
+        title: 'Orazione colletta',
+        opening: 'Preghiera propria della domenica.\nPrima frase del versetto.\nSeconda frase del versetto.',
+        openingWhiteSpace: 'pre-line',
+        label: 'Oppure',
+        labelWeight: '400',
+        labelColor: 'rgb(74, 51, 100)',
+        alternative: 'Seconda preghiera.\nPrimo verso alternativo.\nSecondo verso alternativo.',
+        alternativeWhiteSpace: 'pre-line',
+      });
+      assert.deepEqual(rendered.psalm, {
+        responses: ["R. Ritornello del salmo.", "R.", "R."],
+        verses: 2,
+        verseMargin: "12.8px",
+        quoteBlocks: 0,
+        indent: "0px",
+      });
+      assert.deepEqual(rendered.gospel, {
+        headings: ["Vangelo"],
+        theme: "In mezzo a voi sta uno che non conoscete.",
+        source: "Dal Vangelo secondo Giovanni",
+        reference: "Gv 1,1-10",
+        text: "Il testo del Vangelo.",
+        responseRubrics: ["Al termine:", "Seguono l’omelia e un breve silenzio."],
+        responseTurns: ["C - Parola del Signore.", "A - Lode a te, o Cristo."],
+        greeting: "C - Dal Vangelo secondo Giovanni.",
+      });
+      assert.deepEqual(rendered.readingTools, { visible: true, menuHidden: true });
+      await page.evaluate(`document.getElementById('messa-reading-menu-toggle').click()`);
+      assert.equal(await page.evaluate("document.getElementById('messa-reading-menu').hidden"), false);
+      await page.evaluate(`document.getElementById('messa-reading-smaller').click()`);
+      assert.equal(await page.evaluate("getComputedStyle(document.querySelector('.messa-reading-body')).fontSize"), "14.4px");
+      await page.evaluate(`document.getElementById('messa-reading-larger').click()`);
+      assert.equal(await page.evaluate("getComputedStyle(document.querySelector('.messa-reading-body')).fontSize"), "16px");
+      assert.deepEqual(rendered.readingEndings, [
+        {
+          body: "Lettura della domenica.\nPrimo versetto.\nSecondo versetto.",
+          acclamation: "Lettore: Parola di Dio.\n\nA - Rendiamo grazie a Dio.",
+        },
+        {
+          body: "Seconda lettura della domenica.\nPrimo versetto.",
+          acclamation: "Lettore: Parola di Dio.\n\nA - Rendiamo grazie a Dio.",
+        },
+      ]);
+      const acclamationOrder = [
+        "Prima lettura",
+        "Lettore: Parola di Dio.",
+        "A - Rendiamo grazie a Dio.",
+        "Salmo responsoriale",
+        "Seconda lettura",
+        "Lettore: Parola di Dio.",
+        "A - Rendiamo grazie a Dio.",
+        "Acclamazione al Vangelo",
+        "Al Vangelo:",
+        "Il Signore sia con voi.",
+        "Vangelo",
+        "Parola del Signore.",
+        "A - Lode a te, o Cristo.",
+      ];
+      let wordSearchStart = 0;
+      for (const phrase of acclamationOrder) {
+        const index = rendered.wordText.indexOf(phrase, wordSearchStart);
+        assert.notEqual(index, -1, `missing liturgical text in order: ${phrase}`);
+        wordSearchStart = index + phrase.length;
+      }
       assert.match(rendered.text, /Prefazio proprio della domenica/);
       assert.match(rendered.text, /Preghiera dopo la comunione/);
       assert.match(rendered.text, /Padre nostro/);
       assert.match(rendered.text, /Preghiera eucaristica II/);
-      assert.doesNotMatch(rendered.text, /Oppure|PDF|Lezionario|Messa oggi/i);
+      assert.doesNotMatch(rendered.text, /PDF|Lezionario|Messa oggi/i);
       assert.deepEqual(rendered.headings, [
         "Riti di introduzione", "Liturgia della Parola", "Liturgia eucaristica", "Riti di conclusione",
       ]);
@@ -409,17 +597,8 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       assert.equal(rendered.dateControls + rendered.extras, 0);
       assert.deepEqual(rendered.publicLinks, []);
 
-      await page.evaluate(`{
-        document.getElementById('messa-faithful-text').value += '\\nIntenzione condivisa nel test.';
-        document.getElementById('messa-faithful-save').click();
-      }`);
-      await wait("document.getElementById('messa-faithful-status').textContent.includes('salvata e condivisa')");
-      const sharedPrayer = await page.evaluate(`fetch(
-        window.NAS.basePath + '/api/liturgy/prayer?date=${dateKey}',
-        { cache: 'no-store' }
-      ).then(response => response.json())`);
-      assert.match(sharedPrayer.text, /Intenzione condivisa nel test/);
-      assert.equal(sharedPrayer.revision, 1);
+      assert.equal(await page.evaluate("document.querySelector('.messa-prayer').lastElementChild.id"),
+        'messa-faithful-status');
     } finally {
       if (page) await page.stop();
       await app.stop();

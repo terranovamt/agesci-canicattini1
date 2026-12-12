@@ -1,7 +1,4 @@
 .messa-page { min-height: 100vh; background: #f5f3f8; color: #24202b; }
-.messa-page > .reserved-header { position: sticky; top: 0; z-index: 20; }
-.messa-page > .reserved-header nav { display: flex; align-items: center; gap: 12px; }
-.messa-page > .reserved-header nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .messa-page > #messa-content:not([hidden]) {
   display: block;
   width: min(900px, calc(100% - 32px));
@@ -13,45 +10,162 @@
   border-radius: 20px;
   box-shadow: 0 12px 40px rgb(46 31 68 / 8%);
 }
+.messa-content { --messa-font-scale: 1; font-size: calc(16px * var(--messa-font-scale)); }
 .messa-page > #messa-content[hidden] { display: none; }
-.messa-access { width: min(640px, calc(100% - 32px)); margin: 56px auto; padding: 28px; text-align: center; background: #fff; border-radius: 18px; box-shadow: 0 12px 40px rgb(46 31 68 / 8%); }
-.messa-access a { display: block; width: fit-content; margin: 14px auto 0; color: #462678; font-weight: 700; }
+.messa-access:not([hidden]) {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 460px;
+  margin: 0;
+  padding: clamp(36px, 8vh, 80px) 20px;
+  background: radial-gradient(ellipse at 50% 12%, #fff 0, #f8f6fa 52%, #f2eff6 100%);
+}
+.messa-access[hidden] { display: none; }
+.messa-access-card {
+  width: min(600px, 100%);
+  padding: clamp(28px, 6vw, 52px);
+  text-align: center;
+  background: #fff;
+  border: 1px solid #e8e3ee;
+  border-radius: 24px;
+  box-shadow: 0 16px 48px rgb(46 31 68 / 9%);
+}
+.messa-access-mark {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 22px;
+  place-items: center;
+  border-radius: 20px;
+  background: #f0ebf7;
+  color: #462678;
+}
+.messa-access-mark svg { width: 34px; height: 34px; }
+.messa-access-eyebrow {
+  margin: 0 0 10px;
+  color: #69469a;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.messa-access-card h1 {
+  margin: 0;
+  color: #302047;
+  font: 700 clamp(30px, 5vw, 44px)/1.12 Georgia, serif;
+}
+.messa-access-copy {
+  max-width: 42ch;
+  margin: 16px auto 24px;
+  color: #5e5268;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.messa-access-window {
+  max-width: 420px;
+  margin: 0 auto 26px;
+  padding: 15px 18px;
+  border-left: 3px solid #947bb4;
+  border-radius: 0 10px 10px 0;
+  background: #f8f6fa;
+  text-align: left;
+}
+.messa-access-window span {
+  color: #69469a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.messa-access-window p { margin: 3px 0 0; color: #392653; font-weight: 650; }
+.messa-access-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #462678;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color .18s ease, transform .18s ease;
+}
+.messa-access-link:hover { transform: translateY(-1px); background: #302047; }
+.messa-access-link:focus-visible { outline: 3px solid #b69bcf; outline-offset: 3px; }
 .messa-heading { margin: 0 auto 26px; text-align: center; }
 .messa-heading .eyebrow { justify-content: center; color: #69469a; }
 .messa-heading h1 { margin: 0; color: #302047; font: 700 clamp(38px, 8vw, 60px)/1.08 Georgia, serif; }
-.messa-date { margin: 12px 0 0; color: #5e5268; font-size: clamp(17px, 3vw, 21px); text-transform: capitalize; }
-.messa-status { margin: 12px 0; color: #574c60; font-size: 14px; }
-.messa-attribution { margin: 0 0 24px; color: #716779; font-size: 12px; text-align: center; }
+.messa-date { margin: 12px 0 0; color: #5e5268; font-size: calc(clamp(17px, 3vw, 21px) * var(--messa-font-scale)); text-transform: capitalize; }
+.messa-status { margin: 12px 0; color: #574c60; font-size: calc(14px * var(--messa-font-scale)); }
+.messa-status--quiet { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.messa-attribution { margin: 0 0 24px; color: #716779; font-size: calc(12px * var(--messa-font-scale)); text-align: center; }
 .messa-step { position: relative; margin: 0; padding: 28px 0 32px; border-top: 1px solid #e8e3ee; }
-.messa-step-number { margin: 0 0 5px; color: #947bb4; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
-.messa-step > h2 { margin: 0 0 18px; color: #392653; font: 700 clamp(23px, 4vw, 30px)/1.2 Georgia, serif; }
+.messa-step-number { margin: 0 0 5px; color: #947bb4; font-size: calc(12px * var(--messa-font-scale)); font-weight: 800; letter-spacing: .14em; }
+.messa-step > h2 { margin: 0 0 18px; color: #392653; font-family: Georgia, serif; font-size: calc(clamp(23px, 4vw, 30px) * var(--messa-font-scale)); font-weight: 700; line-height: 1.2; }
 .messa-text, .messa-readings { line-height: 1.72; }
+.messa-rite-section h3 { margin: 0 0 9px; color: #4a3364; font-size: calc(18px * var(--messa-font-scale)); }
+.messa-rite-text { display: block; }
+.messa-turn { margin: 0 0 12px; line-height: 1.58; white-space: pre-line; }
+.messa-turn--minister, .messa-turn--reader { text-align: left; }
+.messa-turn--assembly { text-align: right; }
+.messa-turn-speaker { color: #756a7d; font-size: calc(12px * var(--messa-font-scale)); font-weight: 500; letter-spacing: .025em; }
+.messa-turn--assembly .messa-turn-speaker { color: #462678; }
+.messa-turn--reader .messa-turn-speaker { color: #69469a; }
+.messa-turn--response { color: #302047; font-weight: 700; }
+.messa-rubric { margin: 2px 0 8px; color: #756a7d; font-size: calc(13px * var(--messa-font-scale)); font-style: italic; line-height: 1.5; }
+.messa-rubric--pause { color: #756a7d; }
 .messa-text > p, .messa-daily-text > p, .messa-daily-opening > p { margin: 0 0 12px; white-space: pre-line; }
 .messa-text > p:last-child, .messa-daily-text > p:last-child, .messa-daily-opening > p:last-child { margin-bottom: 0; }
 .messa-text strong, .messa-daily-text h3, .messa-daily-opening h3 { color: #4a3364; }
-.messa-text h3, .messa-daily-text h3, .messa-daily-opening h3 { margin: 22px 0 8px; font-size: 17px; }
+.messa-text h3, .messa-daily-text h3, .messa-daily-opening h3 { margin: 22px 0 8px; font-size: calc(17px * var(--messa-font-scale)); }
 .messa-text h3:first-child, .messa-daily-text h3:first-child, .messa-daily-opening h3:first-child { margin-top: 0; }
 .messa-daily-opening, .messa-daily-text { margin: 20px 0 0; padding: 18px 20px; border-left: 3px solid #b69bcf; background: #f8f6fa; }
 .messa-daily-opening { margin: 0 0 24px; }
+.messa-daily-text .messa-collect-option-label { margin: 2px 0 8px; color: #4a3364; font-weight: 400; }
+.messa-daily-text .messa-collect-alternative { margin-top: 0; }
 .messa-readings > article { padding: 16px 0; border-bottom: 1px solid #eeeaf2; }
 .messa-readings > article:last-child { border-bottom: 0; }
-.messa-readings h3 { margin: 0 0 8px; color: #4a3364; font-size: 17px; }
-.messa-readings .messa-subtitle { margin: -4px 0 10px; color: #756a7d; font-size: 14px; font-style: italic; }
+.messa-readings h3 { margin: 0 0 6px; color: #4a3364; font-size: calc(17px * var(--messa-font-scale)); }
+.messa-readings .messa-reading-theme { margin: 0 0 8px; color: #574267; font-size: calc(15px * var(--messa-font-scale)); font-weight: 650; }
+.messa-readings .messa-reading-source { margin: 0 0 2px; color: #756a7d; font-size: calc(13px * var(--messa-font-scale)); font-style: italic; }
+.messa-readings .messa-reading-reference { margin: 0 0 10px; color: #69469a; font-size: calc(12px * var(--messa-font-scale)); font-weight: 700; }
 .messa-readings p { margin: 0; line-height: 1.75; white-space: pre-line; }
-.messa-prayer { margin-top: 26px; padding: 20px; background: #f8f6fa; border-radius: 14px; }
-.messa-prayer h3 { margin: 0 0 12px; color: #392653; font: 700 22px/1.2 Georgia, serif; }
+.messa-daily-section p { white-space: pre-line; }
+.messa-readings .messa-reading-body { color: #24202b; }
+.messa-psalm-refrain, .messa-psalm-verse { display: block; }
+.messa-psalm-refrain { margin-bottom: .35em; }
+.messa-psalm-verse { margin-bottom: .8em; }
+.messa-psalm-verse:last-child { margin-bottom: 0; }
+.messa-readings .messa-psalm-response { color: #392653; font-weight: 750; }
+.messa-reading-acclamation { margin-top: 14px; }
+.messa-prayer { margin-top: 26px; padding: 0; background: transparent; border-radius: 0; }
+.messa-prayer h3 { margin: 0 0 9px; color: #4a3364; font-size: calc(18px * var(--messa-font-scale)); }
 .messa-faithful-readonly { line-height: 1.65; white-space: pre-line; }
-.messa-prayer label { display: block; margin-bottom: 8px; color: #5e5268; font-size: 13px; font-weight: 700; }
-.messa-prayer textarea { display: block; width: 100%; min-height: 190px; padding: 12px; resize: vertical; color: inherit; background: #fff; border: 1px solid #d8d0e0; border-radius: 8px; font: inherit; line-height: 1.6; }
-.messa-prayer .button { margin-top: 12px; }
-.messa-prayer .messa-status { min-height: 1.5em; margin-bottom: 0; }
+.messa-faithful-note { margin: 0 0 12px; }
+.messa-prayer .messa-status { min-height: 1.5em; margin: 12px 0 0; }
 .messa-conclusion { padding-bottom: 4px; }
+.messa-reading-tools[hidden], .messa-reading-menu[hidden] { display: none; }
+.messa-reading-tools { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 20; display: grid; justify-items: end; gap: 10px; }
+.messa-reading-menu { display: flex; gap: 10px; padding: 8px; border: 1px solid #e8e3ee; border-radius: 999px; background: #fff; box-shadow: 0 6px 24px rgb(46 31 68 / 18%); }
+.messa-reading-menu-toggle, .messa-reading-size { display: grid; width: 48px; height: 48px; padding: 0; place-items: center; border: 1px solid #e1d9e9; border-radius: 50%; background: #fff; color: #392653; cursor: pointer; box-shadow: 0 4px 16px rgb(46 31 68 / 14%); }
+.messa-reading-menu-toggle { border-color: #462678; background: #462678; color: #fff; }
+.messa-reading-menu-toggle svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.messa-reading-size { font-family: Georgia, serif; font-weight: 700; }
+.messa-reading-size--small { font-size: 20px; }
+.messa-reading-size--large { font-size: 27px; }
+.messa-reading-menu-toggle:hover, .messa-reading-size:hover:not(:disabled) { background: #f0ebf7; color: #302047; }
+.messa-reading-menu-toggle:hover { background: #302047; color: #fff; }
+.messa-reading-size:disabled { opacity: .45; cursor: not-allowed; }
+.messa-reading-menu-toggle:focus-visible, .messa-reading-size:focus-visible { outline: 3px solid #b69bcf; outline-offset: 3px; }
 @media (max-width: 600px) {
   .messa-page > #messa-content:not([hidden]) { width: calc(100% - 20px); margin: 14px auto 28px; padding: 22px 18px; border-radius: 14px; }
-  .messa-page > .reserved-header { padding: 10px 12px; }
-  .messa-page > .reserved-header .brand { min-width: 0; padding: 4px; }
-  .messa-page > .reserved-header nav a { min-height: 40px; font-size: 12px; }
+  .messa-access:not([hidden]) { min-height: 420px; padding: 28px 16px; }
+  .messa-access-card { padding: 28px 22px; border-radius: 18px; }
   .messa-step { padding: 22px 0 26px; }
-  .messa-daily-opening, .messa-daily-text, .messa-prayer { padding: 15px; }
-  .messa-prayer textarea { min-height: 220px; }
+  .messa-daily-opening, .messa-daily-text { padding: 15px; }
 }
