@@ -198,8 +198,9 @@ anch'essi assenti.
 Il tipo **Messa** registra solo presenze e orari di inizio/fine, senza quote,
 programma o cose da fare. Le attività di tipo riunione intitolate esattamente
 «Messa» vengono convertite al primo avvio del server, mantenendo presenze e
-dettagli storici. Ogni salvataggio mostra prima un riepilogo completo e richiede
-conferma. La guida è raggiungibile direttamente da `/messa` e mostra sempre
+dettagli storici. La creazione mostra il riepilogo completo; le modifiche a
+un'attività esistente mostrano solo le differenze dalla versione salvata e
+richiedono conferma. La guida è raggiungibile direttamente da `/messa` e mostra sempre
 la domenica futura più vicina: è pubblica dal sabato alle 17:00 fino a domenica
 a mezzanotte, ora italiana; l'amministratore può aprirla in ogni momento. Il
 collegamento compare in home soltanto durante la finestra pubblica o per

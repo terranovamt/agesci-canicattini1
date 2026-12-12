@@ -47,6 +47,7 @@ test("LC tournament percentages normalize by category and sestiglia membership",
   assert.equal(rossi.values.punctuality, 100);
   assert.equal(rossi.values.loyalty, 100);
   assert.equal(categories.length, 8);
+  assert.equal(Object.hasOwn(bianchi.values, "total"), false);
 });
 
 test("unrecorded tournament scores are excluded instead of silently counting as zero", () => {
@@ -60,14 +61,13 @@ test("unrecorded tournament scores are excluded instead of silently counting as 
   assert.equal(result[0].values.presence, 50);
   assert.equal(result[0].values.punctuality, null);
   assert.equal(result[0].values.loyalty, null);
-  assert.equal(result[0].values.total, 50);
+  assert.equal(Object.hasOwn(result[0].values, "total"), false);
 });
 
-test("style and behavior are separate categories but retain one shared total weight", () => {
+test("style and behavior remain separate, independently ranked categories", () => {
   const result = standings([
     { personId: 1, unit: "Lupi", style: 5, behavior: null, loyalty: 5 },
   ], [{ personId: 1, status: "presente" }], []);
   assert.equal(result[0].values.style, 100);
   assert.equal(result[0].values.behavior, null);
-  assert.equal(result[0].values.total, 100);
 });

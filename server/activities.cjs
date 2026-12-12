@@ -87,11 +87,33 @@ function tournament(value, eligible, attendance, existing) {
   });
   return { members, presentations };
 }
-function createActivities(db, people) {
+function createActivities(db, people, audit) {
   db.exec(`CREATE TABLE IF NOT EXISTS activities (
     id INTEGER PRIMARY KEY, category TEXT NOT NULL, branch TEXT NOT NULL,
     data TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS activity_locks (
+    category TEXT NOT NULL, activity_id INTEGER NOT NULL, session_id TEXT NOT NULL,
+    person_id INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+    PRIMARY KEY(category,activity_id)
+  )`);
+  const lockDuration = 45000;
+  const liveDrafts = new Map();
+  const liveWatchers = new Map();
+  const keyOf = (category, id) => `${category}/${id}`;
+  const publish = (category, id, type, value) => {
+    const key = keyOf(category, id);
+    for (const watcher of liveWatchers.get(key) || [])
+      watcher.write(`event: ${type}\ndata: ${JSON.stringify(value)}\n\n`);
+  };
+  const finishLock = (category, id, reason, finalDraft) => {
+    const key = keyOf(category, id);
+    if (finalDraft) publish(category, id, "snapshot", finalDraft);
+    publish(category, id, "ended", { reason });
+    for (const watcher of liveWatchers.get(key) || []) watcher.end();
+    liveWatchers.delete(key);
+    liveDrafts.delete(key);
+  };
   const migrateMass = db.prepare("UPDATE activities SET data=?,revision=revision+1 WHERE id=? AND revision=?");
   for (const row of db.prepare("SELECT id,data,revision FROM activities WHERE category='events'").all()) {
     const data = JSON.parse(row.data);
@@ -185,6 +207,100 @@ function createActivities(db, people) {
         if (!current.admin && branch !== current.serviceBranch) fail(403, "Attivita fuori dalla tua branca");
       };
       const current = user();
+      const liveMatch = /^\/api\/activities\/(live|watch)\/(events|paths)\/([1-9]\d*)$/.exec(route);
+      if (liveMatch) {
+        const [, mode, category, rawId] = liveMatch, id = Number(rawId), session = sessionId(request), now = Date.now();
+        const row = db.prepare("SELECT * FROM activities WHERE id=? AND category=?").get(id, category);
+        if (!row) fail(404, "Attivita non trovata");
+        access(row.branch);
+        const lock = db.prepare(`SELECT l.*,p.name AS editor_name FROM activity_locks l
+          JOIN people p ON p.id=l.person_id WHERE l.category=? AND l.activity_id=?`).get(category, id);
+        if (!lock || lock.expires_at <= now) {
+          if (lock) {
+            finishLock(category, id, "Il blocco di modifica e' scaduto.");
+            db.prepare("DELETE FROM activity_locks WHERE category=? AND activity_id=? AND expires_at<=?")
+              .run(category, id, now);
+          }
+          fail(404, "Nessuna modifica live disponibile");
+        }
+        if (mode === "live" && request.method === "GET") {
+          send(response, 200, {
+            editorName: lock.editor_name,
+            draft: liveDrafts.get(keyOf(category, id)) || record(row),
+          });
+          return true;
+        }
+        if (mode === "live" && request.method === "POST") {
+          if (lock.session_id !== session) fail(403, "Solo chi possiede il blocco puo' pubblicare la bozza");
+          const value = await body(request, 128000);
+          if (!object(value) || !object(value.draft) || Buffer.byteLength(JSON.stringify(value.draft)) > 120000)
+            fail(400, "Bozza live non valida");
+          const draft = { ...value.draft, id, branch: row.branch };
+          liveDrafts.set(keyOf(category, id), draft);
+          publish(category, id, "snapshot", draft);
+          send(response, 200, { ok: true });
+          return true;
+        }
+        if (mode === "watch" && request.method === "GET") {
+          if (liveWatchers.get(keyOf(category, id))?.size >= 100) fail(503, "Troppi osservatori per questa modifica");
+          response.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-store, no-transform",
+            "X-Accel-Buffering": "no",
+          });
+          response.write(`retry: 3000\nevent: snapshot\ndata: ${JSON.stringify(
+            liveDrafts.get(keyOf(category, id)) || record(row),
+          )}\n\n`);
+          const key = keyOf(category, id);
+          if (!liveWatchers.has(key)) liveWatchers.set(key, new Set());
+          liveWatchers.get(key).add(response);
+          response.on("close", () => {
+            const watchers = liveWatchers.get(key);
+            watchers?.delete(response);
+            if (!watchers?.size) liveWatchers.delete(key);
+          });
+          return true;
+        }
+        fail(405, "Metodo non consentito");
+      }
+      const lockMatch = /^\/api\/activities\/locks\/(events|paths)\/([1-9]\d*)$/.exec(route);
+      if (lockMatch) {
+        const category = lockMatch[1], id = Number(lockMatch[2]), session = sessionId(request), now = Date.now();
+        const row = db.prepare("SELECT * FROM activities WHERE id=? AND category=?").get(id, category);
+        if (!row) fail(404, "Attivita non trovata");
+        access(row.branch);
+        const lock = db.prepare("SELECT * FROM activity_locks WHERE category=? AND activity_id=?").get(category, id);
+        if (request.method === "POST") {
+          if (lock && lock.expires_at > now && lock.session_id !== session) {
+            const holder = db.prepare("SELECT name FROM people WHERE id=?").get(lock.person_id)?.name || "Un altro utente";
+            fail(409, `${holder} sta modificando questo elemento. Riprova quando ha terminato.`);
+          }
+          if (lock && lock.expires_at <= now) finishLock(category, id, "Il blocco di modifica e' scaduto.");
+          const expiresAt = now + lockDuration;
+          db.prepare(`INSERT INTO activity_locks(category,activity_id,session_id,person_id,expires_at)
+            VALUES(?,?,?,?,?) ON CONFLICT(category,activity_id) DO UPDATE SET
+            session_id=excluded.session_id,person_id=excluded.person_id,expires_at=excluded.expires_at`)
+            .run(category, id, session, current.actorId || current.id, expiresAt);
+          send(response, 200, { expiresAt });
+          return true;
+        }
+        if (request.method === "PUT") {
+          const result = db.prepare(`UPDATE activity_locks SET expires_at=?
+            WHERE category=? AND activity_id=? AND session_id=? AND expires_at>?`)
+            .run(now + lockDuration, category, id, session, now);
+          if (!result.changes) fail(409, "Il blocco di modifica e' scaduto. Ricarica prima di salvare.");
+          send(response, 200, { expiresAt: now + lockDuration });
+          return true;
+        }
+        if (request.method === "DELETE") {
+          const result = db.prepare("DELETE FROM activity_locks WHERE category=? AND activity_id=? AND session_id=?")
+            .run(category, id, session);
+          if (result.changes) finishLock(category, id, "La modifica e' stata chiusa.");
+          send(response, 200, { released: true });
+          return true;
+        }
+        fail(405, "Metodo non consentito");
+      }
       const history = /^\/api\/activities\/members\/([1-9]\d*)$/.exec(route);
       if (history && request.method === "GET") {
         const personId = Number(history[1]);
@@ -222,9 +338,18 @@ function createActivities(db, people) {
         const row = db.prepare("SELECT * FROM activities WHERE id=? AND category='paths'").get(id);
         if (!row) fail(404, "Percorso non trovato");
         access(row.branch);
+        const lock = db.prepare("SELECT session_id,expires_at FROM activity_locks WHERE category='paths' AND activity_id=?").get(id);
+        if (!lock || lock.session_id !== sessionId(request) || lock.expires_at <= Date.now())
+          fail(409, "Blocca il percorso prima di eliminarlo");
         if (!object(value) || value.revision !== row.revision) fail(409, "Dati modificati: ricarica prima di eliminare");
         const result = db.prepare("DELETE FROM activities WHERE id=? AND category='paths' AND revision=?").run(id, row.revision);
         if (!result.changes) fail(409, "Dati modificati: ricarica prima di eliminare");
+        finishLock("paths", id, "Il percorso e' stato eliminato.");
+        db.prepare("DELETE FROM activity_locks WHERE category='paths' AND activity_id=?").run(id);
+        const deleted = JSON.parse(row.data);
+        audit?.record(current, "activity.delete", `paths/${id}`, {
+          branch: row.branch, title: deleted.title, changedFields: Object.keys(deleted),
+        });
         send(response, 200, { id });
         return true;
       }
@@ -233,9 +358,11 @@ function createActivities(db, people) {
       const value = await body(request, 128000);
       if (!object(value)) fail(400, "Dati attivita non validi");
       let existing;
+      let previousData;
       if (id) {
         const row = db.prepare("SELECT * FROM activities WHERE id=? AND category=?").get(id, category);
         if (!row) fail(404, "Attivita non trovata");
+        previousData = JSON.parse(row.data);
         existing = record(row);
       }
       if (category === "events" && existing?.kind === "messa" && value.kind !== "messa")
@@ -244,6 +371,12 @@ function createActivities(db, people) {
       access(branch);
       if (existing && (value.revision !== existing.revision || value.branch !== branch))
         fail(409, "Dati modificati: ricarica prima di salvare");
+      if (existing) {
+        const lock = db.prepare("SELECT session_id,expires_at FROM activity_locks WHERE category=? AND activity_id=?")
+          .get(category, id);
+        if (!lock || lock.session_id !== sessionId(request) || lock.expires_at <= Date.now())
+          fail(409, "Blocca l'attivita prima di salvarla");
+      }
       let data;
       if (category === "events") {
         if (!kinds[branch].includes(value.kind)) fail(400, "Tipo di attivita non previsto per la branca");
@@ -377,8 +510,82 @@ function createActivities(db, people) {
         const result = db.prepare("INSERT INTO activities(category,branch,data) VALUES(?,?,?)").run(category, branch, JSON.stringify(data));
         existing = { id: Number(result.lastInsertRowid) };
       }
-      send(response, 200, record(db.prepare("SELECT * FROM activities WHERE id=?").get(existing.id)));
+      const changedFields = previousData
+        ? Object.keys({ ...previousData, ...data })
+          .filter(key => JSON.stringify(previousData[key]) !== JSON.stringify(data[key]))
+        : Object.keys(data);
+      const describeValue = (key, value) => {
+        if (value === undefined || value === null || value === "") return "—";
+        if (key === "feeCents" && Number.isInteger(value)) return `${(value / 100).toFixed(2)} €`;
+        if (typeof value === "boolean") return value ? "si" : "no";
+        if (typeof value === "string" || typeof value === "number") return String(value).slice(0, 180);
+        if (Array.isArray(value)) {
+          const label = { attendance: "presenze", program: "momenti", tasks: "voci",
+            materials: "voci", shopping: "voci", steps: "tappe" }[key] || "elementi";
+          return `${value.length} ${label}`;
+        }
+        return "aggiornato";
+      };
+      const itemValue = (field, item) => {
+        if (item === undefined) return "rimosso";
+        if (field === "tasks" || field === "steps")
+          return `${item.done ? "Completata" : "Da fare"} · ${item.title}`;
+        if (field === "program")
+          return `${item.date || ""}${item.time ? " " + item.time : ""} · ${item.title}`;
+        if (field === "materials")
+          return `${item.title}${item.quantity != null ? ` · ${item.quantity} ${item.unit || ""}` : ""}${item.shopping ? " · da comprare" : ""}`;
+        if (field === "shopping") return `${item.title}${item.quantity ? " · " + item.quantity : ""}`;
+        return describeValue(field, item);
+      };
+      const attendanceValue = person => {
+        if (!person) return "rimosso";
+        const name = roster().find(member => member.id === person.personId)?.name || `Socio ${person.personId}`;
+        return `${name}: ${person.status || "assente"} · versato ${describeValue("feeCents", person.paidCents || 0)}`;
+      };
+      const changes = [];
+      for (const field of changedFields) {
+        const before = previousData?.[field], after = data[field];
+        if (field === "attendance") {
+          const previousById = new Map((before || []).map(person => [person.personId, person]));
+          const nextById = new Map((after || []).map(person => [person.personId, person]));
+          for (const personId of new Set([...previousById.keys(), ...nextById.keys()])) {
+            const previous = previousById.get(personId), next = nextById.get(personId);
+            if (JSON.stringify(previous) !== JSON.stringify(next))
+              changes.push({ field, before: attendanceValue(previous), after: attendanceValue(next) });
+            if (changes.length >= 50) break;
+          }
+        } else if (Array.isArray(before) || Array.isArray(after)) {
+          const oldItems = before || [], newItems = after || [];
+          for (let index = 0; index < Math.max(oldItems.length, newItems.length); index++) {
+            if (JSON.stringify(oldItems[index]) !== JSON.stringify(newItems[index]))
+              changes.push({ field, before: itemValue(field, oldItems[index]), after: itemValue(field, newItems[index]) });
+            if (changes.length >= 50) break;
+          }
+        } else {
+          changes.push({ field, before: describeValue(field, before), after: describeValue(field, after) });
+        }
+        if (changes.length >= 50) break;
+      }
+      audit?.record(current, existing?.id && id ? "activity.update" : "activity.create",
+        `${category}/${existing.id}`, { branch, title: data.title || data.memberName || "", changedFields, changes });
+      const saved = record(db.prepare("SELECT * FROM activities WHERE id=?").get(existing.id));
+      if (id) {
+        finishLock(category, id, "Le modifiche sono state salvate.", saved);
+        db.prepare("DELETE FROM activity_locks WHERE category=? AND activity_id=? AND session_id=?")
+          .run(category, id, sessionId(request));
+      }
+      send(response, 200, saved);
       return true;
+    },
+    cleanup(now = Date.now()) {
+      const expired = db.prepare("SELECT category,activity_id FROM activity_locks WHERE expires_at<=?").all(now);
+      for (const lock of expired) {
+        finishLock(lock.category, lock.activity_id, "Il blocco di modifica e' scaduto.");
+        db.prepare("DELETE FROM activity_locks WHERE category=? AND activity_id=? AND expires_at<=?")
+          .run(lock.category, lock.activity_id, now);
+      }
+      for (const watchers of liveWatchers.values())
+        for (const response of watchers) response.write(": heartbeat\n\n");
     },
   };
 }

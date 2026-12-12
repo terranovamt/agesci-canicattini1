@@ -565,16 +565,24 @@
     $('member-paths-status').textContent = 'Salvataggio…';
     $('member-paths-list').querySelectorAll('input, button').forEach(control => { control.disabled = true; });
     let feedback = 'Salvato.';
+    let locked = false;
     try {
+      await A.request('activities/locks/paths/' + path.id, 'POST');
+      locked = true;
       const saved = await A.request('activities/paths/' + path.id, 'PATCH', {
         kind: path.kind, personId: path.personId, title: path.title,
         steps: changes.steps || path.steps, closed: changes.closed ?? path.closed,
         branch: path.branch, revision: path.revision,
       });
+      locked = false;
       memberPaths = memberPaths.map(item => item.id === saved.id ? saved : item);
     } catch (error) {
       feedback = 'Modifica non salvata: ' + error.message;
     } finally {
+      if (locked) {
+        try { await A.request('activities/locks/paths/' + path.id, 'DELETE'); }
+        catch (error) { feedback += ' Blocco non rilasciato: ' + error.message; }
+      }
       memberPathSaving = false;
       if (editing?.id === member.id) drawMemberPaths(member, feedback);
     }

@@ -31,9 +31,26 @@
         <label>Branca<select id="activities-branch"></select></label>
       </div>
       <nav class="section-nav" data-section-nav aria-label="Gestione attività" hidden>
-        <button type="button" data-section-target="events-panel">Attività</button>
-        <button id="paths-tab" type="button" data-section-target="paths-panel">Percorsi</button>
-        <button id="tournament-tab" type="button" data-section-target="tournament-panel" hidden>Torneo sestiglie</button>
+        <button type="button" data-section-target="events-panel">
+          <svg class="section-tab-icon" aria-hidden="true" viewBox="0 0 24 24">
+            <rect x="3.5" y="5" width="17" height="16" rx="2"></rect>
+            <path d="M7.5 3v4M16.5 3v4M3.5 10h17M8 14h3M8 17h6"></path>
+          </svg>
+          <span>Attività</span>
+        </button>
+        <button id="paths-tab" type="button" data-section-target="paths-panel">
+          <svg class="section-tab-icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"></path>
+            <path d="M9 3v15M15 6v15m-4-7 2 2-2 2"></path>
+          </svg>
+          <span>Percorsi</span>
+        </button>
+        <button id="tournament-tab" type="button" data-section-target="tournament-panel" hidden>
+          <svg class="section-tab-icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M8 4h8l1 5a5 5 0 0 1-10 0l1-5ZM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 14v4M8 21h8M9 18h6"></path>
+          </svg>
+          <span>Torneo sestiglie</span>
+        </button>
       </nav>
       <section id="events-panel" data-section-panel>
         <div class="members-heading"><h2>Incontri di branca</h2><div class="activity-create-actions">
@@ -51,13 +68,19 @@
           <a id="paths-all-back" class="button button-secondary" href="attivita.html#paths-panel">← Tutti i percorsi</a>
           <a id="paths-member-back" class="button button-secondary" hidden>Scheda personale →</a>
         </div>
-        <details id="paths-filter-disclosure" class="path-filter-disclosure">
-          <summary class="path-filter-toggle">
+        <div id="paths-filter-disclosure" class="path-filter-disclosure">
+          <button id="paths-filter-toggle" class="path-filter-toggle" type="button"
+            aria-controls="paths-filter-panel" aria-expanded="false" aria-label="Mostra i filtri percorsi">
+            <svg class="path-filter-icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 5h18l-7 8v5l-4 3v-8L3 5z"></path>
+            </svg>
             <span>Filtri percorsi</span>
             <span id="paths-filter-count" class="path-filter-count" hidden></span>
-          </summary>
-          <div id="paths-filters" class="path-filters" role="group" aria-label="Filtra percorsi"></div>
-        </details>
+          </button>
+          <div id="paths-filter-panel" class="path-filter-panel" hidden>
+            <div id="paths-filters" class="path-filters" role="group" aria-label="Filtra percorsi"></div>
+          </div>
+        </div>
         <div id="paths-members" class="activities-grid"></div>
         <p id="paths-hint" class="members-note" hidden></p>
         <div id="paths-list" class="activities-grid"></div>
@@ -67,8 +90,9 @@
         </div>
       </section>
       <section id="tournament-panel" data-section-panel hidden>
-        <div class="members-heading"><h2>Torneo delle sestiglie</h2></div>
-        <div id="tournament-rankings" class="tournament-rankings" role="region" aria-label="Classifica completa, scorribile orizzontalmente" tabindex="0"></div>
+        <div class="members-heading"><h2>Classifica per argomento</h2></div>
+        <p class="members-note">Tutte le categorie sono mostrate insieme, dal punteggio più alto al più basso.</p>
+        <div id="tournament-rankings" class="tournament-rankings" role="region" aria-label="Tutte le classifiche per categoria"></div>
         <h3>Riunioni e punteggi</h3>
         <div id="tournament-events"></div>
       </section>
@@ -95,7 +119,11 @@
         <p id="event-live-clock" class="eyebrow"></p>
         <h3 id="event-live-heading">Cosa facciamo adesso</h3>
         <div id="event-live-moment" aria-live="polite"></div>
-        <button id="event-live-attendance" class="button button-secondary" type="button">Prendi le presenze</button>
+        <section id="event-live-materials" class="event-live-materials" aria-labelledby="event-live-materials-heading" hidden>
+          <h4 id="event-live-materials-heading">Materiali da preparare</h4>
+          <div id="event-live-material-list" class="event-live-material-list"></div>
+        </section>
+        <button id="event-live-attendance" class="button button-primary" type="button">Prendi le presenze</button>
       </section>
       <div id="event-program-view" data-event-panel="programma">
       <p id="event-context" class="members-note"></p>
@@ -165,26 +193,33 @@
       <section id="event-people-view" data-event-panel="persone" aria-labelledby="event-people-heading">
       <h3 id="event-people-heading">Presenze</h3>
       <div class="event-people-totals">
-        <p id="event-attendance-count" class="members-note" role="status"></p>
+        <div class="event-people-toolbar">
+          <p id="event-attendance-count" class="members-note" role="status"></p>
+          <button id="event-filters-toggle" class="button button-secondary" type="button"
+            aria-controls="event-filters-panel" aria-expanded="false" aria-label="Mostra i filtri soci">
+            <svg class="event-filter-icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 5h18l-7 8v5l-4 3v-8L3 5z"></path>
+            </svg>
+            <span>Filtri</span>
+          </button>
+        </div>
+        <div id="event-filters-panel" class="event-filter-panel" hidden>
+          <label id="event-search-label">Cerca socio<input id="event-member-search" type="search" placeholder="Nome del socio"></label>
+          <div id="event-filters" class="event-filter-buttons" role="group" aria-label="Filtra soci">
+            <button type="button" data-member-filter="" aria-pressed="true">Tutti</button>
+            <button type="button" data-member-filter="presente" aria-pressed="false">Presenti</button>
+            <button type="button" data-member-filter="unpaid" aria-pressed="false">Quote da completare</button>
+            <button type="button" data-member-filter="paid" aria-pressed="false">Con versamenti</button>
+          </div>
+        </div>
         <div id="event-totals" class="activity-totals" role="status" aria-live="polite"></div>
       </div>
-      <label id="event-search-label">Cerca socio<input id="event-member-search" type="search" placeholder="Nome del socio"></label>
-      <details id="event-filters" class="event-filters">
-        <summary>Filtra soci</summary>
-        <div class="members-form-grid">
-          <label>Mostra<select id="event-member-filter">
-            <option value="">Tutti i soci</option><option value="presente">Presenti</option>
-            <option value="unpaid">Quote da completare</option><option value="paid">Con versamenti</option>
-          </select></label>
-        </div>
-      </details>
       <div id="event-attendance" class="activities-attendance"></div>
       </section>
-      <details id="event-tournament" class="event-editor-section event-view-tournament" hidden>
-        <summary>Valutazioni</summary>
+      <section id="event-tournament" class="event-editor-section event-view-tournament" hidden>
         <p class="members-note">0–5 · vuoto = non valutato</p>
-        <div id="tournament-members" class="tournament-judging" tabindex="0" role="region" aria-label="Griglia valutazioni, scorribile orizzontalmente"></div>
-      </details>
+        <div id="tournament-members" class="tournament-judging" tabindex="0" role="region" aria-label="Valutazioni del torneo per sestiglia e componente"></div>
+      </section>
       <p id="event-error" role="alert"></p>
       </div>
       <div class="members-dialog-actions event-save-bar">
@@ -221,6 +256,17 @@
       <p id="path-error" role="alert"></p>
       <div class="members-dialog-actions"><button type="submit" class="button button-primary">Salva percorso</button><button id="delete-path" type="button" class="button button-secondary path-delete" hidden>Elimina percorso</button></div>
     </form>
+  </dialog>
+  <dialog id="activity-watch-dialog" class="members-dialog activity-watch-dialog"
+    aria-labelledby="activity-watch-heading">
+    <div>
+      <div class="members-dialog-heading">
+        <div><h2 id="activity-watch-heading">Attività in modifica</h2><p id="activity-watch-owner" class="members-note"></p></div>
+        <button id="activity-watch-close" class="button button-secondary" type="button">Chiudi</button>
+      </div>
+      <p id="activity-watch-status" class="activity-watch-status" role="status" aria-live="polite"></p>
+      <div id="activity-watch-content" class="activity-watch-content"></div>
+    </div>
   </dialog>
   <!-- include:footer {"top":"reserved-content"} -->
   <script src="../config/site.js" defer></script>

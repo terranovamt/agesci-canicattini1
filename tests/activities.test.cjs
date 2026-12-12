@@ -13,17 +13,27 @@ async function start(dataDir) {
     publicOrigin: "http://localhost", secureCookie: false });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   let cookie = "";
-  const request = async (route, method = "GET", data, expected = 200) => {
+  const rawRequest = async (route, method = "GET", data, cookieValue = cookie) => {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${route}`, {
-      method, headers: { Cookie: cookie, Origin: "http://localhost", "Content-Type": "application/json" },
+      method, headers: { Cookie: cookieValue, Origin: "http://localhost", "Content-Type": "application/json" },
       body: data === undefined ? undefined : JSON.stringify(data),
     });
     const content = await response.text();
-    assert.equal(response.status, expected, route + ": " + content);
-    if (response.headers.get("set-cookie")) cookie = response.headers.get("set-cookie").split(";")[0];
-    return expected < 300 ? JSON.parse(content) : content;
+    return { status: response.status, content, setCookie: response.headers.get("set-cookie") };
   };
-  return { request, close: async () => { server.stop(); await once(server, "close"); } };
+  const request = async (route, method = "GET", data, expected = 200) => {
+    const mutation = /^activities\/(events|paths)\/([1-9]\d*)$/.exec(route);
+    if (mutation && ["PATCH", "DELETE"].includes(method)) {
+      const lock = await rawRequest(`activities/locks/${mutation[1]}/${mutation[2]}`, "POST");
+      if (![403, 404].includes(lock.status)) assert.equal(lock.status, 200, lock.content);
+    }
+    const result = await rawRequest(route, method, data);
+    assert.equal(result.status, expected, route + ": " + result.content);
+    if (result.setCookie) cookie = result.setCookie.split(";")[0];
+    return expected < 300 ? JSON.parse(result.content) : result.content;
+  };
+  return { request, rawRequest, server, get cookie() { return cookie; },
+    close: async () => { server.stop(); await once(server, "close"); } };
 }
 
 test("nonfrequentanti stay in the member register but are excluded from future activity rosters", async t => {
@@ -68,6 +78,137 @@ test("nonfrequentanti stay in the member register but are excluded from future a
   const saved = JSON.parse(db.prepare("SELECT data FROM activities WHERE id=?").get(pastEvent.id).data);
   assert.deepEqual(saved.attendance.map(person => [person.personId, person.paidCents]), [[active.id, 400]]);
   db.close();
+});
+
+test("activity edit locks exclude a different session and the admin audit records page and activity changes", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-audit-locks-"));
+  const app = await start(directory);
+  try {
+    const r = (...args) => app.request(...args);
+    const anonymousPage = await app.rawRequest("audit/page", "POST", { path: "/area-riservata/attivita.html" }, "");
+    assert.equal(anonymousPage.status, 200);
+    await r("auth/login", "POST", { code: "23816938", password });
+    const event = await r("activities/events", "POST", {
+      branch: "E/G", kind: "riunione", title: "Attivita iniziale", date: "2026-12-10",
+      startTime: "15:00", endTime: "17:00", attendance: [], tasks: [],
+    });
+    const lockRoute = `activities/locks/events/${event.id}`;
+    assert.ok((await r(lockRoute, "POST")).expiresAt > Date.now());
+
+    const competitor = await app.rawRequest("auth/login", "POST", { code: "23816938", password });
+    assert.equal(competitor.status, 200);
+    const competitorCookie = competitor.setCookie.split(";")[0];
+    const blocked = await app.rawRequest(lockRoute, "POST", undefined, competitorCookie);
+    assert.equal(blocked.status, 409);
+    assert.match(blocked.content, /sta modificando/);
+    const rejectedSave = await app.rawRequest(`activities/events/${event.id}`, "PATCH", {
+      ...event, title: "Modifica concorrente",
+    }, competitorCookie);
+    assert.equal(rejectedSave.status, 409);
+    await r(`activities/events/${event.id}`, "PATCH", { ...event, title: "Titolo aggiornato" });
+
+    await r("audit/page", "POST", { path: "/area-riservata/attivita.html" });
+    const audit = await r("audit");
+    assert.ok(audit.entries.some(entry => entry.action === "page.view" &&
+      entry.target === "/area-riservata/attivita.html"));
+    assert.equal(audit.entries.some(entry => entry.action === "data.change" &&
+      entry.target === "/api/audit/page"), false);
+    assert.ok(audit.entries.some(entry => entry.action === "activity.create" &&
+      entry.target === `events/${event.id}` && entry.details.changedFields.includes("title")));
+    assert.ok(audit.entries.some(entry => entry.action === "activity.update" &&
+      entry.details.changes.some(change => change.field === "title" &&
+        change.before === "Attivita iniziale" && change.after === "Titolo aggiornato")));
+    const database = new DatabaseSync(path.join(directory, "site.sqlite"));
+    database.prepare("UPDATE audit_log SET created_at=?").run(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    database.close();
+    await r("audit/page", "POST", { path: "/area-riservata/registro.html" });
+    const retained = await r("audit");
+    assert.deepEqual(retained.entries.map(entry => entry.target), ["/area-riservata/registro.html"]);
+    const verify = new DatabaseSync(path.join(directory, "site.sqlite"));
+    assert.equal(verify.prepare("SELECT count(*) AS count FROM audit_log").get().count, 1);
+    verify.close();
+  } finally {
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("activity and path drafts stream live to an authorized read-only watcher and expire with their lock", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-live-watch-"));
+  const app = await start(directory);
+  let reader;
+  try {
+    const r = (...args) => app.request(...args);
+    await r("auth/login", "POST", { code: "23816938", password });
+    const event = await r("activities/events", "POST", {
+      branch: "E/G", kind: "riunione", title: "Uscita Bosco", date: "2026-12-10",
+      startTime: "15:00", endTime: "17:00", attendance: [], tasks: [],
+    });
+    const lockRoute = `activities/locks/events/${event.id}`;
+    await r(lockRoute, "POST");
+    const other = await app.rawRequest("auth/login", "POST", { code: "23816938", password });
+    const otherCookie = other.setCookie.split(";")[0];
+    const liveRoute = `activities/live/events/${event.id}`;
+    const sse = await fetch(`http://127.0.0.1:${app.server.address().port}/api/activities/watch/events/${event.id}`, {
+      headers: { Cookie: otherCookie, Accept: "text/event-stream" },
+    });
+    assert.equal(sse.status, 200);
+    reader = sse.body.getReader();
+    const decoder = new TextDecoder();
+    const initial = decoder.decode((await reader.read()).value);
+    assert.match(initial, /event: snapshot/);
+    assert.match(initial, /Uscita Bosco/);
+
+    const draftResponse = await app.rawRequest(liveRoute, "POST", {
+      draft: { title: "Uscita Bosco · bozza live", date: "2026-12-10", attendance: [
+        { name: "Luca Bianchi", status: "presente", paid: "12.00" },
+      ], tasks: [{ title: "Comprare corde", done: true }] },
+    });
+    assert.equal(draftResponse.status, 200);
+    const update = decoder.decode((await reader.read()).value);
+    assert.match(update, /Uscita Bosco · bozza live/);
+    assert.match(update, /Luca Bianchi/);
+    assert.equal((await app.rawRequest(liveRoute, "POST", { draft: {} }, otherCookie)).status, 403);
+
+    const closed = await r(lockRoute, "DELETE");
+    assert.deepEqual(closed, { released: true });
+    const ended = decoder.decode((await reader.read()).value);
+    assert.match(ended, /event: ended/);
+    await reader.cancel();
+    reader = null;
+
+    const { member } = await r("members", "POST", {
+      code: "9100042", branch: "E/G", profile: { givenName: "Giulia", surname: "Verdi" },
+    }, 201);
+    const path = await r("activities/paths", "POST", {
+      branch: "E/G", kind: "badge", personId: member.id, title: "Pioniere",
+      steps: [{ title: "Orientamento", done: false }], closed: false,
+    });
+    const pathLock = `activities/locks/paths/${path.id}`;
+    await r(pathLock, "POST");
+    const pathSse = await fetch(`http://127.0.0.1:${app.server.address().port}/api/activities/watch/paths/${path.id}`, {
+      headers: { Cookie: otherCookie, Accept: "text/event-stream" },
+    });
+    assert.equal(pathSse.status, 200);
+    reader = pathSse.body.getReader();
+    const initialPath = decoder.decode((await reader.read()).value);
+    assert.match(initialPath, /event: snapshot/);
+    assert.match(initialPath, /Orientamento/);
+    const pathDraftResponse = await app.rawRequest(`activities/live/paths/${path.id}`, "POST", {
+      draft: { title: "Pioniere", memberName: "Giulia Verdi", steps: [
+        { title: "Orientamento", done: true }, { title: "Cartografia", done: false },
+      ] },
+    });
+    assert.equal(pathDraftResponse.status, 200);
+    const pathUpdate = decoder.decode((await reader.read()).value);
+    assert.match(pathUpdate, /Cartografia/);
+    assert.match(pathUpdate, /"done":true/);
+    await r(pathLock, "DELETE");
+  } finally {
+    if (reader) await reader.cancel();
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("payments require presence and a payment added without presence records attendance", async () => {

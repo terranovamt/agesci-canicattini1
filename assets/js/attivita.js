@@ -3,6 +3,16 @@
   const $ = id => document.getElementById(id), A = window.ACCESSO, M = window.SOCI_MODEL,
     AM = window.ACTIVITIES_MODEL, TM = window.TOURNAMENT_MODEL;
   const eventForm = $('event-form'), pathForm = $('path-form');
+  const eventDialogHeading = eventForm.querySelector('.members-dialog-heading');
+  function syncEventMobileHeadingHeight() {
+    const dialog = $('event-dialog');
+    if (dialog.open && matchMedia('(max-width: 760px)').matches)
+      dialog.style.setProperty('--event-mobile-heading-height', `${eventDialogHeading.getBoundingClientRect().height}px`);
+  }
+  const eventHeadingObserver = window.ResizeObserver
+    ? new ResizeObserver(syncEventMobileHeadingHeight)
+    : null;
+  if (eventHeadingObserver) eventHeadingObserver.observe(eventDialogHeading);
   const kinds = { 'L/C': ['riunione', 'caccia', 'messa'], 'E/G': ['riunione', 'uscita', 'messa'], 'R/S': ['riunione', 'route', 'messa'] };
   const isMeetingEvent = () => eventForm.elements.kind.value === 'riunione';
   const isMassEvent = () => eventForm.elements.kind.value === 'messa';
@@ -11,19 +21,30 @@
   const pathLabels = { hunt: 'Stagione di caccia', specialty: 'Specialità', badge: 'Brevetto' };
   const pathFilterKinds = { 'L/C': ['specialty'], 'E/G': ['badge', 'specialty'] };
   const pathDrafts = new Map();
+  const editLocks = new Map();
+  const livePublishTimers = new Map();
+  const livePublishQueues = new Map();
+  let activityWatchStream = null;
   const pathFilter = { state: '', kind: '' };
-  const pathFilterDisclosure = $('paths-filter-disclosure');
+  const pathFilterToggle = $('paths-filter-toggle');
   const compactPathFilters = matchMedia('(max-width: 1024px)');
-  pathFilterDisclosure.open = !compactPathFilters.matches;
+  function setPathFiltersOpen(open) {
+    const expanded = !compactPathFilters.matches || open;
+    $('paths-filter-panel').hidden = !expanded;
+    pathFilterToggle.setAttribute('aria-expanded', String(expanded));
+    pathFilterToggle.setAttribute('aria-label', expanded ? 'Nascondi i filtri percorsi' : 'Mostra i filtri percorsi');
+  }
+  setPathFiltersOpen(!compactPathFilters.matches);
   compactPathFilters.addEventListener('change', () => {
-    pathFilterDisclosure.open = !compactPathFilters.matches;
+    setPathFiltersOpen(!compactPathFilters.matches);
   });
   const materialOptions = new Map();
   const linkedMemberId = new URLSearchParams(location.search).get('member');
   let activityPlaceChanged = false;
+  let memberFilter = '';
   let attendanceUnits = [];
   let materialFilter = 'all';
-  let pathSaving = false, pathSaveError = '', tournamentSort = 'total', tournamentAscending = false;
+  let pathSaving = false, pathSaveError = '';
   const tournamentFields = [
     ['loyalty', 'Lealtà'], ['balooRules', 'Regole di Baloo'], ['huntNotebook', 'Quaderno di caccia'],
     ['style', 'Stile'], ['behavior', 'Comportamento'],
@@ -31,10 +52,203 @@
   const programSheetFocus = new WeakMap();
   let data, editingEvent, editingPath, busy = false, originalForm = '', previousStartDate = '', pendingEventSave = null;
   let invalidProgramSheetQueued = false;
+  let syncTournamentMobile = () => {};
   let programIndex = 0, eventView = 'programma';
   const eventViews = new Map();
   const branch = () => $('activities-branch').value;
-  let syncTournamentMobile = () => {};
+  const lockKey = (category, id) => `${category}/${id}`;
+  function watchSection(title, lines) {
+    const section = node('section', undefined, 'activity-watch-section');
+    section.append(node('h3', title));
+    if (!lines.length) section.append(node('p', 'Nessun dato.'));
+    else {
+      const list = node('ul', undefined, 'activity-watch-list');
+      list.append(...lines.map(line => {
+        const item = node('li');
+        if (typeof line === 'string') item.textContent = line;
+        else item.append(node('strong', line.label + ': '), node('span', line.value || '—'));
+        return item;
+      }));
+      section.append(list);
+    }
+    return section;
+  }
+  function renderActivityWatch(category, draft) {
+    const content = $('activity-watch-content');
+    content.replaceChildren();
+    $('activity-watch-heading').textContent = category === 'events' ? (draft.title || 'Attività') : (draft.title || 'Percorso');
+    if (category === 'events') {
+      const date = draft.date || '';
+      const endDate = draft.endDate && draft.endDate !== date ? ` – ${draft.endDate}` : '';
+      content.append(watchSection('Dettagli', [
+        { label: 'Tipo', value: draft.kind || '—' },
+        { label: 'Data', value: date + endDate },
+        { label: 'Orario', value: [draft.startTime, draft.endTime].filter(Boolean).join('–') || '—' },
+        { label: 'Quota per socio', value: draft.fee || (Number.isInteger(draft.feeCents) ? AM.money(draft.feeCents) : '') || '—' },
+      ]));
+      const attendance = (draft.attendance || []).map(person => ({
+        label: person.name || data.members.find(member => member.id === person.personId)?.name || `Socio ${person.personId}`,
+        value: `${person.status || 'assente'}${person.paid !== undefined
+          ? ` · versato ${person.paid || '0'} €`
+          : Number.isInteger(person.paidCents) ? ` · versato ${AM.money(person.paidCents)}` : ''}`,
+      }));
+      content.append(watchSection('Presenze e quote', attendance));
+      content.append(watchSection('Programma', (draft.program || []).map(moment =>
+        `${moment.date || ''}${moment.time ? ' · ' + moment.time : ''} · ${moment.title || 'Momento senza titolo'}`)));
+      content.append(watchSection('Cose da fare', (draft.tasks || []).map(task =>
+        `${task.done ? 'Completata' : 'Da fare'} · ${task.title || 'Voce senza titolo'}`)));
+      content.append(watchSection('Materiali', (draft.materials || []).map(item =>
+        `${item.title || 'Materiale'}${item.quantity != null ? ` · ${item.quantity} ${item.unit || ''}` : ''}`)));
+      if (draft.tournament) content.append(watchSection('Torneo', [
+        `${draft.tournament.members?.length || 0} partecipanti · ${draft.tournament.presentations?.length || 0} presentazioni`,
+      ]));
+    } else {
+      content.append(watchSection('Dettagli del percorso', [
+        { label: 'Tipo', value: pathLabels[draft.kind] || draft.kind || '—' },
+        { label: 'Socio', value: draft.memberName || data.members.find(member => member.id === draft.personId)?.name || '—' },
+        { label: 'Stato', value: draft.closed ? 'Concluso' : 'In modifica' },
+      ]));
+      content.append(watchSection(draft.kind === 'hunt' ? 'Prede' : 'Tappe',
+        (draft.steps || []).map(step => `${step.done ? 'Completata' : 'Da fare'} · ${step.title || 'Voce senza titolo'}`)));
+    }
+  }
+  async function openActivityWatch(category, item) {
+    const initial = await A.request(`activities/live/${category}/${item.id}`);
+    if (activityWatchStream) activityWatchStream.close();
+    $('activity-watch-owner').textContent = `${initial.editorName} sta modificando · sola lettura · aggiornamento in tempo reale`;
+    $('activity-watch-status').dataset.state = 'live';
+    $('activity-watch-status').textContent = 'Connessione live attiva.';
+    renderActivityWatch(category, initial.draft);
+    $('activity-watch-dialog').showModal();
+    const source = new EventSource((window.NAS.basePath || '') +
+      `/api/activities/watch/${category}/${item.id}`);
+    activityWatchStream = source;
+    source.addEventListener('snapshot', event => {
+      try { renderActivityWatch(category, JSON.parse(event.data)); }
+      catch (error) {
+        $('activity-watch-status').textContent = 'Aggiornamento live non leggibile: ' + error.message;
+      }
+    });
+    source.addEventListener('ended', event => {
+      source.close();
+      if (activityWatchStream === source) activityWatchStream = null;
+      const result = JSON.parse(event.data);
+      $('activity-watch-status').dataset.state = 'ended';
+      $('activity-watch-status').textContent = result.reason || 'La modifica e’ terminata.';
+    });
+    source.onerror = () => {
+      if (activityWatchStream === source && $('activity-watch-dialog').open)
+        $('activity-watch-status').textContent = 'Connessione live interrotta. Il browser sta tentando di riconnettersi…';
+    };
+  }
+  $('activity-watch-close').onclick = () => $('activity-watch-dialog').close();
+  $('activity-watch-dialog').addEventListener('close', () => {
+    if (activityWatchStream) activityWatchStream.close();
+    activityWatchStream = null;
+  });
+  const queueCurrentEventDraft = () => {
+    if (!editingEvent) return;
+    try { queueLiveDraft('events', editingEvent.id, eventLiveDraft()); }
+    catch (error) { $('event-error').textContent = 'Anteprima live non aggiornata: ' + error.message; }
+  };
+  const queueCurrentPathDraft = () => {
+    if (!editingPath) return;
+    try { queueLiveDraft('paths', editingPath.id, pathLiveDraft(editingPath)); }
+    catch (error) { $('path-error').textContent = 'Anteprima live non aggiornata: ' + error.message; }
+  };
+  for (const eventName of ['input', 'change', 'click'])
+    eventForm.addEventListener(eventName, queueCurrentEventDraft);
+  for (const eventName of ['input', 'change', 'click'])
+    pathForm.addEventListener(eventName, queueCurrentPathDraft);
+  function queueLiveDraft(category, id, draft) {
+    const key = lockKey(category, id);
+    if (!editLocks.has(key)) return;
+    clearTimeout(livePublishTimers.get(key));
+    livePublishTimers.set(key, setTimeout(() => {
+      livePublishTimers.delete(key);
+      const previous = livePublishQueues.get(key) || Promise.resolve();
+      const next = previous.catch(() => {}).then(() =>
+        A.request(`activities/live/${category}/${id}`, 'POST', { draft }));
+      livePublishQueues.set(key, next);
+      next.catch(error => {
+        const target = category === 'events' ? $('event-error') : $('path-error');
+        if ((category === 'events' ? editingEvent?.id : editingPath?.id) === Number(id))
+          target.textContent = 'Anteprima live non aggiornata: ' + error.message;
+      }).finally(() => {
+        if (livePublishQueues.get(key) === next) livePublishQueues.delete(key);
+      });
+    }, 180));
+  }
+  function eventLiveDraft() {
+    const attendance = [...$('event-attendance').querySelectorAll('.activity-person')].map(row => ({
+      personId: Number(row.dataset.personId), name: row.dataset.memberName,
+      status: row.querySelector('select')?.value || '',
+      paid: row.querySelector('[data-paid]')?.value || '0',
+    }));
+    return {
+      kind: eventForm.elements.kind.value, title: isMassEvent() ? 'Messa' : eventForm.elements.title.value,
+      date: eventForm.elements.date.value, endDate: eventForm.elements.endDate.value,
+      startTime: eventForm.elements.startTime.value, endTime: eventForm.elements.endTime.value,
+      fee: eventForm.elements.fee.value, attendance, tasks: readSteps($('event-tasks')),
+      program: readProgram(), materials: [...materialOptions.values()],
+      tournament: tournamentEvent(eventForm.elements.kind.value) ? readTournament() : null,
+    };
+  }
+  function pathLiveDraft(item) {
+    if ($('path-dialog').open && editingPath?.id === item.id) {
+      return { kind: pathForm.elements.kind.value, personId: Number(pathForm.elements.personId.value),
+        memberName: item.memberName, title: pathTitle(), steps: readSteps($('path-steps')),
+        closed: pathForm.elements.closed.checked };
+    }
+    return pathDrafts.get(item.id) || item;
+  }
+  async function acquireEditLock(category, id) {
+    const key = lockKey(category, id);
+    if (editLocks.has(key)) return;
+    await A.request('activities/locks/' + key, 'POST');
+    editLocks.set(key, true);
+  }
+  async function releaseEditLock(category, id) {
+    const key = lockKey(category, id);
+    if (!editLocks.has(key)) return;
+    editLocks.delete(key);
+    clearTimeout(livePublishTimers.get(key));
+    livePublishTimers.delete(key);
+    try {
+      const response = await fetch((window.NAS.basePath || '') + '/api/activities/locks/' + key, {
+        method: 'DELETE', credentials: 'same-origin', cache: 'no-store', keepalive: true,
+      });
+      if (!response.ok) throw new Error(await response.text());
+    } catch (error) {
+      $('activities-status').textContent = 'Blocco non rilasciato: ' + error.message;
+      $('activities-status').dataset.tone = 'error';
+    }
+  }
+  window.addEventListener('pagehide', () => {
+    if (activityWatchStream) activityWatchStream.close();
+    for (const timer of livePublishTimers.values()) clearTimeout(timer);
+    livePublishTimers.clear();
+    for (const key of editLocks.keys())
+      fetch((window.NAS.basePath || '') + '/api/activities/locks/' + key, {
+        method: 'DELETE', credentials: 'same-origin', cache: 'no-store', keepalive: true,
+      }).catch(() => {});
+    editLocks.clear();
+  });
+  window.setInterval(() => {
+    for (const key of editLocks.keys()) {
+      const [category, id] = key.split('/');
+      const needed = category === 'events'
+        ? $('event-dialog').open && editingEvent?.id === Number(id)
+        : pathDrafts.has(Number(id)) || $('path-dialog').open && editingPath?.id === Number(id);
+      if (!needed) continue;
+      A.request('activities/locks/' + key, 'PUT').catch(error => {
+        editLocks.delete(key);
+        const dialog = category === 'events' ? $('event-dialog') : $('path-dialog');
+        if (dialog.open) (category === 'events' ? $('event-error') : $('path-error')).textContent =
+          'Il blocco di modifica e’ scaduto: ' + error.message;
+      });
+    }
+  }, 15000);
   function node(tag, text, className) {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
@@ -148,7 +362,8 @@
   function pathFiltersActive() { return !!(pathFilter.state || pathFilter.kind); }
   function renderPathFilters(scope) {
     const activeCount = Number(!!pathFilter.state) + Number(!!pathFilter.kind);
-    $('paths-filter-count').textContent = activeCount ? `${activeCount} attivi` : '';
+    $('paths-filter-count').textContent = activeCount
+      ? `${activeCount} ${activeCount === 1 ? 'attivo' : 'attivi'}` : '';
     $('paths-filter-count').hidden = !activeCount;
     const chip = (label, group, value) => {
       const element = button(label, () => { pathFilter[group] = pathFilter[group] === value ? '' : value; render(); });
@@ -228,6 +443,7 @@
     $('event-settings-summary').textContent = ` · ${kind} · ${range} · ${fee}`;
     $('event-heading').textContent = eventForm.elements.title.value.trim() ||
       (editingEvent ? 'Attività' : 'Nuova attività');
+    syncEventMobileHeadingHeight();
   }
   function syncEventKindFields() {
     const mass = isMassEvent(), meeting = isTimedMeetingEvent(), date = eventForm.elements.date.value;
@@ -286,6 +502,8 @@
       [...document.querySelectorAll('.activities-context > label')].every(label => label.hidden);
     $('paths-tab').hidden = rs;
     $('tournament-tab').hidden = !lc;
+    $('activities-app').classList.toggle('activities-no-section-nav', rs);
+    document.querySelector('#activities-app > .section-nav').hidden = rs;
     $('activity-models').hidden = branch() !== 'E/G';
     $('new-winter-camp').hidden = branch() !== 'E/G';
     const activeTab = document.querySelector('[data-section-target="tournament-panel"]');
@@ -345,9 +563,9 @@
       const actions = node('div', undefined, 'activity-event-actions');
       actions.append(button('Presenze', () => openEvent(item, true)));
       if (item.kind !== 'messa')
-        actions.append(button('Programma', () => { openEvent(item); setEventView('programma'); }));
+        actions.append(button('Programma', async () => { await openEvent(item); setEventView('programma'); }));
       if (item.feeCents > 0 && item.kind !== 'messa')
-        actions.append(button('Quote', () => { openEvent(item); setEventView('quote'); }));
+        actions.append(button('Quote', async () => { await openEvent(item); setEventView('quote'); }));
       card.append(actions);
       eventNodes.push(card);
     });
@@ -454,7 +672,20 @@
         tick.type = 'checkbox'; tick.checked = step.done;
         tick.disabled = item.closed || pathSaving;
         tick.dataset.pathTick = `${item.id}-${index}`;
-        tick.onchange = () => {
+        tick.onchange = async () => {
+          tick.disabled = true;
+          try { await acquireEditLock('paths', item.id); }
+          catch (error) {
+            tick.checked = step.done;
+            tick.disabled = false;
+            try { await openActivityWatch('paths', item); }
+            catch (watchError) {
+              $('activities-status').textContent = watchError.message || error.message;
+              $('activities-status').dataset.tone = 'error';
+            }
+            return;
+          }
+          tick.disabled = false;
           const draft = { ...item, steps: item.steps.map((value, i) => i === index ? { ...value, done: tick.checked } : value) };
           retainPathDraft(draft); render();
           document.querySelector(`[data-path-tick="${item.id}-${index}"]`)?.focus();
@@ -463,7 +694,19 @@
       });
       card.append(steps);
       if (item.kind === 'hunt' && !item.closed && item.steps.length && item.steps.every(step => step.done)) {
-        const close = button('Concludi stagione di caccia', () => { retainPathDraft({ ...item, closed: true }); render(); });
+        const close = button('Concludi stagione di caccia', async () => {
+          try { await acquireEditLock('paths', item.id); }
+          catch (error) {
+            try { await openActivityWatch('paths', item); }
+            catch (watchError) {
+              $('activities-status').textContent = watchError.message || error.message;
+              $('activities-status').dataset.tone = 'error';
+            }
+            return;
+          }
+          const draft = { ...item, closed: true };
+          retainPathDraft(draft); render();
+        });
         close.disabled = pathSaving; card.append(close);
       }
       if (pathDrafts.has(item.id)) card.append(node('p', 'Modifiche da salvare', 'path-draft-label'));
@@ -477,8 +720,14 @@
   function retainPathDraft(item) {
     const saved = data.paths.find(path => path.id === item.id);
     const payload = path => JSON.stringify([path.kind, path.personId, path.title, path.steps, path.closed]);
-    if (saved && payload(saved) === payload(item)) pathDrafts.delete(item.id);
-    else pathDrafts.set(item.id, item);
+    if (saved && payload(saved) === payload(item)) {
+      pathDrafts.delete(item.id);
+      if (!$('path-dialog').open) releaseEditLock('paths', item.id);
+    }
+    else {
+      pathDrafts.set(item.id, item);
+      queueLiveDraft('paths', item.id, item);
+    }
     pathSaveError = '';
   }
   function updatePathSaveBar() {
@@ -500,6 +749,7 @@
     for (const [id, draft] of pathDrafts) {
       try {
         const saved = await persistPath(draft, pathPayload(draft));
+        editLocks.delete(lockKey('paths', Number(id)));
         data.paths = [saved, ...data.paths.filter(item => item.id !== id)];
         pathDrafts.delete(id);
       } catch (error) {
@@ -529,7 +779,6 @@
     $('event-people-view').hidden = !['presenze', 'quote'].includes(view);
     $('event-totals').hidden = view !== 'quote' || mass;
     $('event-tournament').hidden = view !== 'torneo' || !tournamentEnabled;
-    if (view === 'torneo') $('event-tournament').open = true;
     $('event-people-heading').textContent = view === 'quote' ? 'Quote' : 'Presenze';
     for (const control of $('event-view-nav').querySelectorAll('[data-event-view]')) {
       control.setAttribute('aria-pressed', String(control.dataset.eventView === view));
@@ -551,6 +800,7 @@
   }
   function openDialog(id, form) {
     $(id).showModal(); originalForm = snapshot(form);
+    if (id === 'event-dialog') syncEventMobileHeadingHeight();
     if (id === 'event-dialog') updateEventSaveState();
   }
   function closeDialog(dialog) {
@@ -561,6 +811,11 @@
   for (const dialog of document.querySelectorAll('.activities-dialog')) {
     dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(dialog); });
     dialog.querySelector('[data-close]').onclick = () => closeDialog(dialog);
+    dialog.addEventListener('close', () => {
+      if (dialog.id === 'event-dialog' && editingEvent) releaseEditLock('events', editingEvent.id);
+      if (dialog.id === 'path-dialog' && editingPath && !pathDrafts.has(editingPath.id))
+        releaseEditLock('paths', editingPath.id);
+    });
   }
   window.addEventListener('beforeunload', event => {
     const dialog = document.querySelector('.activities-dialog[open]');
@@ -600,6 +855,7 @@
       else row.querySelector('input[name^="program-title-"]').focus();
     });
     add.classList.add('activity-program-day-add');
+    add.setAttribute('aria-label', 'Aggiungi momento');
     group.append(summary, rows, add);
     const next = [...$('event-program').children].find(day => day.dataset.date > date);
     $('event-program').insertBefore(group, next || null);
@@ -696,7 +952,7 @@
     const time = value('time'), end = momentEndLabel(row), place = value('place');
     const timeText = [time, end].filter(Boolean).join('–');
     row.querySelector('.program-row-summary').replaceChildren(
-      node('strong', (time || '--:--') + (end ? '–' + end : '')),
+      ...(timeText ? [node('strong', timeText)] : []),
       node('span', value('title') || 'Nuovo momento'), ...(place ? [node('small', place)] : []));
   }
   function momentEnd(row) {
@@ -1253,6 +1509,7 @@
     head.append(header); table.append(head);
     for (const [unit, group] of [...groups].sort(([a], [b]) => a.localeCompare(b, 'it'))) {
       const body = node('tbody'), groupRow = node('tr', undefined, 'tournament-group-row'), groupCell = node('th', unit);
+      body.dataset.unit = unit;
       groupRow.dataset.unit = unit; groupCell.scope = 'rowgroup';
       const presentationCell = node('td'); presentationCell.colSpan = 1 + tournamentFields.length;
       const presentation = node('label', undefined, 'tournament-presentation');
@@ -1265,6 +1522,7 @@
         const title = node('th'); title.scope = 'row';
         title.append(memberLink(person), node('small', '', 'tournament-presence-state')); row.append(title);
         const punctualCell = node('td');
+        punctualCell.dataset.label = 'Puntualità';
         const punctual = node('select'); punctual.dataset.tournamentField = 'punctuality';
         punctual.name = `tournament-punctuality-${person.personId}`;
         punctual.setAttribute('aria-label', person.name + ' · Puntualità');
@@ -1273,6 +1531,7 @@
         punctualCell.append(punctual); row.append(punctualCell);
         for (const [key, labelText] of tournamentFields) {
           const cell = node('td');
+          cell.dataset.label = labelText;
           const score = node('input'); score.type = 'number'; score.min = '0'; score.max = '5'; score.step = '1';
           score.name = `tournament-${key}-${person.personId}`;
           score.inputMode = 'numeric'; score.placeholder = '0–5'; score.dataset.tournamentField = key;
@@ -1285,243 +1544,6 @@
       body.append(...records); table.append(body);
     }
     $('tournament-members').replaceChildren(table);
-    updateTournamentAvailability();
-  }
-  function updateTournamentAvailability() {
-    for (const row of $('tournament-members').querySelectorAll('.tournament-person')) {
-      const attendance = [...$('event-attendance').querySelectorAll('.activity-person')]
-        .find(person => Number(person.dataset.personId) === Number(row.dataset.personId));
-      const present = attendance?.querySelector('select').value === 'presente';
-      row.classList.toggle('is-absent', !present);
-      row.querySelector('.tournament-presence-state').textContent = present ? '' : 'Non presente';
-      row.querySelectorAll('select, input').forEach(control => { control.disabled = !present; });
-    }
-  }
-  function readTournament() {
-    const memberRows = [...$('tournament-members').querySelectorAll('.tournament-person')];
-    const members = memberRows.map(row => {
-      const values = Object.fromEntries([...row.querySelectorAll('[data-tournament-field]')].map(control => {
-        const key = control.dataset.tournamentField;
-        return [key, key === 'punctuality' ? (control.value === '' ? null : control.value === 'true') :
-          control.value === '' ? null : Number(control.value)];
-      }));
-      return { personId: Number(row.dataset.personId), unit: row.dataset.unit, ...values };
-    });
-    const presentations = [...$('event-tournament').querySelectorAll('[data-presentation]')].map(control => ({
-      unit: control.closest('[data-unit]').dataset.unit, score: control.value === '' ? null : Number(control.value),
-    }));
-    return { members, presentations };
-  }
-  function renderTournament() {
-    if (branch() !== 'L/C') return;
-    const events = data.events.filter(item => item.branch === 'L/C' && tournamentEvent(item.kind))
-      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-    const activeMemberIds = new Set(roster().map(member => member.id));
-    const rows = new Map();
-    for (const event of events) {
-      if (!event.tournament) continue;
-      const members = event.tournament.members.filter(person => activeMemberIds.has(person.personId));
-      for (const score of TM.standings(members, event.attendance, event.tournament.presentations)) {
-        if (!rows.has(score.unit)) rows.set(score.unit, {
-          unit: score.unit,
-          values: Object.fromEntries([...TM.categories.map(item => [item.key, []]), ['total', []]]),
-        });
-        const total = rows.get(score.unit);
-        for (const item of TM.categories) if (score.values[item.key] !== null) total.values[item.key].push(score.values[item.key]);
-        if (score.values.total !== null) total.values.total.push(score.values.total);
-      }
-    }
-    const category = tournamentSort;
-    const scores = [...rows.values()].map(item => {
-      const counts = Object.fromEntries(Object.entries(item.values).map(([key, values]) => [key, values.length]));
-      const values = Object.fromEntries(Object.entries(item.values).map(([key, values]) =>
-        [key, values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null]));
-      return { ...item, counts, values };
-    }).sort((a, b) => {
-      if (category === 'unit') return a.unit.localeCompare(b.unit, 'it') * (tournamentAscending ? 1 : -1);
-      if (a.values[category] === null) return b.values[category] === null ? a.unit.localeCompare(b.unit, 'it') : 1;
-      if (b.values[category] === null) return -1;
-      return (a.values[category] - b.values[category]) * (tournamentAscending ? 1 : -1) ||
-        (b.values.total ?? -1) - (a.values.total ?? -1) || a.unit.localeCompare(b.unit, 'it');
-    });
-    const table = node('table', undefined, 'tournament-table');
-    const caption = node('caption', '% · — non valutato · scorri per le categorie');
-    table.append(caption);
-    const head = node('thead'), header = node('tr');
-    const columns = [{ key: 'unit', label: 'Sestiglia' }, ...TM.categories, { key: 'total', label: 'Totale' }];
-    header.append(node('th', '#'));
-    for (const { key, label } of columns) {
-      const cell = node('th'); cell.scope = 'col';
-      cell.setAttribute('aria-sort', category === key ? tournamentAscending ? 'ascending' : 'descending' : 'none');
-      const sort = button(label + (category === key ? tournamentAscending ? ' ↑' : ' ↓' : ''), () => {
-        tournamentAscending = tournamentSort === key ? !tournamentAscending : key === 'unit';
-        tournamentSort = key; renderTournament();
-        $('tournament-rankings').querySelector(`[data-sort="${key}"]`)?.focus();
-      });
-      sort.dataset.sort = key; cell.append(sort); header.append(cell);
-    }
-    head.append(header); const body = node('tbody');
-    scores.forEach(item => {
-      const row = node('tr');
-      const rankKey = category === 'unit' ? 'total' : category;
-      const rank = item.values[rankKey] === null ? '—' :
-        String(scores.filter(other => other.values[rankKey] !== null &&
-          ((other.values[rankKey] ?? -1) > item.values[rankKey] ||
-            (other.values[rankKey] === item.values[rankKey] &&
-              (other.values.total ?? -1) > (item.values.total ?? -1)))).length + 1);
-      const name = node('th', item.unit); name.scope = 'row';
-      row.append(node('td', rank), name);
-      for (const { key } of columns.slice(1)) {
-        const cell = node('td', item.values[key] === null ? '—' : item.values[key].toFixed(1) + '%');
-        cell.title = item.counts[key] + ' attività valutate'; row.append(cell);
-      }
-      body.append(row);
-    });
-    table.append(head, body);
-    $('tournament-rankings').replaceChildren(...(scores.length ? [table] : [node('p', 'La classifica comparirà quando saranno salvati i primi punteggi.', 'members-note')]));
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
-    const current = events.find(event => AM.liveProgram(event).active) ||
-      events.filter(event => event.date > today).at(-1) || events[0];
-    const meeting = (event, primary) => {
-      const card = node('article', undefined, 'tournament-meeting' + (primary ? ' tournament-current' : ''));
-      const tournament = event.tournament;
-      const scored = new Set((tournament?.members || []).filter(person =>
-        person.punctuality !== null || tournamentFields.some(([key]) => person[key] !== null)).map(person => person.personId));
-      const present = event.attendance.filter(person => person.status === 'presente');
-      const done = present.filter(person => scored.has(person.personId)).length;
-      const unitOf = new Map((tournament?.members || []).map(person => [person.personId, person.unit || 'Senza sestiglia']));
-      const units = new Set(present.map(person => unitOf.get(person.personId) || roster().find(member => member.id === person.personId)?.unit || 'Senza sestiglia'));
-      const presented = (tournament?.presentations || []).filter(item => item.score !== null).length;
-      const total = present.length, complete = total > 0 && done >= total && presented >= units.size;
-      const state = !total ? 'empty' : complete ? 'done' : done || presented ? 'partial' : 'todo';
-      const label = { empty: 'Presenze da registrare', done: 'Completa', partial: 'Incompleta', todo: 'Da valutare' }[state];
-      card.dataset.state = state;
-      const head = node('div', undefined, 'tournament-meeting-head');
-      head.append(node(primary ? 'h4' : 'h5', event.title), node('span', dateRange(event), 'tournament-meeting-date'),
-        node('b', label, 'tournament-state'));
-      const bar = node('div', undefined, 'tournament-progress'); bar.setAttribute('aria-hidden', 'true');
-      const fill = node('i'); fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%'; bar.append(fill);
-      const detail = !total ? 'Nessun presente: segna prima le presenze.' :
-        `Schede ${done}/${total}` + (done < total ? ` · mancano ${total - done}` : '') +
-        ` · Presentazioni ${Math.min(presented, units.size)}/${units.size}` +
-        (presented < units.size ? ` · mancano ${units.size - presented}` : '');
-      const action = button(complete ? 'Rivedi' : done || presented ? 'Completa valutazione' : 'Valuta attività',
-        () => openEvent(event, false, true));
-      if (primary && !complete) action.className = 'button button-primary';
-      card.append(head, bar, node('p', detail, 'tournament-detail'), action);
-      return card;
-    };
-    $('tournament-events').replaceChildren(...(current ? [meeting(current, true),
-      ...events.filter(event => event !== current).map(event => meeting(event, false))] : []));
-    if (!events.length) $('tournament-events').append(node('p', 'Crea una riunione o una caccia L/C per registrare i punteggi.', 'members-note'));
-  }
-  function readAttendance() {
-    return [...$('event-attendance').querySelectorAll('.activity-person')].map(row => ({
-      personId: Number(row.dataset.personId), status: row.querySelector('select').value,
-      paidCents: AM.cents(row.querySelector('[data-paid]').value),
-    }));
-  }
-  function updateAttendance() {
-    let attendance, feeCents;
-    try {
-      feeCents = AM.cents(eventForm.elements.fee.value);
-      attendance = readAttendance();
-    } catch (error) {
-      $('event-totals').textContent = error.message;
-      return;
-    }
-    totals($('event-totals'), { feeCents, attendance });
-    const hasMoney = feeCents > 0;
-    $('event-view-nav').querySelector('[data-event-view="quote"]').hidden = !hasMoney;
-    $('event-totals').hidden = !hasMoney || eventView !== 'quote';
-    if (!hasMoney && eventView === 'quote') { setEventView('presenze'); return; }
-    for (const option of $('event-member-filter').options) if (option.value === 'unpaid' || option.value === 'paid') option.hidden = option.disabled = !hasMoney;
-    const query = $('event-member-search').value.trim().toLocaleLowerCase('it');
-    const filter = $('event-member-filter').value;
-    let visible = 0;
-    [...$('event-attendance').querySelectorAll('.activity-person')].forEach((row, index) => {
-      const person = attendance[index], expected = person.status === 'presente' ? feeCents : 0;
-      const remaining = Math.max(0, expected - person.paidCents);
-      const excess = Math.max(0, person.paidCents - expected);
-      const noFeeDue = ['assente', 'giustificato'].includes(person.status);
-      row.dataset.status = person.status;
-      row.dataset.balanceState = remaining ? 'unpaid' : excess ? 'excess' : 'paid';
-      row.querySelector('[data-person-status]').textContent = eventView === 'quote'
-        ? noFeeDue ? person.status[0].toLocaleUpperCase('it') + person.status.slice(1) + ' · nessuna quota'
-          : !person.status ? 'Da registrare'
-            : remaining ? person.status === 'presente'
-              ? `Presente · mancano ${AM.money(remaining)}` : AM.money(remaining) + ' da ricevere'
-              : excess ? AM.money(excess) + ' in più'
-              : feeCents > 0 ? 'Presenza e quota' : 'Saldato'
-        : person.status === 'presente' ? feeCents > 0
-          ? person.paidCents >= feeCents ? 'Presente · quota pagata'
-            : person.paidCents > 0 ? `Presente · mancano ${AM.money(remaining)}` : 'Presente · quota non inserita'
-          : '✓ Presente'
-          : person.status ? (person.status === 'assente' ? '− ' : '') +
-            person.status[0].toUpperCase() + person.status.slice(1) : '○ Da registrare';
-      const payment = row.querySelector('.activity-payment');
-      const hasMoney = feeCents > 0;
-      const paymentVisible = hasMoney;
-      payment.hidden = !paymentVisible;
-      if (!paymentVisible) payment.open = false;
-      const nextAction = !hasMoney
-        ? person.status === 'presente' ? 'Assente' : 'Presente'
-        : person.status !== 'presente' ? 'Presente senza quota'
-          : person.paidCents >= feeCents ? 'Assente · azzera quota'
-            : person.paidCents > 0 ? `Completa quota · ${AM.money(remaining)}` : 'Presente + quota pagata';
-      row.dataset.cardAction = eventView === 'presenze' ? 'cycle' : eventView === 'quote' ? 'payment' : '';
-      row.tabIndex = ['presenze', 'quote'].includes(eventView) ? 0 : -1;
-      const currentStatus = row.querySelector('[data-person-status]').textContent;
-      row.setAttribute('aria-label', eventView === 'presenze'
-        ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per ${nextAction}.`
-        : eventView === 'quote'
-          ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per ${payment.open ? 'chiudere' : 'aprire'} i dettagli del versamento.`
-          : `${row.dataset.memberName}: ${currentStatus}.`);
-      if (eventView === 'quote') row.setAttribute('aria-expanded', String(payment.open));
-      else row.removeAttribute('aria-expanded');
-      row.querySelector('[data-balance]').replaceChildren(
-        ...[['Atteso', expected], ['Ricevuto', person.paidCents], ['Da ricevere', remaining], ['Versato in più', excess]]
-          .map(([label, amount]) => {
-            const value = node('span', label + ': ');
-            value.append(node('strong', AM.money(amount)));
-            return value;
-          }));
-      row.hidden = !row.dataset.name.includes(query) ||
-        (filter === 'presente' && person.status !== 'presente') ||
-        (filter === 'unpaid' && !remaining && !(eventView === 'quote' && row.querySelector('.activity-payment').open)) ||
-        (filter === 'paid' && !person.paidCents);
-      if (!row.hidden) visible++;
-    });
-    for (const group of $('event-attendance').querySelectorAll('.activity-attendance-group')) {
-      const rows = [...group.querySelectorAll('.activity-person')];
-      group.hidden = rows.every(row => row.hidden);
-      group.querySelector('.activity-attendance-unit-label').textContent =
-        `${group.dataset.unit} · ${rows.filter(row => row.dataset.status === 'presente').length}/${rows.length} presenti`;
-    }
-    $('event-attendance-count').textContent = `${visible}/${attendance.length} soci · ${attendance.filter(person => person.status === 'presente').length} presenti`;
-    updateTournamentAvailability();
-  }
-  function filterAttendance() {
-    updateAttendance();
-    for (const group of $('event-attendance').querySelectorAll('.activity-attendance-group'))
-      if (!group.hidden) group.open = true;
-  }
-  function renderLiveProgram() {
-    const panel = $('event-live');
-    panel.dataset.branch = branch();
-    const live = AM.liveProgram({ date: eventForm.elements.date.value,
-      endDate: eventForm.elements.endDate.value, kind: eventForm.elements.kind.value,
-      startTime: eventForm.elements.startTime.value, endTime: eventForm.elements.endTime.value,
-      program: readProgram() });
-    panel.hidden = eventView !== 'ora';
-    const nowButton = $('event-view-nav').querySelector('[data-event-view="ora"]');
-    nowButton.hidden = isMassEvent() || !live.active;
-    updateProgramTimeline();
-    if (eventView !== 'ora') return;
-    if (!live.active) {
-      $('event-live-clock').textContent = live.finished ? 'Riunione conclusa' : 'Fuori dai giorni dell’attività';
-      $('event-live-moment').replaceChildren(node('p', live.finished
-        ? 'L’orario della riunione è terminato.' : 'Il programma di oggi non è attivo. Apri Programma per preparare i prossimi momenti.'));
     const previousMobile = $('tournament-mobile');
     if (previousMobile) previousMobile.remove();
     const mobile = node('div', undefined, 'tournament-mobile');
@@ -1539,7 +1561,7 @@
     const sheet = node('dialog', undefined, 'tournament-score-sheet');
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-modal', 'true');
-    mobile.append(summary, unitTabs, presentationCard, memberCards, sheet);
+    mobile.append(summary, unitTabs, sheet);
     $('tournament-members').after(mobile);
 
     const units = [...table.querySelectorAll('tbody')].map(body => ({
@@ -1547,6 +1569,7 @@
       body,
     }));
     let selectedUnit = units[0]?.name || '';
+    let openUnit = '';
     let activeRow = null;
     let openerPersonId = '';
     const sourceField = (row, field) => row.querySelector(`[data-tournament-field="${field}"]`);
@@ -1574,23 +1597,58 @@
     const renderMobile = focus => {
       const selected = units.find(unit => unit.name === selectedUnit) || units[0];
       const people = selected ? [...sourceRows(selected.name)] : [];
+      presentationCard.style.setProperty('--unit-color', attendanceColors(selected?.name || '')[0]);
       const present = people.filter(row => !row.classList.contains('is-absent'));
       const complete = present.filter(row => scoreState(row).completed === 6).length;
-      summary.textContent = selected
-        ? `Torneo · Sestiglia ${selected.name} · ${complete} di ${present.length} presenti completi`
-        : 'Torneo · Nessuna sestiglia';
-      unitTabs.hidden = units.length < 2;
+      const missing = present.length - complete;
+      const presentation = selected?.body.querySelector('[data-presentation]');
+      const hasPresentation = !!presentation && presentation.value !== '';
+      summary.textContent = openUnit && selected
+        ? `Torneo · ${selected.name} · Presentazione ${hasPresentation ? 'fatta' : 'da fare'} · ${
+          present.length ? missing ? `${missing} da valutare` : 'valutazioni complete' :
+            people.length ? 'segna le presenze' : 'nessun socio'}`
+        : units.length ? 'Seleziona una sestiglia per aprire i dettagli.' : 'Torneo · Nessuna sestiglia';
+      unitTabs.hidden = units.length === 0;
       unitTabs.replaceChildren(...units.map(unit => {
-        const tab = button(unit.name, () => {
+        const tab = node('details', undefined, 'tournament-mobile-unit');
+        tab.dataset.unit = unit.name;
+        tab.style.setProperty('--unit-color', attendanceColors(unit.name)[0]);
+        tab.open = unit.name === openUnit;
+        tab.dataset.renderedOpen = String(tab.open);
+        const heading = node('summary', undefined, 'tournament-mobile-unit-heading');
+        const unitPeople = [...sourceRows(unit.name)];
+        const unitPresent = unitPeople.filter(row => !row.classList.contains('is-absent'));
+        const unitComplete = unitPresent.filter(row => scoreState(row).completed === 6).length;
+        const unitMissing = unitPresent.length - unitComplete;
+        const unitPresentation = unit.body.querySelector('[data-presentation]')?.value || '';
+        const presentationStatus = node('span',
+          unitPresentation !== '' ? 'Presentazione fatta' : 'Presentazione da fare',
+          'tournament-mobile-unit-status');
+        presentationStatus.dataset.state = unitPresentation !== '' ? 'done' : 'todo';
+        const unitSummary = unitPeople.length === 0
+          ? 'Nessuna persona assegnata'
+          : unitPresent.length === 0
+            ? `Presenti 0/${unitPeople.length} · segna le presenze`
+            : unitMissing
+              ? `Presenti ${unitPresent.length}/${unitPeople.length} · ${unitMissing} ${unitMissing === 1 ? 'valutazione mancante' : 'valutazioni mancanti'}`
+              : `Presenti ${unitPresent.length}/${unitPeople.length} · valutazioni complete`;
+        const label = node('span', unit.name, 'tournament-mobile-unit-name');
+        const details = node('span', unitSummary, 'tournament-mobile-unit-summary');
+        heading.append(label, presentationStatus, details);
+        heading.setAttribute('aria-label', `${unit.name}. ${presentationStatus.textContent}. ${unitSummary}.`);
+        tab.append(heading);
+        const content = node('div', undefined, 'tournament-mobile-unit-details');
+        if (tab.open) content.append(presentationCard, memberCards);
+        tab.append(content);
+        tab.addEventListener('toggle', () => {
+          if (!tab.isConnected || tab.dataset.renderedOpen === String(tab.open)) return;
+          tab.dataset.renderedOpen = String(tab.open);
           selectedUnit = unit.name;
+          openUnit = tab.open ? unit.name : '';
           renderMobile({ type: 'unit', value: unit.name });
         });
-        tab.classList.add('tournament-mobile-unit');
-        tab.dataset.unit = unit.name;
-        tab.setAttribute('aria-pressed', String(unit.name === selectedUnit));
         return tab;
       }));
-      const presentation = selected?.body.querySelector('[data-presentation]');
       presentationScale.replaceChildren(...Array.from({ length: 6 }, (_, value) => {
         const option = button(String(value), () => {
           setSourceValue(presentation, String(value));
@@ -1608,8 +1666,8 @@
           const card = node('article', undefined, 'tournament-mobile-person is-absent');
           const heading = node('div', undefined, 'tournament-mobile-person-heading');
           heading.append(node('strong', name), node('span', 'Non presente'));
-          card.append(heading, node('p', 'Segna la presenza per valutarlo', 'members-note'));
-          const attendanceLink = button('Vai a Presenze', () => {
+          card.append(heading);
+          const attendanceLink = button('Apri presenze', () => {
             setEventView('presenze');
             $('event-view-nav').querySelector('[data-event-view="presenze"]').focus();
           });
@@ -1633,7 +1691,8 @@
       }));
       refreshSheetPressed();
       if (focus?.type === 'unit')
-        [...unitTabs.querySelectorAll('.tournament-mobile-unit')].find(tab => tab.dataset.unit === focus.value)?.focus();
+        [...unitTabs.querySelectorAll('.tournament-mobile-unit')].find(tab => tab.dataset.unit === focus.value)
+          ?.querySelector('.tournament-mobile-unit-heading')?.focus();
       if (focus?.type === 'presentation')
         presentationScale.querySelector(`[data-presentation-value="${focus.value}"]`)?.focus();
     };
@@ -1728,41 +1787,345 @@
     });
     syncTournamentMobile = renderMobile;
     renderMobile();
+    updateTournamentAvailability();
+  }
+  function updateTournamentAvailability() {
+    for (const row of $('tournament-members').querySelectorAll('.tournament-person')) {
+      const attendance = [...$('event-attendance').querySelectorAll('.activity-person')]
+        .find(person => Number(person.dataset.personId) === Number(row.dataset.personId));
+      const present = attendance?.querySelector('select').value === 'presente';
+      row.classList.toggle('is-absent', !present);
+      row.querySelector('.tournament-presence-state').textContent = present ? '' : 'Non presente';
+      row.querySelectorAll('select, input').forEach(control => { control.disabled = !present; });
+    }
+    syncTournamentMobile();
+  }
+  function readTournament() {
+    const memberRows = [...$('tournament-members').querySelectorAll('.tournament-person')];
+    const members = memberRows.map(row => {
+      const values = Object.fromEntries([...row.querySelectorAll('[data-tournament-field]')].map(control => {
+        const key = control.dataset.tournamentField;
+        return [key, key === 'punctuality' ? (control.value === '' ? null : control.value === 'true') :
+          control.value === '' ? null : Number(control.value)];
+      }));
+      return { personId: Number(row.dataset.personId), unit: row.dataset.unit, ...values };
+    });
+    const presentations = [...$('event-tournament').querySelectorAll('[data-presentation]')].map(control => ({
+      unit: control.closest('[data-unit]').dataset.unit, score: control.value === '' ? null : Number(control.value),
+    }));
+    return { members, presentations };
+  }
+  function renderTournament() {
+    if (branch() !== 'L/C') return;
+    const events = data.events.filter(item => item.branch === 'L/C' && tournamentEvent(item.kind))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    const activeMemberIds = new Set(roster().map(member => member.id));
+    const rows = new Map();
+    for (const event of events) {
+      if (!event.tournament) continue;
+      const members = event.tournament.members.filter(person => activeMemberIds.has(person.personId));
+      for (const score of TM.standings(members, event.attendance, event.tournament.presentations)) {
+        if (!rows.has(score.unit)) rows.set(score.unit, {
+          unit: score.unit,
+          values: Object.fromEntries(TM.categories.map(item => [item.key, []])),
+        });
+        const unitScores = rows.get(score.unit);
+        for (const item of TM.categories) if (score.values[item.key] !== null) unitScores.values[item.key].push(score.values[item.key]);
+      }
+    }
+    const scores = [...rows.values()].map(item => ({
+      ...item,
+      values: Object.fromEntries(Object.entries(item.values).map(([key, values]) =>
+        [key, values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null])),
+    }));
+    const rankings = node('div', undefined, 'tournament-category-grid');
+    for (const { key, label } of TM.categories) {
+      const ranked = scores.slice().sort((a, b) => {
+        if (a.values[key] === null) return b.values[key] === null ? a.unit.localeCompare(b.unit, 'it') : 1;
+        if (b.values[key] === null) return -1;
+        return b.values[key] - a.values[key] || a.unit.localeCompare(b.unit, 'it');
+      });
+      const section = node('section', undefined, 'tournament-category-ranking');
+      section.dataset.category = key;
+      const list = node('ol', undefined, 'tournament-category-list');
+      list.id = `tournament-ranking-${key}`;
+      list.setAttribute('aria-label', `Classifica ${label}`);
+      const heading = node('button', undefined, 'tournament-category-heading');
+      heading.type = 'button';
+      heading.setAttribute('aria-expanded', 'false');
+      heading.setAttribute('aria-controls', list.id);
+      heading.append(node('h3', label), node('span', `${ranked.length} sestiglie`, 'tournament-category-count'));
+      const firstPlace = ranked.find(item => item.values[key] !== null);
+      if (firstPlace) {
+        const [unitColor] = attendanceColors(firstPlace.unit);
+        const winner = node('span', undefined, 'tournament-category-winner');
+        const position = node('span', '#1', 'tournament-category-winner-position');
+        const marker = node('span', undefined, 'tournament-category-winner-color');
+        marker.style.setProperty('--unit-color', unitColor);
+        marker.setAttribute('aria-hidden', 'true');
+        winner.append(position, marker, node('span', firstPlace.unit, 'tournament-category-winner-name'));
+        heading.append(winner);
+      }
+      list.hidden = true;
+      heading.addEventListener('click', () => {
+        const expanded = heading.getAttribute('aria-expanded') === 'true';
+        heading.setAttribute('aria-expanded', String(!expanded));
+        list.hidden = expanded;
+      });
+      for (const item of ranked) {
+        const score = item.values[key];
+        const rank = score === null ? '—' :
+          String(ranked.filter(other => other.values[key] !== null && other.values[key] > score).length + 1);
+        const [unitColor] = attendanceColors(item.unit);
+        const entry = node('li', undefined, 'tournament-category-entry');
+        entry.dataset.unit = item.unit;
+        entry.dataset.rank = rank;
+        entry.style.setProperty('--unit-color', unitColor);
+        const position = node('span', rank === '—' ? '—' : '#' + rank, 'tournament-category-position');
+        position.setAttribute('aria-label', rank === '—' ? 'Non classificata' : 'Posizione ' + rank);
+        const marker = node('span', undefined, 'tournament-unit-color');
+        marker.setAttribute('aria-hidden', 'true');
+        const name = node('span', item.unit, 'tournament-unit-name');
+        const value = node('strong', score === null ? '—' : score.toFixed(1) + '%', 'tournament-category-score');
+        if (score === null) entry.dataset.scored = 'false';
+        entry.append(position, marker, name, value);
+        list.append(entry);
+      }
+      section.append(heading, list);
+      rankings.append(section);
+    }
+    $('tournament-rankings').replaceChildren(...(scores.length
+      ? [rankings]
+      : [node('p', 'Le classifiche compariranno quando saranno salvati i primi punteggi.', 'members-note')]));
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
+    const current = events.find(event => AM.liveProgram(event).active) ||
+      events.filter(event => event.date > today).at(-1) || events[0];
+    const meeting = (event, primary) => {
+      const card = node('article', undefined, 'tournament-meeting' + (primary ? ' tournament-current' : ''));
+      const tournament = event.tournament;
+      const scored = new Set((tournament?.members || []).filter(person =>
+        person.punctuality !== null || tournamentFields.some(([key]) => person[key] !== null)).map(person => person.personId));
+      const present = event.attendance.filter(person => person.status === 'presente');
+      const done = present.filter(person => scored.has(person.personId)).length;
+      const unitOf = new Map((tournament?.members || []).map(person => [person.personId, person.unit || 'Senza sestiglia']));
+      const units = new Set(present.map(person => unitOf.get(person.personId) || roster().find(member => member.id === person.personId)?.unit || 'Senza sestiglia'));
+      const presented = (tournament?.presentations || []).filter(item => item.score !== null).length;
+      const total = present.length, complete = total > 0 && done >= total && presented >= units.size;
+      const state = !total ? 'empty' : complete ? 'done' : done || presented ? 'partial' : 'todo';
+      const label = { empty: 'Presenze da registrare', done: 'Completa', partial: 'Incompleta', todo: 'Da valutare' }[state];
+      card.dataset.state = state;
+      const head = node('div', undefined, 'tournament-meeting-head');
+      head.append(node(primary ? 'h4' : 'h5', event.title), node('span', dateRange(event), 'tournament-meeting-date'),
+        node('b', label, 'tournament-state'));
+      const bar = node('div', undefined, 'tournament-progress'); bar.setAttribute('aria-hidden', 'true');
+      const fill = node('i'); fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%'; bar.append(fill);
+      const detail = !total ? 'Nessun presente: segna prima le presenze.' :
+        `Schede ${done}/${total}` + (done < total ? ` · mancano ${total - done}` : '') +
+        ` · Presentazioni ${Math.min(presented, units.size)}/${units.size}` +
+        (presented < units.size ? ` · mancano ${units.size - presented}` : '');
+      const action = button(complete ? 'Rivedi' : done || presented ? 'Completa valutazione' : 'Valuta attività',
+        () => openEvent(event, false, true));
+      if (primary && !complete) action.className = 'button button-primary';
+      card.append(head, bar, node('p', detail, 'tournament-detail'), action);
+      return card;
+    };
+    $('tournament-events').replaceChildren(...(current ? [meeting(current, true),
+      ...events.filter(event => event !== current).map(event => meeting(event, false))] : []));
+    if (!events.length) $('tournament-events').append(node('p', 'Crea una riunione o una caccia L/C per registrare i punteggi.', 'members-note'));
+  }
+  function readAttendance() {
+    return [...$('event-attendance').querySelectorAll('.activity-person')].map(row => ({
+      personId: Number(row.dataset.personId), status: row.querySelector('select').value,
+      paidCents: AM.cents(row.querySelector('[data-paid]').value),
+    }));
+  }
+  function updateAttendance() {
+    let attendance, feeCents;
+    try {
+      feeCents = AM.cents(eventForm.elements.fee.value);
+      attendance = readAttendance();
+    } catch (error) {
+      $('event-totals').textContent = error.message;
+      return;
+    }
+    totals($('event-totals'), { feeCents, attendance });
+    const hasMoney = feeCents > 0;
+    $('event-view-nav').querySelector('[data-event-view="quote"]').hidden = !hasMoney;
+    $('event-totals').hidden = !hasMoney || eventView !== 'quote';
+    if (!hasMoney && eventView === 'quote') { setEventView('presenze'); return; }
+    if (!hasMoney && ['unpaid', 'paid'].includes(memberFilter)) memberFilter = '';
+    for (const filter of $('event-filters').querySelectorAll('[data-member-filter]')) {
+      const needsMoney = ['unpaid', 'paid'].includes(filter.dataset.memberFilter);
+      filter.hidden = filter.disabled = needsMoney && !hasMoney;
+      filter.setAttribute('aria-pressed', String(filter.dataset.memberFilter === memberFilter));
+    }
+    const query = $('event-member-search').value.trim().toLocaleLowerCase('it');
+    [...$('event-attendance').querySelectorAll('.activity-person')].forEach((row, index) => {
+      const person = attendance[index], expected = person.status === 'presente' ? feeCents : 0;
+      const remaining = Math.max(0, expected - person.paidCents);
+      const excess = Math.max(0, person.paidCents - expected);
+      const noFeeDue = ['assente', 'giustificato'].includes(person.status);
+      row.dataset.status = person.status;
+      row.dataset.balanceState = remaining ? 'unpaid' : excess ? 'excess' : 'paid';
+      row.querySelector('[data-person-status]').textContent = eventView === 'quote'
+        ? noFeeDue ? person.status[0].toLocaleUpperCase('it') + person.status.slice(1) + ' · nessuna quota'
+          : !person.status ? 'Da registrare'
+            : remaining ? person.status === 'presente'
+              ? `Presente · mancano ${AM.money(remaining)}` : AM.money(remaining) + ' da ricevere'
+              : excess ? AM.money(excess) + ' in più'
+              : feeCents > 0 ? 'Presenza e quota' : 'Saldato'
+        : person.status === 'presente' ? feeCents > 0
+          ? person.paidCents >= feeCents ? 'Presente · quota pagata'
+            : person.paidCents > 0 ? `Presente · mancano ${AM.money(remaining)}` : 'Presente · quota non inserita'
+          : '✓ Presente'
+          : person.status ? (person.status === 'assente' ? '− ' : '') +
+            person.status[0].toUpperCase() + person.status.slice(1) : '○ Da registrare';
+      const payment = row.querySelector('.activity-payment');
+      const hasMoney = feeCents > 0;
+      const paymentVisible = hasMoney;
+      payment.hidden = !paymentVisible;
+      if (!paymentVisible) payment.open = false;
+      const nextAction = !hasMoney
+        ? person.status === 'presente' ? 'Assente' : 'Presente'
+        : person.status === 'presente' ? 'Assente'
+          : 'Presente';
+      row.dataset.cardAction = eventView === 'presenze' ? 'cycle' : eventView === 'quote' ? 'payment' : '';
+      row.tabIndex = ['presenze', 'quote'].includes(eventView) ? 0 : -1;
+      const currentStatus = row.querySelector('[data-person-status]').textContent;
+      row.setAttribute('aria-label', eventView === 'presenze'
+        ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per ${nextAction}.`
+        : eventView === 'quote'
+          ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per ${payment.open ? 'chiudere' : 'aprire'} i dettagli del versamento.`
+          : `${row.dataset.memberName}: ${currentStatus}.`);
+      if (eventView === 'quote') row.setAttribute('aria-expanded', String(payment.open));
+      else row.removeAttribute('aria-expanded');
+      row.querySelector('[data-balance]').replaceChildren(
+        ...[['Atteso', expected], ['Ricevuto', person.paidCents], ['Da ricevere', remaining], ['Versato in più', excess]]
+          .map(([label, amount]) => {
+            const value = node('span', label + ': ');
+            value.append(node('strong', AM.money(amount)));
+            return value;
+          }));
+      const quoteSummary = row.querySelector('[data-quote-summary]');
+      quoteSummary.hidden = eventView !== 'quote';
+      quoteSummary.textContent = noFeeDue
+        ? `${person.status[0].toLocaleUpperCase('it') + person.status.slice(1)} · nessuna quota`
+        : !person.status ? 'Presenza da registrare'
+          : `Quota ${AM.money(expected)} · ricevuto ${AM.money(person.paidCents)} · residuo ${AM.money(remaining)}`;
+      row.querySelector('[data-mark-paid]').hidden =
+        eventView !== 'quote' || !hasMoney || person.status !== 'presente' || remaining === 0;
+      row.hidden = !row.dataset.name.includes(query) ||
+        (memberFilter === 'presente' && person.status !== 'presente') ||
+        (memberFilter === 'unpaid' && !remaining && !(eventView === 'quote' && row.querySelector('.activity-payment').open)) ||
+        (memberFilter === 'paid' && !person.paidCents);
+    });
+    for (const group of $('event-attendance').querySelectorAll('.activity-attendance-group')) {
+      const rows = [...group.querySelectorAll('.activity-person')];
+      group.hidden = rows.every(row => row.hidden);
+      group.querySelector('.activity-attendance-unit-label').textContent =
+        `${group.dataset.unit} · ${rows.filter(row => row.dataset.status === 'presente').length}/${rows.length} presenti`;
+    }
+    $('event-attendance-count').textContent =
+      `${attendance.filter(person => person.status === 'presente').length} su ${attendance.length} presenti`;
+    updateTournamentAvailability();
+  }
+  function filterAttendance() {
+    updateAttendance();
+    for (const group of $('event-attendance').querySelectorAll('.activity-attendance-group'))
+      if (!group.hidden) group.open = true;
+  }
+  function setAttendanceFiltersOpen(open) {
+    $('event-filters-panel').hidden = !open;
+    const toggle = $('event-filters-toggle');
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Nascondi i filtri soci' : 'Mostra i filtri soci');
+  }
+  function renderLiveMaterials(moment) {
+    const section = $('event-live-materials'), list = $('event-live-material-list');
+    const items = moment && Array.isArray(moment.materials)
+      ? AM.materialSummary([moment]).filter(item =>
+        item.details.some(detail => !detail.note && detail.moment === moment.title))
+      : [];
+    list.replaceChildren(...items.map(item => {
+      const option = materialOptions.get(materialKey(item.title, item.unit));
+      const checkbox = node('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = typeof option?.done === 'boolean' ? option.done : item.done;
+      const quantity = item.quantity === null ? 'Quantità da definire'
+        : `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(item.quantity)}${item.unit ? ` ${item.unit}` : ''}`;
+      checkbox.setAttribute('aria-label', `${item.title}: ${quantity}`);
+      checkbox.onchange = () => {
+        setMaterialOption(item, {
+          done: checkbox.checked,
+          reused: item.reused,
+          shopping: item.shopping,
+        });
+        renderMaterialsSummary();
+        updateEventSaveState();
+      };
+      const label = node('label', undefined, 'event-live-material-item');
+      label.append(node('span', item.title), node('span', quantity, 'event-live-material-quantity'), checkbox);
+      return label;
+    }));
+    section.hidden = !items.length;
+  }
+  function renderLiveProgram() {
+    const panel = $('event-live');
+    panel.dataset.branch = branch();
+    const live = AM.liveProgram({ date: eventForm.elements.date.value,
+      endDate: eventForm.elements.endDate.value, kind: eventForm.elements.kind.value,
+      startTime: eventForm.elements.startTime.value, endTime: eventForm.elements.endTime.value,
+      program: readProgram() });
+    panel.hidden = eventView !== 'ora';
+    const nowButton = $('event-view-nav').querySelector('[data-event-view="ora"]');
+    nowButton.hidden = isMassEvent() || !live.active;
+    updateProgramTimeline();
+    if (eventView !== 'ora') return;
+    if (!live.active) {
+      $('event-live-clock').textContent = live.finished ? 'Riunione conclusa' : 'Fuori dai giorni dell’attività';
+      $('event-live-moment').replaceChildren(node('p', live.finished
+        ? 'L’orario della riunione è terminato.' : 'Il programma di oggi non è attivo. Apri Programma per preparare i prossimi momenti.'));
+      renderLiveMaterials(null);
       return;
     }
     $('event-live-clock').textContent = 'Oggi · ' + dateLabel(live.date) + ' · ' + live.time + ' · ora italiana';
-    const content = $('event-live-moment'), moment = live.current || live.next;
-    const endLabel = moment?.endTime
-      ? `${moment.endTime}${moment.endDate && moment.endDate !== moment.date ? ' · ' + dateShort(moment.endDate) : ''}` : '';
-    const timeRange = moment ? `${moment.time}${endLabel ? '–' + endLabel : ''}` : '';
-    const nextEndLabel = live.next?.endTime
-      ? `${live.next.endTime}${live.next.endDate && live.next.endDate !== live.next.date
-        ? ' · ' + dateShort(live.next.endDate) : ''}` : '';
+    const content = $('event-live-moment');
     const hasTimedMoments = readProgram().some(item => item.date === live.date && item.time);
-    syncTournamentMobile();
     const meetingRange = isTimedMeetingEvent() &&
       eventForm.elements.startTime.value && eventForm.elements.endTime.value
       ? `${eventForm.elements.startTime.value}–${eventForm.elements.endTime.value}` : '';
     const noMoment = hasTimedMoments ? 'Programma di oggi concluso'
       : meetingRange ? `Riunione · ${meetingRange}` : 'Nessun momento con orario per oggi';
-    content.replaceChildren(node('h4', live.current ? `${timeRange} · ${moment.title}`
-      : live.next ? `Si comincia alle ${timeRange} · ${moment.title}` : noMoment));
-    if (moment) {
-      if (moment.place) content.append(node('p', 'Dove: ' + moment.place));
-      if (moment.description) content.append(node('p', moment.description));
-      if (Array.isArray(moment.materials) && moment.materials.length)
-        content.append(node('p', 'Materiali: ' + moment.materials.map(item =>
-          `${item.title}${item.quantity === null ? '' : ` · ${item.quantity}${item.unit ? ' ' + item.unit : ''}`}`).join(', ')));
-      if (moment.materialNote || typeof moment.materials === 'string' && moment.materials)
-        content.append(node('p', 'Nota materiali: ' + (moment.materialNote || moment.materials)));
-    } else content.append(node('p', noMoment === 'Programma di oggi concluso'
-      ? 'Nessun altro momento con orario è previsto oggi.'
-      : meetingRange && !hasTimedMoments ? 'Orario della riunione.'
-        : 'Completa il programma indicando giorno e ora: non viene ipotizzata un’attività in corso.'));
-    if (live.current) content.append(node('p', live.next
-      ? `A seguire · ${live.next.time}${nextEndLabel ? '–' + nextEndLabel : ''} · ${live.next.title}`
-      : 'Ultimo momento con orario previsto per oggi.'));
+    const renderMoment = (label, item, fallback) => {
+      const card = node('section', undefined, `event-live-card${label === 'Dopo' ? ' event-live-next' : ''}`);
+      card.append(node('p', label, 'event-live-period'));
+      if (!item) {
+        card.append(node('h4', fallback));
+        card.append(node('p', noMoment === 'Programma di oggi concluso'
+          ? 'Nessun altro momento con orario è previsto oggi.'
+          : meetingRange && !hasTimedMoments ? 'Orario della riunione.'
+            : live.next ? 'Il momento successivo deve ancora iniziare.'
+              : 'Completa il programma indicando giorno e ora: non viene ipotizzata un’attività in corso.'));
+        return card;
+      }
+      const endLabel = item.endTime
+        ? `${item.endTime}${item.endDate && item.endDate !== item.date ? ' · ' + dateShort(item.endDate) : ''}` : '';
+      card.append(node('h4', `${item.time}${endLabel ? '–' + endLabel : ''} · ${item.title}`));
+      if (item.place) card.append(node('p', 'Dove: ' + item.place));
+      if (item.description) card.append(node('p', item.description));
+      if (label === 'Dopo' && Array.isArray(item.materials) && item.materials.length)
+        card.append(node('p', 'Materiali: ' + item.materials.map(material =>
+          `${material.title}${material.quantity == null ? '' : ` · ${material.quantity}${material.unit ? ' ' + material.unit : ''}`}`).join(', ')));
+      if (item.materialNote || typeof item.materials === 'string' && item.materials)
+        card.append(node('p', 'Nota materiali: ' + (item.materialNote || item.materials)));
+      return card;
+    };
+    content.replaceChildren(renderMoment('Adesso', live.current,
+      live.next ? 'In attesa del prossimo momento' : noMoment));
+    if (live.next) content.append(renderMoment('Dopo', live.next));
+    else if (live.current) content.append(node('p', 'Ultimo momento con orario previsto per oggi.'));
     for (const item of live.unscheduled) content.append(node('p', 'Oggi, senza orario · ' + item.title));
+    renderLiveMaterials(live.current);
   }
   $('event-live-attendance').onclick = () => {
     setEventView('presenze');
@@ -1770,7 +2133,18 @@
   };
   window.setInterval(() => { if ($('event-dialog').open) renderLiveProgram(); }, 30000);
   window.addEventListener('focus', () => { if ($('event-dialog').open) renderLiveProgram(); });
-  function openEvent(item, focusAttendance = false, focusTournament = false, starter = '') {
+  async function openEvent(item, focusAttendance = false, focusTournament = false, starter = '') {
+    if (item) {
+      try { await acquireEditLock('events', item.id); }
+      catch (error) {
+        try { await openActivityWatch('events', item); }
+        catch (watchError) {
+          $('activities-status').textContent = watchError.message || error.message;
+          $('activities-status').dataset.tone = 'error';
+        }
+        return;
+      }
+    }
     editingEvent = item || null; eventForm.reset(); $('event-error').textContent = '';
     activityPlaceChanged = false;
     const places = [...new Set((item?.program || []).map(moment => moment.place || ''))];
@@ -1791,7 +2165,9 @@
     $('event-draft-banner').hidden = !!item;
     $('event-mobile-draft').hidden = !!item;
     $('event-settings').open = !matchMedia('(max-width: 760px)').matches;
-    $('event-filters').open = false;
+    memberFilter = '';
+    $('event-member-search').value = '';
+    setAttendanceFiltersOpen(false);
     $('event-program-section').open = true;
     $('event-materials-section').open = matchMedia('(min-width: 1100px)').matches;
     programIndex = 0;
@@ -1802,7 +2178,7 @@
     eventForm.elements.kind.disabled = !!item?.tournament || item?.kind === 'messa';
     eventForm.elements.title.value = item?.title || '';
     eventForm.elements.fee.value = ((item?.feeCents || 0) / 100).toFixed(2);
-    $('event-member-search').value = $('event-member-filter').value = '';
+    $('event-member-search').value = '';
     const todayText = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
     eventForm.elements.date.value = item?.date || (winterCamp ? '2027-01-02' : todayText);
     eventForm.elements.endDate.value = item?.endDate || item?.date || (winterCamp ? '2027-01-05' : todayText);
@@ -1857,22 +2233,10 @@
         const cycleAttendance = () => {
           try {
             const previous = AM.cents(paid.value);
-            const fee = AM.cents(eventForm.elements.fee.value);
             let status, received = previous;
-            if (fee === 0) {
-              status = select.value === 'presente' ? 'assente' : 'presente';
-              if (status === 'assente' && previous > 0 &&
-                  !confirm(`Segnare ${person.name} assente e azzerare il versato di ${AM.money(previous)}?`)) return;
-              if (status === 'assente') received = 0;
-            } else if (select.value !== 'presente') {
-              status = 'presente';
-            } else if (previous < fee) {
-              status = 'presente';
-              received = fee;
-            } else {
-              if (previous > 0 &&
-                  !confirm(`Segnare ${person.name} assente e azzerare il versato di ${AM.money(previous)}?`)) return;
-              status = 'assente';
+            status = select.value === 'presente' ? 'assente' : 'presente';
+            if (status === 'assente' && previous > 0) {
+              if (!confirm(`Segnare ${person.name} assente e azzerare il versato di ${AM.money(previous)}?`)) return;
               received = 0;
             }
             select.value = status;
@@ -1936,6 +2300,24 @@
         const paymentSummary = node('summary');
         paymentSummary.setAttribute('aria-label', `Dettagli del versamento per ${person.name}`);
         payment.append(paymentSummary);
+        const quoteSummary = node('p', undefined, 'activity-quote-summary');
+        quoteSummary.dataset.quoteSummary = '';
+        const markPaid = node('button', 'Segna pagato', 'button button-primary activity-mark-paid');
+        markPaid.type = 'button';
+        markPaid.setAttribute('aria-label', `Segna pagato per ${person.name}`);
+        markPaid.dataset.markPaid = '';
+        markPaid.onclick = () => {
+          try {
+            paid.value = (AM.cents(eventForm.elements.fee.value) / 100).toFixed(2);
+            paid.dataset.edited = 'manual';
+            select.value = 'presente';
+            $('event-error').textContent = '';
+            updateAttendance();
+            updateEventSaveState();
+          } catch (error) {
+            $('event-error').textContent = error.message;
+          }
+        };
         const paymentControls = node('div', undefined, 'activity-person-controls');
         paymentControls.append(paidLabel);
         const balance = node('div', undefined, 'activity-fee-balance'); balance.dataset.balance = '';
@@ -1959,7 +2341,7 @@
           if (eventView === 'presenze') cycleAttendance();
           else togglePayment();
         });
-        row.append(summary, controls, payment);
+        row.append(summary, quoteSummary, markPaid, controls, payment);
         return row;
       };
       const orderedGroup = orderUnitMembers(group);
@@ -1979,15 +2361,20 @@
       filter.setAttribute('aria-pressed', String(filter.dataset.materialFilter === materialFilter));
     const tournamentEnabled = tournamentEvent(eventForm.elements.kind.value);
     $('event-tournament').hidden = !tournamentEnabled;
-    $('event-tournament').open = focusTournament;
     if (tournamentEnabled) renderTournamentControls(persons.map(person), item);
     setEventView(focusTournament ? 'torneo' : focusAttendance ? 'presenze' : eventViews.get(item?.id) || 'programma');
     updateAttendance();
     openDialog('event-dialog', eventForm);
     if (eventView === 'programma') queueMicrotask(scrollToCurrentProgram);
+    queueCurrentEventDraft();
     if (focusAttendance) queueMicrotask(() =>
       [...$('event-attendance').querySelectorAll('.activity-person')].find(row => !row.hidden)?.focus());
-    if (focusTournament) queueMicrotask(() => $('event-tournament').querySelector('[data-presentation]')?.focus());
+    if (focusTournament) queueMicrotask(() => {
+      const target = matchMedia('(max-width: 800px)').matches
+        ? $('tournament-mobile').querySelector('.tournament-mobile-unit-heading')
+        : $('event-tournament').querySelector('[data-presentation]');
+      target?.focus();
+    });
   }
   function guidance(current = pathTitle()) {
     const kind = pathForm.elements.kind.value, hunt = kind === 'hunt';
@@ -2036,10 +2423,21 @@
     closed.disabled = !complete && !closed.checked;
     closed.setCustomValidity(closed.checked && !complete ? 'Conquista tutte le prede o riapri la stagione togliendo la spunta.' : '');
   }
-  function openPath(item) {
+  async function openPath(item) {
     const selectedMember = pathMember();
     if (!selectedMember || item && (item.personId !== selectedMember.id || item.branch !== branch())) return;
     item = item && (pathDrafts.get(item.id) || item);
+    if (item) {
+      try { await acquireEditLock('paths', item.id); }
+      catch (error) {
+        try { await openActivityWatch('paths', item); }
+        catch (watchError) {
+          $('activities-status').textContent = watchError.message || error.message;
+          $('activities-status').dataset.tone = 'error';
+        }
+        return;
+      }
+    }
     editingPath = item || null; pathForm.reset(); $('path-error').textContent = '';
     $('path-heading').textContent = item ? 'Gestisci percorso' : 'Nuovo percorso';
     const types = branch() === 'L/C' ? ['hunt', 'specialty'] : ['specialty', 'badge'];
@@ -2056,6 +2454,7 @@
     pathForm.elements.closed.checked = !!item?.closed;
     $('delete-path').hidden = !item;
     guidance(pathForm.elements.title.value); openDialog('path-dialog', pathForm);
+    queueCurrentPathDraft();
   }
   async function save(category, form, existing, payload, errorId, dialogId) {
     if (busy) return;
@@ -2069,6 +2468,7 @@
       const saved = await A.request('activities/' + category + (existing ? '/' + existing.id : ''),
         existing ? 'PATCH' : 'POST', { ...payload, branch: branch(), ...(existing ? { revision: existing.revision } : {}) });
       data[category] = [saved, ...data[category].filter(item => item.id !== saved.id)];
+      if (existing) await releaseEditLock(category, existing.id);
       if (dialogId === 'event-dialog') {
         editingEvent = saved;
         originalForm = snapshot(form);
@@ -2090,6 +2490,65 @@
   }
   function showEventSaveSummary(payload, existing) {
     const items = [], add = value => items.push(node('li', value));
+    if (existing) {
+      add(`Modifiche a «${existing.title}»`);
+      const changed = (before, after) => JSON.stringify(before) !== JSON.stringify(after);
+      const scalarFields = [
+        ['Titolo', 'title', value => value || '—'],
+        ['Tipo', 'kind', value => value || '—'],
+        ['Data', 'date', dateLabel],
+        ['Data finale', 'endDate', dateLabel],
+        ['Inizio', 'startTime', value => value || '—'],
+        ['Fine', 'endTime', value => value || '—'],
+        ['Quota per socio', 'feeCents', value => AM.money(value || 0)],
+      ];
+      for (const [label, key, format] of scalarFields) {
+        if (changed(existing[key] ?? '', payload[key] ?? ''))
+          add(`${label}: ${format(existing[key])} → ${format(payload[key])}`);
+      }
+      const memberName = id => data.members.find(member => member.id === id)?.name || `Socio ${id}`;
+      const oldAttendance = new Map((existing.attendance || []).map(person => [person.personId, person]));
+      for (const person of payload.attendance) {
+        const before = oldAttendance.get(person.personId);
+        if (!before) continue;
+        const oldStatus = before.status || 'assente', nextStatus = person.status || 'assente';
+        if (oldStatus !== nextStatus)
+          add(`Presenze · ${memberName(person.personId)}: ${oldStatus} → ${nextStatus}`);
+        if ((before.paidCents || 0) !== (person.paidCents || 0))
+          add(`Versato · ${memberName(person.personId)}: ${AM.money(before.paidCents || 0)} → ${AM.money(person.paidCents || 0)}`);
+      }
+      const sections = [
+        ['Programma', existing.program || [], payload.program || [], item =>
+          `${dateLabel(item.date)}${item.time ? ' ' + item.time : ''} · ${item.title}`],
+        ['Cose da fare', existing.tasks || [], payload.tasks || [], item =>
+          `${item.done ? 'Completata' : 'Da fare'} · ${item.title}`],
+        ['Materiali', existing.materials || [], payload.materials || [], item =>
+          `${item.title}${item.quantity != null ? ` · ${item.quantity} ${item.unit || ''}` : ''}${item.shopping ? ' · da comprare' : ''}`],
+        ['Lista della spesa', existing.shopping || [], payload.shopping || [], item =>
+          `${item.title}${item.quantity ? ` · ${item.quantity}` : ''}`],
+        ['Torneo', existing.tournament || null, payload.tournament || null,
+          value => value ? `${value.members.length} partecipanti, ${value.presentations.length} presentazioni` : 'nessun dato'],
+      ];
+      for (const [label, before, after, format] of sections) {
+        if (payload.kind === 'messa' || !changed(before, after)) continue;
+        if (label === 'Torneo') {
+          add(`${label}: valutazioni aggiornate (${format(after)})`);
+          continue;
+        }
+        const differences = [];
+        for (let index = 0; index < Math.max(before.length, after.length); index++) {
+          const previous = before[index], next = after[index];
+          if (changed(previous, next))
+            differences.push(`${previous ? format(previous) : 'nuovo'} → ${next ? format(next) : 'rimosso'}`);
+        }
+        add(`${label}: ${differences.join('; ')}`);
+      }
+      if (items.length === 1) add('Nessuna variazione rispetto alla versione salvata.');
+      $('event-confirm-summary').replaceChildren(...items);
+      pendingEventSave = { payload, existing };
+      $('event-confirm-dialog').showModal();
+      return;
+    }
     add(`${existing ? 'Aggiorna' : 'Crea'} attività · ${payload.title} (${payload.kind})`);
     add(`Branca: ${branch()}`);
     const date = payload.endDate && payload.endDate !== payload.date
@@ -2195,6 +2654,7 @@
     try {
       const saved = await persistPath(editingPath, payload);
       data.paths = [saved, ...data.paths.filter(item => item.id !== saved.id)];
+      if (editingPath) editLocks.delete(lockKey('paths', editingPath.id));
       pathDrafts.delete(saved.id); pathSaveError = '';
       $('path-dialog').close();
       $('activities-status').textContent = 'Percorso salvato.';
@@ -2217,6 +2677,7 @@
     $('path-error').textContent = 'Eliminazione in corso…';
     try {
       await A.request('activities/paths/' + saved.id, 'DELETE', { revision: saved.revision });
+      editLocks.delete(lockKey('paths', saved.id));
       data.paths = data.paths.filter(item => item.id !== saved.id);
       pathDrafts.delete(saved.id); pathSaveError = ''; editingPath = null;
       $('path-dialog').close();
@@ -2294,7 +2755,9 @@
     if (event.target.closest('#event-program-view')) setEventView('programma');
     else if (event.target.closest('#event-tournament')) setEventView('torneo');
     else if (event.target.closest('#event-people-view')) {
-      $('event-member-search').value = $('event-member-filter').value = '';
+      $('event-member-search').value = '';
+      memberFilter = '';
+      setAttendanceFiltersOpen(false);
       setEventView(eventForm.elements.fee.valueAsNumber > 0 ? 'quote' : 'presenze');
     }
     let parent = event.target.parentElement;
@@ -2336,11 +2799,29 @@
     updateProgramTimeline();
     if (event.target.matches('[data-material-name], [data-material-quantity], [data-material-unit]'))
       renderMaterialsSummary();
+    if (event.target.matches('#tournament-members [data-tournament-field], #tournament-members [data-presentation]'))
+      syncTournamentMobile();
   });
   eventForm.addEventListener('change', updateEventSaveState);
+  eventForm.addEventListener('change', event => {
+    if (event.target.matches('#tournament-members [data-tournament-field], #tournament-members [data-presentation]'))
+      syncTournamentMobile();
+  });
   eventForm.addEventListener('click', () => queueMicrotask(updateEventSaveState));
   $('event-member-search').oninput = filterAttendance;
-  $('event-member-filter').onchange = filterAttendance;
+  $('event-filters-toggle').onclick = () =>
+    setAttendanceFiltersOpen($('event-filters-panel').hidden);
+  $('event-filters').querySelectorAll('[data-member-filter]').forEach(filter => {
+    filter.onclick = () => {
+      memberFilter = filter.dataset.memberFilter;
+      filterAttendance();
+    };
+  });
+  $('event-filters-panel').onkeydown = event => {
+    if (event.key !== 'Escape') return;
+    setAttendanceFiltersOpen(false);
+    $('event-filters-toggle').focus();
+  };
   $('activity-material-name').addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); $('activity-material-quantity').focus(); }
   });
@@ -2384,13 +2865,13 @@
         const event = data.events.find(item => String(item.id) === eventId);
         if (event) {
           $('activities-branch').value = event.branch; render();
-          openEvent(event, params.get('presenze') === '1', params.get('vista') === 'torneo');
+          await openEvent(event, params.get('presenze') === '1', params.get('vista') === 'torneo');
           const view = params.get('ora') === '1' ? 'ora' : params.get('vista') ||
             (params.get('presenze') === '1' ? 'presenze' : 'programma');
           setEventView(view);
           if (view === 'ora') queueMicrotask(() => $('event-live').focus());
           if (params.get('filtro') === 'unpaid') {
-            $('event-member-filter').value = 'unpaid'; $('event-filters').open = true; filterAttendance();
+            memberFilter = 'unpaid'; setAttendanceFiltersOpen(true); filterAttendance();
           }
         }
         else {
@@ -2409,10 +2890,10 @@
   $('activities-retry').onclick = load;
   if (window.NAS?.user && (window.NAS.user.admin || kinds[window.NAS.user.serviceBranch])) load();
   else $('activities-login').hidden = false;
+  pathFilterToggle.onclick = () => setPathFiltersOpen($('paths-filter-panel').hidden);
+  $('paths-filter-panel').onkeydown = event => {
+    if (event.key !== 'Escape' || !compactPathFilters.matches) return;
+    setPathFiltersOpen(false);
+    pathFilterToggle.focus();
+  };
 })();
-    if (event.target.matches('#tournament-members [data-tournament-field], #tournament-members [data-presentation]'))
-      syncTournamentMobile();
-  eventForm.addEventListener('change', event => {
-    if (event.target.matches('#tournament-members [data-tournament-field], #tournament-members [data-presentation]'))
-      syncTournamentMobile();
-  });

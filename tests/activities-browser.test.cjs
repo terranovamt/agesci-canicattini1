@@ -133,15 +133,17 @@ test("demo screens expose navigation, individual paths, clear attendance and com
           await click('#event-attendance .activity-person');
           assert.deepEqual(await page.evaluate(`(() => ({
             status: document.querySelector('#event-attendance .activity-person').dataset.status,
-            paid: ACTIVITIES_MODEL.cents(document.querySelector('#event-attendance [data-paid]').value),
-            label: document.querySelector('#event-attendance [data-person-status]').textContent
-          }))()`), { status: 'presente', paid: initialAttendance.fee, label: 'Presente · quota pagata' });
+            paid: ACTIVITIES_MODEL.cents(document.querySelector('#event-attendance [data-paid]').value)
+          }))()`), { status: 'assente', paid: 0 },
+          "the attendance card only changes presence and does not create a payment");
+          await click('#event-attendance .activity-person');
+          await fill('#event-attendance [data-paid]', "1");
           await page.evaluate("window.confirm = () => false");
           await click('#event-attendance .activity-person');
           assert.deepEqual(await page.evaluate(`(() => ({
             status: document.querySelector('#event-attendance .activity-person').dataset.status,
             paid: ACTIVITIES_MODEL.cents(document.querySelector('#event-attendance [data-paid]').value)
-          }))()`), { status: 'presente', paid: initialAttendance.fee },
+          }))()`), { status: 'presente', paid: 100 },
           "declining the confirmation preserves the payment");
           await page.evaluate("window.confirm = () => true");
           await click('#event-attendance .activity-person');
@@ -498,6 +500,30 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
       await go("");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
       await go("attivita.html");
+      await wait("!document.querySelector('#activities-app > .section-nav').hidden");
+      const sectionNav = await page.evaluate(`(() => {
+        const nav = document.querySelector('#activities-app > .section-nav');
+        const rect = nav.getBoundingClientRect();
+        const buttons = [...nav.querySelectorAll('button:not([hidden])')];
+        return {
+          position: getComputedStyle(nav).position,
+          bottom: rect.bottom,
+          viewportBottom: innerHeight,
+          buttonsFit: buttons.every(button => {
+            const buttonRect = button.getBoundingClientRect();
+            return buttonRect.left >= 0 && buttonRect.right <= innerWidth;
+          }),
+          iconsVisible: buttons.length > 0 && buttons.every(button => {
+            const icon = button.querySelector('.section-tab-icon');
+            return icon && getComputedStyle(icon).display !== 'none' && icon.getAttribute('aria-hidden') === 'true';
+          }),
+        };
+      })()`);
+      assert.equal(sectionNav.position, "fixed");
+      assert.ok(Math.abs(sectionNav.bottom - sectionNav.viewportBottom) <= 1,
+        "main activity navigation stays at the bottom of the mobile viewport");
+      assert.equal(sectionNav.buttonsFit, true, "all visible section tabs fit within the mobile navigation");
+      assert.equal(sectionNav.iconsVisible, true, "mobile section tabs use decorative icons without changing their accessible names");
       await click("#new-event");
       await wait("document.getElementById('event-dialog')?.open");
       await page.evaluate(`{
@@ -507,13 +533,17 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
           field.dispatchEvent(new Event(type, {bubbles:true}));
         };
         set('#event-form [name=kind]', 'caccia', 'change');
-        set('#event-form [name=title]', 'Caccia al bosco', 'input');
+        set('#event-form [name=title]', 'Fine settimana al bosco - L/C', 'input');
         set('#event-form [name=date]', '2027-01-03', 'input');
         set('#event-form [name=fee]', '12.50', 'input');
       }`);
+      await wait(`Math.abs(parseFloat(getComputedStyle(document.getElementById('event-dialog'))
+        .getPropertyValue('--event-mobile-heading-height')) -
+        document.querySelector('#event-form > .members-dialog-heading').getBoundingClientRect().height) < 1`);
       const mobile = await page.evaluate(`(() => {
         const dialog = document.getElementById('event-dialog');
         const header = document.querySelector('#event-form > .members-dialog-heading');
+        const title = document.getElementById('event-heading');
         const nav = document.getElementById('event-view-nav');
         const save = document.querySelector('#event-form .event-save-bar');
         const saveButton = save.querySelector('button[type=submit]');
@@ -529,6 +559,8 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
           fullscreen: Math.abs(dialog.getBoundingClientRect().width - innerWidth) < 1 &&
             Math.abs(dialog.getBoundingClientRect().height - innerHeight) < 1,
           stickyHeader: getComputedStyle(header).position === 'sticky',
+          titleFits: title.clientWidth > 200 && title.scrollWidth <= title.clientWidth &&
+            getComputedStyle(title).whiteSpace === 'normal' && getComputedStyle(title).textOverflow === 'clip',
           meta: document.getElementById('event-mobile-meta').textContent,
           title: document.getElementById('event-heading').textContent,
           draftVisible: document.getElementById('event-mobile-draft').checkVisibility(),
@@ -552,8 +584,9 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
       assert.equal(mobile.overflow, false, "360px layout has no horizontal overflow");
       assert.equal(mobile.fullscreen, true);
       assert.equal(mobile.stickyHeader, true);
+      assert.equal(mobile.titleFits, true, "the full activity title wraps instead of being clipped");
       assert.match(mobile.meta, /Caccia/);
-      assert.equal(mobile.title, "Caccia al bosco");
+      assert.equal(mobile.title, "Fine settimana al bosco - L/C");
       assert.equal(mobile.draftVisible, true);
       assert.equal(mobile.draftLabel, "Bozza");
       assert.equal(mobile.desktopBannerHidden, true);
@@ -575,6 +608,56 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
         "the summary opens the original form fields");
       await click('[data-event-view="quote"]');
       assert.equal(await page.evaluate(`document.querySelector('[data-event-view=quote]').getAttribute('aria-pressed')`), "true");
+      await click('[data-event-view="torneo"]');
+      const tournamentUnits = await page.evaluate(`(() => {
+        const list = document.querySelector('#tournament-mobile .tournament-mobile-units');
+        return {
+          overflow: list.scrollWidth > list.clientWidth,
+          noteMargins: [
+            getComputedStyle(document.querySelector('#event-tournament > p.members-note')).marginBlockStart,
+            getComputedStyle(document.querySelector('#event-tournament > p.members-note')).marginBlockEnd,
+          ],
+          rows: [...list.querySelectorAll('.tournament-mobile-unit')].map(tab => ({
+            open: tab.open,
+            presentation: tab.querySelector('.tournament-mobile-unit-status')?.textContent,
+            statusRadius: getComputedStyle(tab.querySelector('.tournament-mobile-unit-status')).borderRadius,
+            summary: tab.querySelector('.tournament-mobile-unit-summary')?.textContent,
+            width: tab.clientWidth,
+          }))
+        };
+      })()`);
+      assert.equal(tournamentUnits.overflow, false, "sestiglie are stacked without horizontal scrolling");
+      assert.deepEqual(tournamentUnits.noteMargins, ["0px", "0px"], "the tournament note has no vertical margins");
+      assert.ok(tournamentUnits.rows.length > 1);
+      assert.ok(tournamentUnits.rows.every(row => !row.open && row.width > 200 && row.statusRadius === "0px" &&
+        /Presentazione (fatta|da fare)/.test(row.presentation) &&
+        /Presenti \d+\/\d+|Nessuna persona/.test(row.summary)),
+      "closed, compact rows report presentation and attendance/evaluation status without pill badges");
+      await click('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"] > summary');
+      await wait(`document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"]').open`);
+      await click('#tournament-mobile .tournament-mobile-unit[data-unit="Bruni"] > summary');
+      await wait(`document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bruni"]').open &&
+        !document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"]').open`);
+      const openedUnit = await page.evaluate(`(() => {
+        const unit = document.querySelector('#tournament-mobile .tournament-mobile-unit[open]');
+        const card = unit.querySelector('.tournament-mobile-presentation').getBoundingClientRect();
+        const details = unit.querySelector('.tournament-mobile-unit-details').getBoundingClientRect();
+        return {
+          name:unit.dataset.unit,
+          hasPresentation:!!unit.querySelector('.tournament-mobile-unit-details .tournament-mobile-presentation'),
+          hasMembers:!!unit.querySelector('.tournament-mobile-unit-details .tournament-mobile-members'),
+          presentationInset:Math.min(card.left - details.left, details.right - card.right),
+          scaleOverflow:unit.querySelector('.tournament-mobile-scale').scrollWidth >
+            unit.querySelector('.tournament-mobile-scale').clientWidth,
+        };
+      })()`);
+      assert.equal(openedUnit.name, "Bruni");
+      assert.equal(openedUnit.hasPresentation, true);
+      assert.equal(openedUnit.hasMembers, true);
+      assert.ok(openedUnit.presentationInset >= 8,
+        `the presentation card is inset from the sestiglia frame (${openedUnit.presentationInset}px)`);
+      assert.equal(openedUnit.scaleOverflow, false, "the six presentation scores fit their card");
+      await click('[data-event-view="quote"]');
 
       for (const [width, mobileViewport] of [[390, true], [768, false]]) {
         await page.send("Emulation.setDeviceMetricsOverride", {
@@ -600,6 +683,56 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
         }
       }
       assert.deepEqual(page.errors, []);
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+test("R/S activity view hides the redundant section navigation",
+  { skip: !chrome, timeout: 60000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-rs-activity-nav-"));
+    const app = await startNasDemo();
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async route => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+      });
+      await go("");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
+      await go("attivita.html");
+      await wait("!document.getElementById('activities-app').hidden && document.getElementById('activities-branch').options.length > 1");
+      await page.evaluate(`{
+        const branch = document.getElementById('activities-branch');
+        branch.value = 'R/S';
+        branch.dispatchEvent(new Event('change', {bubbles:true}));
+      }`);
+      await wait("document.getElementById('activities-app').classList.contains('activities-no-section-nav')");
+      assert.deepEqual(await page.evaluate(`(() => ({
+        branch: document.getElementById('activities-branch').value,
+        navHidden: document.querySelector('#activities-app > .section-nav').hidden,
+        pathsHidden: document.getElementById('paths-tab').hidden,
+        tournamentHidden: document.getElementById('tournament-tab').hidden,
+        eventsVisible: !document.getElementById('events-panel').hidden,
+        bottomPadding: getComputedStyle(document.getElementById('activities-app')).paddingBottom,
+      }))()`), {
+        branch: "R/S", navHidden: true, pathsHidden: true, tournamentHidden: true,
+        eventsVisible: true, bottomPadding: "0px",
+      });
     } finally {
       if (page) await page.stop();
       await app.stop();
@@ -669,11 +802,186 @@ test("L/C members use chief, deputy, older and younger order in activity views",
       await wait("document.getElementById('event-dialog')?.open");
       const attendance = await checkRoles('#event-attendance [data-unit=\"Bianchi\"] .activity-person');
       assert.equal(attendance.ordered, true, "attendance and quota rows use sestiglia role order");
+      assert.deepEqual(await page.evaluate(`(() => {
+        const group = document.querySelector('#event-attendance .activity-attendance-group[data-branch="L/C"][data-unit="Bianchi"]');
+        const style = getComputedStyle(group);
+        return { topWidth:style.borderTopWidth, topColor:style.borderTopColor, sideColor:style.borderLeftColor };
+      })()`), {
+        topWidth: '3px', topColor: 'rgb(184, 170, 198)', sideColor: 'rgb(207, 196, 217)',
+      }, "the white Bianchi group has a visible, subtle border");
 
       await go(`attivita.html?event=${fixture.eventId}&vista=torneo`);
       await wait("document.getElementById('event-dialog')?.open");
       const tournament = await checkRoles('#tournament-members tbody[data-unit=\"Bianchi\"] .tournament-person');
       assert.equal(tournament.ordered, true, "tournament members use sestiglia role order");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+test("mobile attendance, quotas and live materials stay separate and save correctly",
+  { skip: !chrome, timeout: 90000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-activity-live-mobile-"));
+    const app = await startNasDemo();
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async route => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      const click = selector => page.evaluate(`{
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element?.checkVisibility()) throw new Error('Control not visible: ' + ${JSON.stringify(selector)});
+        element.click();
+      }`);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+      });
+      await go("");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
+      const fixture = await page.evaluate(`(async () => {
+        const data = await ACCESSO.request('activities');
+        const member = data.members[0];
+        const clock = ACTIVITIES_MODEL.clock();
+        const now = Number(clock.time.slice(0, 2)) * 60 + Number(clock.time.slice(3, 5));
+        const at = minute => String(Math.floor(minute / 60)).padStart(2, '0') + ':' +
+          String(minute % 60).padStart(2, '0');
+        const material = {title:'Corde',unit:'rotoli',quantity:2,reused:false,shopping:false,done:false};
+        const event = await ACCESSO.request('activities/events', 'POST', {
+          branch:'L/C',kind:'caccia',title:'Fase 5 mobile',date:clock.date,
+          startTime:at(Math.max(0, now - 5)),endTime:at(Math.min(1439, now + 20)),feeCents:1000,
+          attendance:[{personId:member.id,status:'assente',paidCents:0}],
+          materials:[{title:'Corde',unit:'rotoli',reused:false,shopping:false,done:false}],
+          program:[
+            {date:clock.date,time:'00:00',title:'Apertura',materials:[material]},
+            {date:clock.date,time:'23:59',title:'Chiusura',materials:[material]},
+          ],tasks:[]
+        });
+        return {eventId:event.id,personId:member.id,memberCount:data.members.length};
+      })()`);
+
+      await go(`attivita.html?event=${fixture.eventId}&vista=presenze`);
+      await wait("document.getElementById('event-dialog')?.open");
+      assert.equal(await page.evaluate("document.getElementById('event-attendance-count').textContent"),
+        `0 su ${fixture.memberCount} presenti`, "the presence counter counts the full roster");
+      const row = `#event-attendance [data-person-id="${fixture.personId}"]`;
+      await page.evaluate(`document.querySelector(${JSON.stringify(row)}).click()`);
+      assert.deepEqual(await page.evaluate(`(() => {
+        const row = document.querySelector(${JSON.stringify(row)});
+        return [row.dataset.status, ACTIVITIES_MODEL.cents(row.querySelector('[data-paid]').value)];
+      })()`), ['presente', 0], "a presence tap does not record a fee");
+      await page.evaluate(`document.querySelector(${JSON.stringify(row)}).click()`);
+      assert.equal(await page.evaluate(`document.querySelector(${JSON.stringify(row)}).dataset.status`), 'assente');
+      await page.evaluate(`document.querySelector(${JSON.stringify(row)}).click()`);
+      assert.equal(await page.evaluate("document.getElementById('event-filters-panel').hidden"), true);
+      await click('#event-filters-toggle');
+      assert.equal(await page.evaluate("document.getElementById('event-filters-toggle').getAttribute('aria-expanded')"), 'true');
+      assert.equal(await page.evaluate("document.querySelectorAll('#event-filters [data-member-filter]').length"), 4);
+      await click('#event-filters [data-member-filter=\"paid\"]');
+      assert.equal(await page.evaluate(`document.querySelector(${JSON.stringify(row)}).hidden`), true);
+      assert.equal(await page.evaluate("document.querySelector('#event-filters [data-member-filter=\"paid\"]').getAttribute('aria-pressed')"), 'true');
+      assert.equal(await page.evaluate("document.getElementById('event-attendance-count').textContent"),
+        `1 su ${fixture.memberCount} presenti`, "filtering members does not change the global presence count");
+      await click('#event-filters [data-member-filter=\"\"]');
+      assert.equal(await page.evaluate(`document.querySelector(${JSON.stringify(row)}).hidden`), false);
+      await click('#event-filters-toggle');
+      assert.equal(await page.evaluate("document.getElementById('event-filters-panel').hidden"), true);
+      await click('[data-event-view="quote"]');
+      const layoutWidths = [];
+      for (const [width, mobile] of [[360, true], [390, true], [768, false]]) {
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width, height: 844, deviceScaleFactor: 1, mobile,
+        });
+        layoutWidths.push(await page.evaluate(`(() => ({
+          width:innerWidth,overflow:document.documentElement.scrollWidth > innerWidth,
+          sticky:getComputedStyle(document.querySelector('#event-people-view > .event-people-totals')).position,
+          stickyMetrics:(() => {
+            const dialog=document.getElementById('event-dialog');
+            const body=document.querySelector('.event-editor-body');
+            const totals=document.querySelector('#event-people-view > .event-people-totals');
+            const heading=document.querySelector('#event-form > .members-dialog-heading');
+            const mobile=innerWidth <= 760;
+            const scrollport=mobile ? dialog : body;
+            const scrollable=scrollport.scrollHeight > scrollport.clientHeight;
+            scrollport.scrollTop=scrollport.scrollHeight;
+            const top=totals.getBoundingClientRect().top;
+            const bodyTop=body.getBoundingClientRect().top;
+            const headingBottom=heading.getBoundingClientRect().bottom;
+            const pinned=mobile ? Math.abs(top - headingBottom) <= 10 : top <= bodyTop + 10;
+            const metrics={scrollable,scrollHeight:scrollport.scrollHeight,clientHeight:scrollport.clientHeight,top,bodyTop,headingBottom,pinned,
+              scrollport:mobile ? 'dialog' : 'body',bodyOverflow:getComputedStyle(body).overflowY};
+            scrollport.scrollTop=0;
+            return metrics;
+          })(),
+          paidButton:!!document.querySelector('#event-attendance [data-mark-paid]:not([hidden])')
+        }))()`));
+      }
+      assert.deepEqual(layoutWidths.map(item => [item.width, item.overflow]), [[360, false], [390, false], [768, false]]);
+      assert.equal(layoutWidths[0].sticky, 'sticky');
+      assert.equal(layoutWidths[1].sticky, 'sticky');
+      assert.equal(layoutWidths[2].sticky, 'static');
+      assert.equal(layoutWidths[0].stickyMetrics.scrollable && layoutWidths[0].stickyMetrics.pinned,
+        true, JSON.stringify(layoutWidths[0].stickyMetrics));
+      assert.equal(layoutWidths[1].stickyMetrics.scrollable && layoutWidths[1].stickyMetrics.pinned,
+        true, JSON.stringify(layoutWidths[1].stickyMetrics));
+      assert.equal(layoutWidths[0].stickyMetrics.scrollport, 'dialog');
+      assert.equal(layoutWidths[0].stickyMetrics.bodyOverflow, 'visible');
+      assert.equal(layoutWidths[2].stickyMetrics.scrollport, 'body');
+      assert.equal(layoutWidths[1].paidButton, true);
+      const payButton = `${row} [data-mark-paid]`;
+      await click(payButton);
+      assert.equal(await page.evaluate(`ACTIVITIES_MODEL.cents(document.querySelector(${JSON.stringify(row)}).querySelector('[data-paid]').value)`), 1000);
+      assert.equal(await page.evaluate(`document.querySelector(${JSON.stringify(payButton)}).hidden`), true);
+      assert.match(await page.evaluate("document.getElementById('event-totals').textContent"), /10,00/);
+
+      await click('[data-event-view="ora"]');
+      await wait("document.querySelector('#event-live-material-list input[type=checkbox]')");
+      const liveState = await page.evaluate(`(() => ({
+        labels:[...document.querySelectorAll('#event-live-moment .event-live-period')].map(item=>item.textContent),
+        title:document.getElementById('event-live-moment').textContent,
+        material:document.querySelector('#event-live-material-list').textContent,
+        named:document.querySelector('#event-live-material-list input').name,
+        overflow:document.documentElement.scrollWidth > innerWidth
+      }))()`);
+      assert.ok(liveState.labels.includes('Adesso'));
+      assert.match(liveState.title, /Dopo/);
+      assert.match(liveState.material, /Corde/);
+      assert.equal(liveState.named, "", "the checklist does not add duplicate form fields");
+      assert.equal(liveState.overflow, false);
+      await click('#event-live-material-list input[type=checkbox]');
+      assert.equal(await page.evaluate("document.getElementById('event-save-state').dataset.state"), 'draft');
+      await click('#event-form button[type=submit]');
+      await wait("document.getElementById('event-confirm-dialog').open");
+      await click('#event-confirm-save');
+      await wait("!document.getElementById('event-dialog').open");
+      const saved = await page.evaluate(`ACCESSO.request('activities').then(data => {
+        const event = data.events.find(item => item.id === ${fixture.eventId});
+        return {
+          paid:event.attendance.find(person => person.personId === ${fixture.personId}).paidCents,
+          material:event.materials.find(item => item.title === 'Corde')
+        };
+      })`);
+      assert.equal(saved.paid, 1000);
+      assert.equal(saved.material.done, true);
+
+      await go(`attivita.html?event=${fixture.eventId}&vista=ora`);
+      await wait("document.getElementById('event-dialog')?.open && document.querySelector('#event-live-material-list input[type=checkbox]')");
+      assert.equal(await page.evaluate("document.querySelector('#event-live-material-list input').checked"), true,
+        "the live checklist restores its saved state");
+      await page.evaluate("document.getElementById('event-live-attendance').click()");
+      assert.equal(await page.evaluate("document.getElementById('event-form').dataset.view"), 'presenze');
       assert.deepEqual(page.errors, []);
     } finally {
       if (page) await page.stop();
@@ -1546,7 +1854,7 @@ test("login autofill, education dates, activities and progression work on four s
         const clipped = controls.filter(element => { const r = element.getBoundingClientRect();
           return r.width < 43 || r.height < 43 ||
             (!element.closest('.tournament-judging, .tournament-rankings') && (r.left < -1 || r.right > innerWidth + 1)); });
-        const scrollRegionsFit = [...root.querySelectorAll('.tournament-judging, .tournament-rankings')]
+        const scrollRegionsFit = [...root.querySelectorAll('.tournament-judging')]
           .filter(element => element.checkVisibility()).every(element => {
             const r = element.getBoundingClientRect();
             return r.left >= 0 && r.right <= innerWidth + 1 && element.tabIndex === 0;
@@ -1558,7 +1866,7 @@ test("login autofill, education dates, activities and progression work on four s
       })()`);
       assert.equal(fits.page, true, name + ": page overflow");
       assert.equal(fits.dialog, true, name + ": dialog overflow");
-      assert.equal(fits.scrollRegionsFit, true, name + ": accessible table scroll regions fit");
+      assert.equal(fits.scrollRegionsFit, true, name + ": accessible scoring-table scroll regions fit");
       assert.deepEqual(fits.clipped, [], name + ": clipped controls");
       if (process.env.ACTIVITIES_SCREENSHOTS) {
         await fs.mkdir(process.env.ACTIVITIES_SCREENSHOTS, { recursive: true });
@@ -1766,6 +2074,7 @@ test("login autofill, education dates, activities and progression work on four s
         await shot(label + "-05-incontri-" + branch.replace("/", ""));
         assert.equal(await page.evaluate("!!document.querySelector('#events-list .activity-participants, #events-list .activity-event-extra')"), false);
         await click("#events-list button");
+        await wait("document.getElementById('event-dialog').open");
         assert.equal(await page.evaluate("document.querySelector('#event-attendance select').value"), "presente");
         if (branch !== "R/S") assert.match(await page.evaluate("document.querySelector('#event-attendance .activity-attendance-group > summary').textContent"),
           branch === "L/C" ? /Bianchi/ : /Aironi/);
@@ -1778,15 +2087,18 @@ test("login autofill, education dates, activities and progression work on four s
           "opening a payment editor must not invent or alter a payment");
         await fill('#event-attendance [data-paid]', "5");
         await shot(label + "-12-quote-" + branch.replace("/", ""));
-        await expand("#event-filters");
-        await fill("#event-member-filter", "unpaid", "change");
+        await click("#event-filters-toggle");
+        await click('#event-filters [data-member-filter="unpaid"]');
         assert.equal(await page.evaluate("[...document.querySelectorAll('#event-attendance .activity-person')].filter(row=>!row.hidden).length"), 1);
         assert.equal(await page.evaluate("document.getElementById('event-totals').textContent.includes('20,50')"), true);
-        await fill("#event-member-filter", "", "change");
+        await click('#event-filters [data-member-filter=""]');
         await click('[data-event-view="programma"]');
         await click("#event-tasks input[type=checkbox]");
         await click('#event-form button[type=submit]');
         await wait("document.getElementById('event-confirm-dialog').open");
+        const changeSummary = await page.evaluate("document.getElementById('event-confirm-summary').textContent");
+        assert.match(changeSummary, /Cose da fare:.*Da fare.*Completata/);
+        assert.doesNotMatch(changeSummary, /Branca:|Giorno:|Quote:|Programma:/);
         await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open || " +
           "(document.getElementById('event-error').textContent && " +
@@ -1843,6 +2155,7 @@ test("login autofill, education dates, activities and progression work on four s
             await wait("!document.getElementById('path-dialog').open");
             assert.equal(await page.evaluate("document.querySelector('#paths-list .activity-state').textContent"), "Definito");
             await click("#paths-list .path-inline-steps input");
+            await wait("document.querySelector('#paths-list .activity-state').textContent === 'In lavorazione'");
             assert.equal(await page.evaluate("document.querySelector('#paths-list .activity-state').textContent"), "In lavorazione");
             await fill("#activities-branch", "E/G", "change");
             assert.equal(await page.evaluate("document.querySelector('.activity-more').hidden"), false,
@@ -1868,6 +2181,7 @@ test("login autofill, education dates, activities and progression work on four s
             await click("#save-paths");
             await wait("document.getElementById('paths-save-bar').hidden");
             await click("#paths-list .path-inline-steps label:nth-child(2) input");
+            await wait("document.querySelector('#paths-list .activity-state').textContent === 'Conquistato'");
             assert.equal(await page.evaluate("document.querySelector('#paths-list .activity-state').textContent"), "Conquistato");
             await click("#save-paths");
             await wait("document.getElementById('paths-save-bar').hidden");
@@ -1893,6 +2207,7 @@ test("login autofill, education dates, activities and progression work on four s
                 .find(card => card.querySelector('.eyebrow').textContent === 'Stagione di caccia');
               hunt.querySelector(':scope > button').click();
             }`);
+            await wait("!document.getElementById('paths-save-bar').hidden");
             await shot(label + "-08-stagione-conclusa");
             await click("#save-paths");
             await wait("document.getElementById('paths-save-bar').hidden");
@@ -1964,16 +2279,17 @@ test("login autofill, education dates, activities and progression work on four s
             });
           })()`), true, "E/G members sort by squad role within each unit");
         }
-        assert.equal(await page.evaluate("document.getElementById('paths-filter-disclosure').open"),
-          width > 1024, `${label}: filters default closed only on mobile and tablet`);
+        assert.equal(await page.evaluate("document.getElementById('paths-filter-panel').hidden"),
+          width <= 1024, `${label}: compact filter panel defaults closed on mobile and tablet`);
         if (width <= 1024) {
           assert.equal(await page.evaluate("document.querySelector('.path-filter-toggle').checkVisibility()"), true,
             `${label}: compact filter control is visible`);
           await click(".path-filter-toggle");
-          assert.equal(await page.evaluate("document.getElementById('paths-filters').checkVisibility()"), true,
+          assert.equal(await page.evaluate("document.getElementById('paths-filter-panel').hidden"), false,
             `${label}: filter groups open on demand`);
         }
         await click("#paths-list .path-card-open");
+        await wait("document.getElementById('path-dialog').open");
         await shot(label + "-10-tappe-" + branch.replace("/", ""));
         await click("#path-dialog [data-close]");
         await page.evaluate(`[...document.querySelectorAll('#paths-filters button')].find(item => item.textContent.startsWith('Definito')).click()`);
@@ -1984,6 +2300,7 @@ test("login autofill, education dates, activities and progression work on four s
             const card = [...document.querySelectorAll('#paths-list article')].find(card=>card.textContent.includes('Stagione di caccia'));
             card.querySelector('.path-card-open').click();
           }`);
+          await wait("document.getElementById('path-dialog').open");
           await shot(label + "-08-stagione-conclusa");
           await click("#path-dialog [data-close]");
         }
@@ -2001,9 +2318,11 @@ test("login autofill, education dates, activities and progression work on four s
       await click("#event-program .activity-program-day[open] .activity-program-day-add");
       assert.equal(await page.evaluate(`(() => {
         const start = document.querySelector('#event-program [name="program-time-1"]');
+        const sheet = document.querySelector('.program-item-sheet');
         return start.pattern && start.inputMode === 'numeric' && !start.required &&
           !document.querySelector('#event-program [name^="program-end-time-"]') &&
-          document.activeElement === document.querySelector('#event-program [name="program-title-1"]');
+          document.activeElement === document.querySelector('#event-program [name="program-title-1"]') &&
+          sheet.open === matchMedia('(max-width: 760px)').matches;
       })()`), true, "new moments have only an optional start time and open with the title focused");
       assert.equal(await page.evaluate("!document.querySelector('#event-program .program-row-summary').textContent.includes('--:--')"),
         true, "empty times are not rendered as placeholder dashes");
@@ -2098,7 +2417,7 @@ test("login autofill, education dates, activities and progression work on four s
           day.open = day.dataset.date === date;
         document.querySelector('.activity-program-item').dataset.open = '';
         delete document.querySelector('.activity-program-item').dataset.open;
-        document.querySelector('.activity-program-item').scrollIntoView({block:'center'});
+        row.scrollIntoView({block:'center'});
       }`);
       await shot(label + "-14a-programma-timeline");
       await expand("#event-materials-section");
@@ -2189,71 +2508,6 @@ test("login autofill, education dates, activities and progression work on four s
           disabled: [...row.querySelectorAll('select:disabled, input:disabled')].map(input => input.outerHTML)
         })))`);
         assert.deepEqual(disabledScores.filter(row => row.absent).map(row => row.disabled.length), [6], JSON.stringify(disabledScores));
-        await shot("desktop-15-torneo-sestiglie");
-        await click('#event-form button[type=submit]');
-        await wait("document.getElementById('event-confirm-dialog').open");
-        await click('#event-confirm-save');
-        await wait("!document.getElementById('event-dialog').open");
-        await click("#tournament-tab");
-        await page.evaluate(`{
-          const activity = [...document.querySelectorAll('#tournament-events article')]
-            .find(card => card.textContent.includes('Caccia torneo di prova'));
-          activity.querySelector('button').click();
-        }`);
-        await wait("document.getElementById('event-dialog').open && document.getElementById('event-heading').textContent === 'Caccia torneo di prova'");
-        const savedTournamentValues = await page.evaluate(`(() => {
-          const first = document.querySelector('#tournament-members .tournament-person[data-person-id="${firstPresentId}"]');
-          const second = document.querySelector('#tournament-members .tournament-person[data-person-id="${secondPresentId}"]');
-          return {
-            presentation:document.querySelector('#tournament-members [data-presentation]').value,
-            punctuality:first.querySelector('[data-tournament-field="punctuality"]').value,
-            loyalty:first.querySelector('[data-tournament-field="loyalty"]').value,
-            balooRules:first.querySelector('[data-tournament-field="balooRules"]').value,
-            secondPresent:document.querySelector('#event-attendance .activity-person[data-person-id="${secondPresentId}"] select').value
-          };
-        })()`);
-        assert.deepEqual(savedTournamentValues, {
-          presentation:"4", punctuality:"true", loyalty:"4", balooRules:"5", secondPresent:"presente",
-        }, "mobile tournament controls save and reload the same source values");
-        await page.evaluate("document.getElementById('event-dialog').close()");
-        await wait("!document.getElementById('event-dialog').open");
-        assert.ok(await page.evaluate("!!document.querySelector('#tournament-rankings tbody')"), "the LC leaderboard should render saved scores");
-        assert.match(await page.evaluate("document.querySelector('#tournament-rankings tbody').textContent"), /\d+\.\d%/,
-          "the leaderboard renders calculated tournament scores for meetings and hunts");
-        const categories = await page.evaluate("[...document.querySelectorAll('#tournament-rankings [data-sort]')].map(button=>button.dataset.sort)");
-        assert.deepEqual(categories, ["unit", "presentation", "presence", "punctuality", "loyalty", "balooRules", "huntNotebook", "style", "behavior", "total"]);
-        assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.tournament-judging-table thead th')].map(cell=>cell.textContent.trim())"),
-          ["Componente", "Puntualità", "Lealtà", "Regole di Baloo", "Quaderno di caccia", "Stile", "Comportamento"]);
-        await click('#tournament-rankings [data-sort="punctuality"]');
-        assert.equal(await page.evaluate("document.querySelector('#tournament-rankings [data-sort=punctuality]').closest('th').getAttribute('aria-sort')"), "descending");
-        assert.equal(await page.evaluate("document.querySelector('#tournament-rankings tbody').textContent.includes('100.0%')"), true);
-        await shot("desktop-16-classifica-torneo");
-        await click("#tournament-events button");
-        await wait("document.getElementById('event-dialog').open && document.getElementById('event-tournament').open");
-        assert.equal(await page.evaluate("document.querySelector('#event-tournament [data-presentation]').value"), "5");
-        await page.evaluate("document.getElementById('event-dialog').close()");
-      } else {
-        await page.evaluate("document.getElementById('event-dialog').close()");
-      }
-      // Capture the first-access layout without creating or changing any credentials.
-      await page.evaluate("window.ACCESSO.esci()"); await go("");
-      await page.evaluate(`{
-        window.ACCESSO.entra = async () => ({ mustChange: true });
-      }`);
-      await fill("#census-code", "7654321");
-      await fill("#nas-password", "Canicattini1");
-      await click('#nas-login-form button[type=submit]');
-      await wait("!document.getElementById('confirmation-field').hidden");
-      await shot(label + "-11-primo-accesso");
-      assert.deepEqual(page.errors, [], label + ": browser exceptions");
-      t.diagnostic(label + ": " + width + "x" + height + ", login, percorso e attivita verificati");
-    }
-  } finally {
-    if (page) await page.stop();
-    await app.stop();
-    await fs.rm(directory, { recursive: true, force: true, maxRetries:10, retryDelay:100 });
-  }
-});
         const secondPresentId = await page.evaluate(`(() => {
           const body = document.querySelector('#tournament-members .tournament-person').closest('tbody');
           const row = [...body.querySelectorAll('.tournament-person')].at(-1);
@@ -2265,6 +2519,11 @@ test("login autofill, education dates, activities and progression work on four s
           return row.dataset.personId;
         })()`);
         const firstPresentId = await page.evaluate(`document.querySelector('#tournament-members .tournament-person').dataset.personId`);
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width:360, height:844, deviceScaleFactor:1, mobile:true,
+        });
+        await page.evaluate(`document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"] > summary').click()`);
+        await wait(`document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"]').open`);
         for (const width of [360, 390, 768]) {
           await page.send("Emulation.setDeviceMetricsOverride", {
             width, height:844, deviceScaleFactor:1, mobile:width < 500,
@@ -2274,15 +2533,42 @@ test("login autofill, education dates, activities and progression work on four s
             sourceHidden:getComputedStyle(document.getElementById('tournament-members')).display === 'none',
             cardsVisible:getComputedStyle(document.getElementById('tournament-mobile')).display !== 'none',
             selectorCount:document.querySelectorAll('#tournament-mobile .tournament-mobile-unit').length,
+            unitColors:[...document.querySelectorAll('#tournament-mobile .tournament-mobile-unit')].map(tab=>({
+              color:tab.style.getPropertyValue('--unit-color'),
+              background:getComputedStyle(tab).backgroundColor,
+              selected:tab.open
+            })),
+            presentationBackground:getComputedStyle(document.querySelector('#tournament-mobile .tournament-mobile-scale button')).backgroundColor,
+            unitHeadingPadding:getComputedStyle(document.querySelector('#tournament-mobile .tournament-mobile-unit-heading')).paddingRight,
+            unitChevronJustify:getComputedStyle(document.querySelector('#tournament-mobile .tournament-mobile-unit-heading'), '::after').justifySelf,
+            unitChevronWidth:getComputedStyle(document.querySelector('#tournament-mobile .tournament-mobile-unit-heading'), '::after').width,
             absentAction:!!document.querySelector('#tournament-mobile .tournament-mobile-person.is-absent .tournament-mobile-attendance-link'),
+            absentCardHeight:document.querySelector('#tournament-mobile .tournament-mobile-person.is-absent').getBoundingClientRect().height,
+            absentActionHeight:document.querySelector('#tournament-mobile .tournament-mobile-attendance-link').getBoundingClientRect().height,
+            absentActionLabel:document.querySelector('#tournament-mobile .tournament-mobile-attendance-link').textContent.trim(),
             completeCard:document.querySelector('#tournament-mobile .tournament-mobile-person[data-person-id="${firstPresentId}"]')
               ?.getAttribute('aria-label')
           }))()`);
           assert.equal(mobileTournament.overflow, false, `${width}px tournament editor has no horizontal page overflow`);
           assert.equal(mobileTournament.sourceHidden, true, `${width}px hides the source grid from interaction`);
           assert.equal(mobileTournament.cardsVisible, true, `${width}px shows the mobile tournament cards`);
-          assert.ok(mobileTournament.selectorCount > 1, "mobile tournament offers sestiglia selection");
+          assert.ok(mobileTournament.selectorCount > 1,
+            `${width}px mobile tournament offers sestiglia selection (${mobileTournament.selectorCount} found)`);
+          assert.ok(mobileTournament.unitColors.every(tab => tab.color),
+            `${width}px each sestiglia button uses its unit color`);
+          assert.notEqual(mobileTournament.unitColors.find(tab => tab.selected)?.background, 'rgb(80, 51, 106)',
+            `${width}px the selected sestiglia button is not the generic purple`);
+          assert.notEqual(mobileTournament.presentationBackground, 'rgb(245, 241, 248)',
+            `${width}px presentation buttons use the selected sestiglia color`);
+          assert.equal(mobileTournament.unitHeadingPadding, "10px", `${width}px the section heading keeps its horizontal inset`);
+          assert.equal(mobileTournament.unitChevronJustify, "center", `${width}px the disclosure chevron is centered in its own column`);
+          assert.equal(mobileTournament.unitChevronWidth, "7px", `${width}px the disclosure chevron stays visible`);
           assert.equal(mobileTournament.absentAction, true, "absent members have a presence action");
+          assert.ok(mobileTournament.absentCardHeight < 80,
+            `${width}px absent-member cards stay compact (${mobileTournament.absentCardHeight}px)`);
+          assert.ok(mobileTournament.absentActionHeight <= 40,
+            `${width}px the presence action is compact (${mobileTournament.absentActionHeight}px)`);
+          assert.equal(mobileTournament.absentActionLabel, "Apri presenze");
           assert.match(mobileTournament.completeCard, /Completo, 6 di 6 criteri compilati, totale 25 su 25 punti/);
         }
         await page.evaluate(`{
@@ -2330,3 +2616,149 @@ test("login autofill, education dates, activities and progression work on four s
           "the absent-member action opens the attendance view");
         await click('[data-event-view="torneo"]');
         await page.send("Emulation.setDeviceMetricsOverride", { width:1366, height:768, deviceScaleFactor:1, mobile:false });
+        await shot("desktop-15-torneo-sestiglie");
+        await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        await click('#event-confirm-save');
+        await wait("!document.getElementById('event-dialog').open");
+        await click("#tournament-tab");
+        await page.evaluate(`{
+          const activity = [...document.querySelectorAll('#tournament-events article')]
+            .find(card => card.textContent.includes('Caccia torneo di prova'));
+          activity.querySelector('button').click();
+        }`);
+        await wait("document.getElementById('event-dialog').open && document.getElementById('event-heading').textContent === 'Caccia torneo di prova'");
+        const savedTournamentValues = await page.evaluate(`(() => {
+          const first = document.querySelector('#tournament-members .tournament-person[data-person-id="${firstPresentId}"]');
+          const second = document.querySelector('#tournament-members .tournament-person[data-person-id="${secondPresentId}"]');
+          return {
+            presentation:document.querySelector('#tournament-members [data-presentation]').value,
+            punctuality:first.querySelector('[data-tournament-field="punctuality"]').value,
+            loyalty:first.querySelector('[data-tournament-field="loyalty"]').value,
+            balooRules:first.querySelector('[data-tournament-field="balooRules"]').value,
+            secondPresent:document.querySelector('#event-attendance .activity-person[data-person-id="${secondPresentId}"] select').value
+          };
+        })()`);
+        assert.deepEqual(savedTournamentValues, {
+          presentation:"4", punctuality:"true", loyalty:"4", balooRules:"5", secondPresent:"presente",
+        }, "mobile tournament controls save and reload the same source values");
+        await page.evaluate("document.getElementById('event-dialog').close()");
+        await wait("!document.getElementById('event-dialog').open");
+        const categories = await page.evaluate("[...document.querySelectorAll('#tournament-rankings .tournament-category-ranking')].map(section=>section.dataset.category)");
+        assert.deepEqual(categories, ["presentation", "presence", "punctuality", "loyalty", "balooRules", "huntNotebook", "style", "behavior"]);
+        const compactState = await page.evaluate(`(() => {
+          const section = document.querySelector('#tournament-rankings [data-category="presentation"]');
+          const heading = section.querySelector('.tournament-category-heading');
+          const list = section.querySelector('.tournament-category-list');
+          const leader = section.querySelector('.tournament-category-entry[data-rank="1"]');
+          const winner = heading.querySelector('.tournament-category-winner');
+          const compact = heading.getAttribute('aria-expanded') === 'false' && list.hidden &&
+            getComputedStyle(heading).borderBottomWidth === '0px' &&
+            getComputedStyle(heading).textAlign === 'center' &&
+            heading.getBoundingClientRect().height <= 52 &&
+            winner?.querySelector('.tournament-category-winner-name').textContent === leader?.dataset.unit &&
+            winner?.querySelector('.tournament-category-winner-color').style.getPropertyValue('--unit-color') ===
+              leader?.style.getPropertyValue('--unit-color');
+          const title = heading.querySelector('h3').getBoundingClientRect();
+          const result = winner?.getBoundingClientRect();
+          const oneLine = result && Math.abs((title.top + title.height / 2) - (result.top + result.height / 2)) < 2;
+          heading.click();
+          const expanded = heading.getAttribute('aria-expanded') === 'true' && !list.hidden;
+          heading.click();
+          return compact && oneLine && expanded && heading.getAttribute('aria-expanded') === 'false' && list.hidden;
+        })()`);
+        assert.equal(compactState, true, "compact cards align the title and colored first-place result on one line");
+        const firstPlaceEmphasis = await page.evaluate(`(() => {
+          const leader = document.querySelector('#tournament-rankings [data-category="presentation"] .tournament-category-entry[data-rank="1"]');
+          return !!leader && getComputedStyle(leader).backgroundColor === 'rgb(255, 248, 231)';
+        })()`);
+        assert.equal(firstPlaceEmphasis, true, "the first-place row has distinct visual emphasis");
+        const rankingsAreSorted = await page.evaluate(`[...document.querySelectorAll('#tournament-rankings .tournament-category-ranking')].every(section => {
+          const scores = [...section.querySelectorAll('.tournament-category-score')].map(score =>
+            score.textContent === '—' ? null : Number.parseFloat(score.textContent));
+          const recorded = scores.filter(score => score !== null);
+          return recorded.every((score, index) => !index || score <= recorded[index - 1]);
+        })`);
+        assert.equal(rankingsAreSorted, true, "each category shows a descending ranking");
+        assert.doesNotMatch(await page.evaluate("document.getElementById('tournament-rankings').textContent"), /Totale/);
+        assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.tournament-judging-table thead th')].map(cell=>cell.textContent.trim())"),
+          ["Componente", "Puntualità", "Lealtà", "Regole di Baloo", "Quaderno di caccia", "Stile", "Comportamento"]);
+        await shot("desktop-16-classifica-torneo");
+        await page.send("Emulation.setDeviceMetricsOverride", { width:390, height:844, deviceScaleFactor:1, mobile:true });
+        await go("attivita.html");
+        await wait("!document.getElementById('activities-app').hidden");
+        await fill("#activities-branch", "L/C", "change");
+        await click("#tournament-tab");
+        await wait("document.querySelectorAll('#tournament-rankings .tournament-category-ranking').length === 8");
+        const mobileRanking = await page.evaluate(`(() => ({
+          overflow:document.documentElement.scrollWidth > innerWidth,
+          categories:document.querySelectorAll('#tournament-rankings .tournament-category-ranking').length,
+          visibleCategories:[...document.querySelectorAll('#tournament-rankings .tournament-category-ranking')].every(section => section.checkVisibility()),
+          totalEntries:document.querySelectorAll('#tournament-rankings .tournament-category-entry').length,
+          hasSelector:!!document.querySelector('#tournament-mobile-sort'),
+          firstUnit:document.querySelector('[data-category="presence"] .tournament-category-entry').dataset.unit,
+          firstUnitColor:document.querySelector('[data-category="presence"] .tournament-category-entry').style.getPropertyValue('--unit-color'),
+          expectedUnitColor:SOCI_MODEL.sestigliaColors[
+            document.querySelector('[data-category="presence"] .tournament-category-entry').dataset.unit
+          ] || SOCI_MODEL.branchColors['L/C']
+        }))()`);
+        assert.equal(mobileRanking.overflow, false, "mobile leaderboard must not require horizontal page scrolling");
+        assert.equal(mobileRanking.categories, 8, "mobile shows all category rankings together");
+        assert.equal(mobileRanking.visibleCategories, true, "every category ranking is visible");
+        assert.ok(mobileRanking.totalEntries >= 8, "each category lists the sestiglie");
+        assert.equal(mobileRanking.hasSelector, false, "mobile does not hide categories behind a selector");
+        assert.equal(mobileRanking.firstUnitColor, mobileRanking.expectedUnitColor,
+          `${mobileRanking.firstUnit} uses its sestiglia color`);
+        await page.send("Emulation.setDeviceMetricsOverride", { width:1366, height:768, deviceScaleFactor:1, mobile:false });
+        await click("#tournament-events button");
+        await wait("document.getElementById('event-dialog').open && !document.getElementById('event-tournament').hidden");
+        assert.equal(await page.evaluate("document.querySelector('#event-tournament [data-presentation]').value"), "5");
+        await page.send("Emulation.setDeviceMetricsOverride", { width:390, height:844, deviceScaleFactor:1, mobile:true });
+        const mobileTournament = await page.evaluate(`(() => {
+          const region = document.getElementById('tournament-members');
+          const row = region.querySelector('.tournament-person');
+          const regionBounds = region.getBoundingClientRect();
+          const controls = [...row.querySelectorAll('input, select')];
+          return {
+            pageOverflow:document.documentElement.scrollWidth > innerWidth,
+            regionOverflow:region.scrollWidth > region.clientWidth + 1,
+            rowDisplay:getComputedStyle(row).display,
+            labels:[...row.querySelectorAll('td')].map(cell => ({
+              label:cell.dataset.label, visible:getComputedStyle(cell, '::before').content !== 'none'
+            })),
+            controlsFit:controls.every(control => {
+              const bounds = control.getBoundingClientRect();
+              return bounds.left >= regionBounds.left - 1 && bounds.right <= regionBounds.right + 1;
+            })
+          };
+        })()`);
+        assert.equal(mobileTournament.pageOverflow, false, "mobile tournament scoring does not overflow the page");
+        assert.equal(mobileTournament.regionOverflow, false, "mobile tournament scoring does not need horizontal scrolling");
+        assert.equal(mobileTournament.rowDisplay, "grid", "each member is displayed as a mobile scoring card");
+        assert.deepEqual(mobileTournament.labels.map(cell => cell.label),
+          ["Puntualità", "Lealtà", "Regole di Baloo", "Quaderno di caccia", "Stile", "Comportamento"]);
+        assert.ok(mobileTournament.labels.every(cell => cell.visible), "mobile cards show each score label");
+        assert.equal(mobileTournament.controlsFit, true, "all mobile scoring controls fit their card");
+        await page.evaluate("document.getElementById('event-dialog').close()");
+      } else {
+        await page.evaluate("document.getElementById('event-dialog').close()");
+      }
+      // Capture the first-access layout without creating or changing any credentials.
+      await page.evaluate("window.ACCESSO.esci()"); await go("");
+      await page.evaluate(`{
+        window.ACCESSO.entra = async () => ({ mustChange: true });
+      }`);
+      await fill("#census-code", "7654321");
+      await fill("#nas-password", "Canicattini1");
+      await click('#nas-login-form button[type=submit]');
+      await wait("!document.getElementById('confirmation-field').hidden");
+      await shot(label + "-11-primo-accesso");
+      assert.deepEqual(page.errors, [], label + ": browser exceptions");
+      t.diagnostic(label + ": " + width + "x" + height + ", login, percorso e attivita verificati");
+    }
+  } finally {
+    if (page) await page.stop();
+    await app.stop();
+    await fs.rm(directory, { recursive: true, force: true, maxRetries:10, retryDelay:100 });
+  }
+});

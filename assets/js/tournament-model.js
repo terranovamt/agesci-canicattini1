@@ -35,14 +35,8 @@
         const rated = present.map(person => score(person[key])).filter(value => value !== null);
         values[key] = rated.length ? rated.reduce((sum, value) => sum + value, 0) / rated.length : null;
       }
-      const styleBehavior = [values.style, values.behavior].filter(value => value !== null);
-      const ranked = [values.presentation, values.presence, values.punctuality, values.loyalty,
-        values.balooRules, values.huntNotebook,
-        styleBehavior.length ? styleBehavior.reduce((sum, value) => sum + value, 0) / styleBehavior.length : null]
-        .filter(value => value !== null);
-      values.total = ranked.length ? ranked.reduce((sum, value) => sum + value, 0) / ranked.length : null;
       return { unit, members: people.length, present: present.length, values };
-    }).sort((a, b) => (b.values.total ?? -1) - (a.values.total ?? -1) || a.unit.localeCompare(b.unit, 'it'));
+    }).sort((a, b) => a.unit.localeCompare(b.unit, 'it'));
   }
   return { categories, standings };
 });
