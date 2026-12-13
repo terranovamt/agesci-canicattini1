@@ -276,13 +276,18 @@ Ogni scheda attivita offre Presenze e Programma; Quote compare solo quando
 prevista o con versamenti da conservare. Non ci sono riepiloghi duplicati
 delle presenze nell'elenco attivita. La ricerca compare
 negli elenchi con piu di 12 soci; i filtri rimangono ripiegati finche non servono.
-Nella scheda socio il saldo, quando presente, e sotto il nome;
-lo **Storico attività** e' gia aperto, con partecipazioni confermate dalla piu recente; un interruttore
-include anche assenze e presenze da
-registrare. La timeline evidenzia lo stato con marcatori verdi per i presenti
-e bianchi per gli assenti; un filtro mostra solo le quote ancora da ricevere.
-I dettagli economici compaiono solo se ci sono importi. Ogni voce riporta data,
-branca, tipo, presenza e link all'attivita'.
+Nella scheda socio il saldo, quando presente, e sotto il nome.
+Lo **Storico attività** mostra una griglia di quadratini, uno per ogni giorno
+con attivita', senza celle per i giorni vuoti. Le uscite di piu giorni restano
+un solo evento nello storico e compaiono nella griglia in ogni giorno del loro
+intervallo; due eventi nello stesso giorno hanno quadratini distinti. I colori
+identificano riunioni, messe e uscite; il riempimento distingue presenti,
+assenti e presenze da registrare. Il dettaglio del giorno selezionato compare
+sopra la griglia, con data, stato e importi se presenti. I contatori contano
+gli eventi, non i giorni. I filtri dello storico restano sotto la griglia:
+uno include assenze e presenze da registrare, l'altro mostra solo le quote
+effettivamente da ricevere. Le voci mantengono un solo riepilogo per evento,
+con date iniziale/finale per le uscite lunghe, branca, tipo e link all'attivita'.
 I capi vedono solo eventi della propria branca e soci attualmente accessibili;
 l'amministratore puo consultare lo storico anche delle branche precedenti.
 

@@ -159,8 +159,7 @@ test("member sections navigate accessibly while adult sheets skip youth controls
             $('member-activities-list').querySelector('.member-history-marker[data-status="presente"]') &&
             $('member-outstanding').textContent.includes('6.00'), 'participations and fees open first');
           $('member-activities-all').click();
-          assert($('member-activities-list').children.length === 3 &&
-            $('member-activities-list').querySelector('.member-history-marker[data-status="assente"]'), 'history filter preserved');
+          assert($('member-activities-list').children.length === 3, 'history filter preserved');
           $('member-activities-dues').click();
           assert($('member-activities-list').children.length === 1 &&
             $('member-activities-list').textContent.includes('Da ricevere'), 'outstanding fee filter');

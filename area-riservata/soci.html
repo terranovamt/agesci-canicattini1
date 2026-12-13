@@ -248,6 +248,16 @@
           <summary id="member-activities-summary">Attività e quote</summary>
           <p id="member-activities-status" role="status" aria-live="polite"></p>
           <button id="member-activities-retry" type="button" class="button button-secondary" hidden>Riprova storico</button>
+          <ul id="member-activities-counts" class="member-activities-counts" aria-label="Riepilogo presenze"></ul>
+          <ul id="member-activities-kind-legend" class="member-activities-legend" aria-label="Legenda tipi di attività"></ul>
+          <div class="member-activities-status-legend" aria-label="Legenda stati di presenza">
+            <span><i class="member-activities-state member-activities-state-present" aria-hidden="true"></i>Presente</span>
+            <span><i class="member-activities-state member-activities-state-absent" aria-hidden="true"></i>Assente</span>
+            <span><i class="member-activities-state member-activities-state-pending" aria-hidden="true"></i>Da registrare</span>
+          </div>
+          <div id="member-activities-detail" class="member-activities-detail" aria-live="polite">Tocca un quadratino per vedere data e dettagli.</div>
+          <p id="member-activities-grid-empty" class="members-note" hidden>Nessuna attività nello storico accessibile.</p>
+          <div id="member-activities-grid" class="member-activities-grid" role="group" aria-label="Giorni con attività, dal più recente"></div>
           <div class="member-activity-filters">
             <label class="members-check"><input id="member-activities-all" type="checkbox">Anche assenze e da registrare</label>
             <label class="members-check"><input id="member-activities-dues" type="checkbox">Solo quote da ricevere</label>

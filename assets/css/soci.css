@@ -363,31 +363,51 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
 .member-assignment-summary h4, .member-assignment-summary p { margin: 0 0 6px; }
 #member-dialog .member-activities { padding: 0; margin: 4px 0 12px; border: 0; border-radius: 0; background: transparent; }
 #member-dialog .member-activities summary { min-height: 44px; box-sizing: border-box; align-content: center; font-size: .9rem; }
+#member-dialog { --member-kind-riunione: #2b6cb0; --member-kind-messa: #7b4fb5; --member-kind-uscita: #c2410c; --member-activity-card: #f6f3f9; --member-activity-fg: #30263a; --member-activity-muted: #625269; --member-activity-line: #e6dfed; --member-activity-outline: #30263a; --member-activity-accent: #50336a; }
+:root[data-theme="dark"] #member-dialog { --member-kind-riunione: #5aa0e6; --member-kind-messa: #a98be0; --member-kind-uscita: #f0953a; --member-activity-card: #261d33; --member-activity-fg: #ece6f3; --member-activity-muted: #a79bb5; --member-activity-line: #3a2f47; --member-activity-outline: #ece6f3; --member-activity-accent: #c4a3ee; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #member-dialog { --member-kind-riunione: #5aa0e6; --member-kind-messa: #a98be0; --member-kind-uscita: #f0953a; --member-activity-card: #261d33; --member-activity-fg: #ece6f3; --member-activity-muted: #a79bb5; --member-activity-line: #3a2f47; --member-activity-outline: #ece6f3; --member-activity-accent: #c4a3ee; }
+}
+#member-dialog .member-activities-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; padding: 0; list-style: none; }
+#member-dialog .member-activities-counts li { min-width: 0; padding: 7px 9px; border-radius: 10px; background: var(--member-activity-card); color: var(--member-activity-muted); font-size: .72rem; }
+#member-dialog .member-activities-counts strong { display: block; color: var(--member-activity-fg); font-size: 1.15rem; line-height: 1.3; }
+#member-dialog .member-activities-legend, #member-dialog .member-activities-status-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; margin: 6px 0; padding: 0; color: var(--member-activity-muted); font-size: .76rem; list-style: none; }
+#member-dialog .member-activities-legend li, #member-dialog .member-activities-status-legend span { display: inline-flex; align-items: center; gap: 6px; }
+#member-dialog .member-activities-kind-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--member-kind-riunione); }
+#member-dialog .member-activities-kind-dot[data-kind="messa"] { background: var(--member-kind-messa); }
+#member-dialog .member-activities-kind-dot[data-kind="uscita"] { background: var(--member-kind-uscita); }
+#member-dialog .member-activities-state { display: inline-block; flex: none; width: 14px; height: 14px; border: 2px solid var(--member-activity-muted); border-radius: 4px; }
+#member-dialog .member-activities-state-present { border-color: #278345; background: #47a265; }
+#member-dialog .member-activities-state-absent { background: transparent; }
+#member-dialog .member-activities-state-pending { border-style: dashed; }
+#member-dialog .member-activities-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-height: 76px; padding: 10px 12px; margin: 8px 0 10px; border-radius: 12px; background: var(--member-activity-card); color: var(--member-activity-muted); font-size: .82rem; }
+#member-dialog .member-activities-detail strong { color: var(--member-activity-fg); }
+#member-dialog .member-activities-detail p { flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }
+#member-dialog .member-activities-status-badge { padding: 1px 8px; border: 1px solid var(--member-activity-muted); border-radius: 99px; font-size: .72rem; font-weight: 700; }
+#member-dialog .member-activities-status-badge[data-status="presente"] { border-color: #278345; color: #26563b; }
+#member-dialog .member-activities-status-badge[data-status="da registrare"] { border-style: dashed; }
+#member-dialog .member-activities-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+#member-dialog .member-activities-day { box-sizing: border-box; flex: 0 0 34px; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; }
+#member-dialog .member-activities-day[data-kind="riunione"] { --member-day-color: var(--member-kind-riunione); }
+#member-dialog .member-activities-day[data-kind="messa"] { --member-day-color: var(--member-kind-messa); }
+#member-dialog .member-activities-day[data-kind="uscita"] { --member-day-color: var(--member-kind-uscita); }
+#member-dialog .member-activities-day[data-status="presente"] { background: var(--member-day-color); }
+#member-dialog .member-activities-day[data-status="assente"] { border: 2.5px solid var(--member-day-color); }
+#member-dialog .member-activities-day[data-status="da registrare"] { border: 2px dashed #91899a; }
+#member-dialog .member-activities-day.is-today:not([aria-pressed="true"]) { outline: 2px solid var(--member-activity-outline); outline-offset: 1px; }
+#member-dialog .member-activities-day[aria-pressed="true"], #member-dialog .member-activities-day:focus-visible { outline: 3px solid var(--member-activity-accent); outline-offset: 1px; }
 #member-dialog .member-activity-filters { display: flex; flex-wrap: wrap; gap: 0 12px; }
 #member-dialog .member-activities .members-check { display: flex; align-items: center; min-height: 44px; margin: 0; font-size: .8rem; }
 #member-dialog #member-activities-list { list-style: none; margin: 0; padding: 0; }
-#member-dialog .member-history-row { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; padding: 7px 0; border-top: 1px solid #e6dfed; }
-#member-dialog .member-history-row::before { position: absolute; top: 0; bottom: 0; left: 7px; width: 2px; background: #e6dfed; content: ""; }
-#member-dialog .member-history-row:first-child::before { top: 14px; }
-#member-dialog .member-history-row:last-child::before { bottom: calc(100% - 14px); }
-#member-dialog .member-history-marker { position: relative; z-index: 1; align-self: start; width: 12px; height: 12px; margin: 5px 0 0 2px; border: 2px solid #91899a; background: #fff; }
-#member-dialog .member-history-marker[data-status="presente"] { border-color: #278345; background: #47a265; }
-#member-dialog .member-history-marker[data-status="assente"] { border-color: #91899a; background: #fff; }
-#member-dialog .member-history-marker[data-status="giustificato"] { border-color: #8967a2; background: #f1eafa; }
-#member-dialog .member-history-marker[data-status="da registrare"] { border-color: #c99521; background: #fff3ca; }
+#member-dialog .member-history-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--member-activity-line); }
+#member-dialog .member-history-row > .member-activities-kind-dot { margin-top: 6px; }
 #member-dialog .member-history-content { min-width: 0; }
-#member-dialog .member-history-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7px; }
-#member-dialog .member-history-kind { flex: none; color: #625269; font-size: .7rem; font-weight: 700; text-transform: uppercase; }
-#member-dialog .member-history-row h4 { flex: 1 1 120px; min-width: 0; margin: 0; font-size: .88rem; }
-#member-dialog .member-history-row h4 a { display: inline-flex; align-items: center; min-height: 44px; color: #50336a; text-decoration-color: #cdbdd9; text-underline-offset: 2px; }
-#member-dialog .member-history-row h4 a:hover { color: #35204a; text-decoration-color: #8967a2; }
-#member-dialog .member-history-heading time { flex: none; margin-left: auto; font-size: .72rem; color: #625269; }
+#member-dialog .member-history-row h4 { margin: 0; font-size: .88rem; }
+#member-dialog .member-history-row h4 a { display: inline-flex; align-items: center; min-height: 44px; color: var(--member-activity-accent); text-decoration-color: #cdbdd9; text-underline-offset: 2px; }
+#member-dialog .member-history-row h4 a:hover { color: var(--member-activity-fg); text-decoration-color: #8967a2; }
 #member-dialog .member-history-row p { margin: 0 0 3px; font-size: .76rem; overflow-wrap: anywhere; }
-#member-dialog .member-history-meta { display: flex; flex-wrap: wrap; gap: 0 7px; color: #625269; }
-#member-dialog .member-history-status { font-weight: 700; text-transform: capitalize; }
-#member-dialog .member-history-status[data-status="presente"] { color: #26563b; }
-#member-dialog .member-history-status[data-status="assente"] { color: #625269; }
-#member-dialog .member-history-fee { color: #625269; }
+#member-dialog .member-history-meta, #member-dialog .member-history-fee { color: var(--member-activity-muted); }
+#member-dialog .member-history-fee.has-outstanding { color: #7c2949; font-weight: 700; }
 #member-dialog #member-outstanding { margin: 4px 0 0; font-size: .9rem; font-weight: 700; color: #26563b; }
 #member-dialog #member-outstanding[data-outstanding="yes"] { color: #7c2949; }
 #member-dialog #member-outstanding[data-outstanding="no"] { display: none !important; }
