@@ -123,7 +123,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           results.width = window.innerWidth;
           results.height = window.innerHeight;
           results.fits = document.documentElement.scrollWidth <= window.innerWidth;
-          results.buttonLayout = [...document.querySelectorAll('.members-toolbar, .members-dialog-actions')]
+          results.buttonLayout = [...document.querySelectorAll('.members-toolbar, .members-list-actions, .members-dialog-actions')]
             .every(group => {
               const buttons = [...group.querySelectorAll('button,a.button')].filter(button => button.getClientRects().length);
               return buttons.every((button, index) => {
@@ -145,6 +145,18 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
             document.querySelector('.members-table-wrap').scrollWidth <= document.querySelector('.members-table-wrap').clientWidth;
           results.rowTouchTarget = [...document.querySelectorAll('.members-row-select, #members-list .member-name')]
             .every(control => control.getBoundingClientRect().height >= 44);
+          const sectionNav = $('members-section-nav-row').querySelector('nav');
+          const sortToggle = $('members-sort-toggle'), sortOptions = $('members-sort-options');
+          results.responsiveListControls = innerWidth > 760
+            ? !sortToggle.checkVisibility() && sortOptions.checkVisibility() && getComputedStyle(sectionNav).position !== 'fixed'
+            : (() => {
+              const initiallyCollapsed = !sortOptions.checkVisibility();
+              sortToggle.click();
+              const expands = sortOptions.checkVisibility();
+              sortToggle.click();
+              return initiallyCollapsed && expands && !sortOptions.checkVisibility() &&
+                Math.abs(sectionNav.getBoundingClientRect().bottom - innerHeight) <= 1;
+            })();
           const filterDisclosure = $('members-filter-disclosure');
           const wasFilterDisclosureOpen = filterDisclosure.open;
           filterDisclosure.open = true;
@@ -276,34 +288,37 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           document.querySelector('.member-name').click();
           const form = $('member-form');
           results.dialog = $('member-dialog').open;
-          results.glance = $('member-glance').children.length >= 3 && $('member-glance').getBoundingClientRect().top < innerHeight / 2;
+          results.glance = $('member-identity').textContent.includes('E/G') &&
+            $('member-glance').textContent.includes('Censimento') && $('member-glance').getBoundingClientRect().top < innerHeight / 2;
           const memberTabs = [...document.querySelectorAll('#member-section-nav [role="tab"]')];
-          results.sectionNavigation = memberTabs.map(tab => tab.textContent.trim()).join('|') === 'Attività|Percorso|Anagrafica|Contatti|Scheda Medica|Genitori|Censimenti' &&
+          results.sectionNavigation = memberTabs.map(tab => tab.textContent.trim()).join('|') === 'Attività|Percorso|Dati|Famiglia e salute' &&
             memberTabs.filter(tab => tab.getAttribute('aria-selected') === 'true').length === 1 &&
             memberTabs[0].getAttribute('aria-selected') === 'true' && !$('member-panel-activities').hidden &&
-            document.querySelectorAll('#member-dialog [role=tabpanel]').length === 7 &&
+            document.querySelectorAll('#member-dialog [role=tabpanel]').length === 4 &&
             $('member-panel-activities').contains($('member-activities')) &&
             !$('member-panel-profile').contains($('member-activities')) &&
-            ['contacts', 'guardians', 'censuses'].every(section =>
-              !$('member-panel-profile').contains($('member-panel-' + section)) &&
-              $('member-panel-' + section).parentElement === $('member-form'));
-          results.saveAvailable = !$('member-save').hidden;
+            ['profile', 'contacts', 'censuses'].every(section => $('member-panel-data').contains($('member-panel-' + section))) &&
+            $('member-panel-family').contains($('member-panel-guardians'));
           const givenName = form.elements['profile:givenName'];
+          const initiallyClean = $('member-save-bar').hidden;
           givenName.value = 'Bozza conservata';
+          givenName.dispatchEvent(new Event('input', { bubbles: true }));
+          results.saveAvailable = initiallyClean && !$('member-save-bar').hidden;
           memberTabs[1].click();
           results.draftSurvivesNavigation = givenName.value === 'Bozza conservata' &&
-            $('member-panel-profile').hidden && !$('member-panel-education').hidden;
+            $('member-panel-data').hidden && !$('member-panel-education').hidden;
           memberTabs[2].click();
           results.activeSectionClear = memberTabs[2].getAttribute('aria-selected') === 'true' &&
             !$('member-panel-profile').hidden && $('member-panel-activities').hidden;
-          memberTabs[4].click();
-          const medicalTabVisible = !$('member-panel-medical').hidden &&
-            memberTabs[4].getAttribute('aria-selected') === 'true';
+          memberTabs[3].click();
+          $('member-panel-medical').open = true;
+          const medicalTabVisible = $('member-panel-medical').open &&
+            memberTabs[3].getAttribute('aria-selected') === 'true';
           const medicalNotes = form.elements['profile:medicalNotes'];
           medicalNotes.value = 'Informazione sanitaria di prova';
           memberTabs[2].click();
           results.medicalTabAndDraft = medicalNotes.tagName === 'TEXTAREA' && medicalNotes.maxLength === 4000 &&
-            medicalTabVisible && $('member-panel-medical').hidden &&
+            medicalTabVisible && $('member-panel-family').hidden &&
             medicalNotes.value === 'Informazione sanitaria di prova';
           memberTabs[0].click();
           const dialogRect = $('member-dialog').getBoundingClientRect();
@@ -342,7 +357,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
             historyToggle.getAttribute('aria-label') === 'Storico assegnazioni';
           results.assignmentNoDirections = !$('member-assignment').textContent.includes('Si modificano dalla schermata');
           results.history = $('member-censuses').textContent.includes('2026') && $('member-censuses').textContent.includes('Attivo');
-          $('member-tab-guardians').click();
+          $('member-tab-family').click();
           results.guardianParsed = $('member-guardians').children.length === 1 &&
             form.elements['guardian:0:taxCode'].value === 'ABCDEF80A01H501U' &&
             form.elements['guardian:0:email'].value === 'guardian@example.invalid' &&
@@ -393,8 +408,8 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           results.emailType = form.elements['profile:email'].type === 'email';
           memberTabs[0].click();
           form.requestSubmit();
-          results.invalidContactsVisible = !$('member-panel-contacts').hidden && $('member-dialog').open &&
-            $('member-tab-contacts').getAttribute('aria-selected') === 'true';
+          results.invalidContactsVisible = $('member-panel-contacts').open && $('member-dialog').open &&
+            $('member-tab-data').getAttribute('aria-selected') === 'true';
           form.elements['profile:email'].value = 'test@example.invalid';
           memberTabs[0].click();
           form.requestSubmit(); await settle();
@@ -460,8 +475,8 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           await settle();
           results.newEditableCode = !form.elements.code.readOnly;
           results.newMemberCreated = !$('member-create-dialog').open && $('member-dialog').open &&
-            form.elements.code.value === '' && $('member-tab-profile').getAttribute('aria-selected') === 'true' &&
-            [...document.querySelectorAll('#member-section-nav [role=tab]')].filter(tab => !tab.hidden).length === 7;
+            form.elements.code.value === '' && $('member-tab-data').getAttribute('aria-selected') === 'true' &&
+            [...document.querySelectorAll('#member-section-nav [role=tab]')].filter(tab => !tab.hidden).length === 4;
           form.elements['profile:givenName'].value = 'Bozza';
           let closePrompt = '';
           window.confirm = text => { closePrompt = text; return false; };
@@ -565,6 +580,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       assert.deepEqual(results.errors, []);
       assert.equal(results.width, width); assert.equal(results.height, height); assert.equal(results.fits, true);
       assert.equal(results.buttonLayout, true, JSON.stringify(results));
+      assert.equal(results.responsiveListControls, true);
       assert.equal(results.quickFilterTargets, true, JSON.stringify(results));
       assert.equal(results.dialogFits, true, JSON.stringify(results));
       for (const key of ["loaded", "glance", "adminDiagnostics", "adminBranchSelector", "safeName", "dialog", "history", "emptyText", "missingContact", "closedAfterSave", "safeDocument",
@@ -671,6 +687,14 @@ test("branch chiefs can create members in their own branch from the member page"
           results.archivedMemberVisible = [...document.querySelectorAll('#members-list .member-code')]
             .some(label => label.textContent === 'Non frequentante');
           results.newMemberVisible = !$('members-primary-actions').hidden && !$('new-member').hidden;
+          const sectionNav = $('members-section-nav-row').querySelector('nav');
+          results.dockAtBottom = getComputedStyle(sectionNav).position === 'fixed' &&
+            Math.abs(sectionNav.getBoundingClientRect().bottom - innerHeight) <= 1;
+          results.unitLabelKeepsIcon = $('units-tab').textContent === 'Squadriglie' &&
+            !!$('units-tab').querySelector('svg[aria-hidden="true"] use');
+          const search = $('members-filters').elements.search.getBoundingClientRect();
+          const filters = $('members-filter-disclosure').querySelector('summary').getBoundingClientRect();
+          results.filtersBesideSearch = Math.abs(search.top - filters.top) <= 1 && search.right < filters.left;
           results.adminActionsHidden = $('members-access-link').hidden && $('open-import').hidden &&
             $('template-form').hidden;
           const branch = $('member-create-form').elements.branch;
@@ -685,6 +709,8 @@ test("branch chiefs can create members in their own branch from the member page"
           const createCall = window.calls.find(call => call.route === 'members' && call.method === 'POST');
           results.createdInOwnBranch = $('member-dialog').open && createCall?.value.branch === 'E/G' &&
             !Object.hasOwn(createCall?.value || {}, 'code');
+          results.profileTabsBelowContent = $('member-section-nav').getBoundingClientRect().top >=
+            $('member-panel-activities').getBoundingClientRect().bottom;
           results.archivedMemberVisibleAfterCreate = [...document.querySelectorAll('#members-list .member-code')]
             .some(label => label.textContent === 'Non frequentante');
           const archived = $('member-form').elements['profile:nonFrequentante'];
@@ -704,7 +730,7 @@ test("branch chiefs can create members in their own branch from the member page"
     const file = path.join(directory, "fixture.html");
     fs.writeFileSync(file, `<!doctype html><body><script>
       const frame = document.createElement('iframe');
-      frame.style.cssText = 'border:0;width:900px;height:900px';
+      frame.style.cssText = 'border:0;width:390px;height:844px';
       document.body.append(frame);
       frame.srcdoc = ${JSON.stringify(page).replace(/</g, "\\u003c")};
       const timer = setInterval(() => {
@@ -729,7 +755,8 @@ test("branch chiefs can create members in their own branch from the member page"
     assert.equal(results.failure, undefined, JSON.stringify(results));
     assert.deepEqual(results.errors, []);
     for (const key of ["loaded", "archivedMemberVisible", "newMemberVisible", "adminActionsHidden", "branchFixed", "branchFixedOnCreate",
-      "createdInOwnBranch", "archivedMemberVisibleAfterCreate", "archiveControlAvailable"])
+      "createdInOwnBranch", "archivedMemberVisibleAfterCreate", "archiveControlAvailable", "dockAtBottom", "profileTabsBelowContent",
+      "unitLabelKeepsIcon", "filtersBesideSearch"])
       assert.equal(results[key], true, key + ": " + JSON.stringify(results));
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });

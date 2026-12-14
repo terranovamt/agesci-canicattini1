@@ -22,6 +22,11 @@
     }, true);
   }
   loginAccessibility();
+  function shortcutLabel(link, label, icon) {
+    link.textContent = label;
+    const artwork = $("dashboard-shortcut-icons")?.content?.querySelector(`[data-icon="${icon}"]`);
+    if (artwork) link.prepend(artwork.cloneNode(true));
+  }
   function personalize() {
     const user = window.NAS?.user;
     const canzoniereTool = $("dashboard-canzoniere-tool");
@@ -30,16 +35,16 @@
     $("reserved-content").dataset.view = user?.admin ? "admin" : "branch";
     const profiles = {
       "L/C": { title: "Area capi L/C",
-        tools: [["Attività", "attivita.html"], ["Torneo sestiglie", "attivita.html#tournament-panel"],
-          ["Prede e specialità", "attivita.html#paths-panel"], ["Lupetti", "soci.html"]] },
+        tools: [["Attività", "attivita.html", "calendar"], ["Torneo sestiglie", "attivita.html#tournament-panel", "trophy"],
+          ["Prede e specialità", "attivita.html#paths-panel", "map"], ["Lupetti", "soci.html", "people"]] },
       "E/G": { title: "Area capi E/G",
-        tools: [["Attività", "attivita.html"], ["Specialità e brevetti", "attivita.html#paths-panel"],
-          ["Esploratori e guide", "soci.html"]] },
+        tools: [["Attività", "attivita.html", "calendar"], ["Specialità e brevetti", "attivita.html#paths-panel", "map"],
+          ["Esploratori e guide", "soci.html", "people"]] },
       "R/S": { title: "Area capi R/S",
-        tools: [["Attività e route", "attivita.html"], ["Rover e scolte", "soci.html"]] },
+        tools: [["Attività e route", "attivita.html", "calendar"], ["Rover e scolte", "soci.html", "people"]] },
     };
     const profile = user?.admin
-      ? { title: "Benvenuto", tools: [["Tutte le attività", "attivita.html"], ["Libro soci", "soci.html"], ["Accessi capi", "persone.html"]] }
+      ? { title: "Benvenuto", tools: [["Tutte le attività", "attivita.html", "calendar"], ["Libro soci", "soci.html", "people"], ["Accessi capi", "persone.html", "settings"]] }
       : profiles[user?.serviceBranch];
     if (!profile) return;
     if (!user.admin) $("reserved-content").setAttribute("data-branch", user.serviceBranch);
@@ -55,10 +60,10 @@
     }
     const tools = $("dashboard-branch-tools");
     tools.setAttribute("aria-label", user.admin ? "Scorciatoie di gruppo" : "Scorciatoie di branca");
-    tools.replaceChildren(...profile.tools.map(([label, href]) => {
+    tools.replaceChildren(...profile.tools.map(([label, href, icon]) => {
       const link = document.createElement("a");
       link.className = "button button-secondary";
-      link.href = href; link.textContent = label;
+      link.href = href; shortcutLabel(link, label, icon);
       return link;
     }));
     $("dashboard-shortcuts-heading").hidden = false;
@@ -228,7 +233,7 @@
       const programShortcut = !user?.admin && $("dashboard-branch-tools").children[0];
       if (programShortcut) {
         programShortcut.href = "attivita.html";
-        programShortcut.textContent = "Attività";
+        shortcutLabel(programShortcut, "Attività", "calendar");
       }
       $("dashboard-event-now").hidden = true;
       $("dashboard-attendance-action").hidden = true;
@@ -318,7 +323,7 @@
       const eventUrl = `attivita.html?event=${encodeURIComponent(event.id)}`;
       if (programShortcut) {
         programShortcut.href = eventUrl + "&vista=programma";
-        programShortcut.textContent = "Programma";
+        shortcutLabel(programShortcut, "Programma", "calendar");
       }
       const fees = $("dashboard-fees-action");
       fees.hidden = !hasFees;
