@@ -275,8 +275,6 @@ test("demo screens expose navigation, individual paths, clear attendance and com
       await go("attivita.html?event=" + context.free.id + "&vista=programma");
       await wait("document.getElementById('event-dialog')?.open");
       assert.equal(await page.evaluate("document.querySelector('[data-event-view=quote]').hidden"), true);
-      if (!await page.evaluate("document.getElementById('event-settings').open"))
-        await click("#event-settings > summary");
       await page.evaluate(`{
         const place = document.getElementById('event-place');
         place.value='Base demo'; place.dispatchEvent(new Event('input',{bubbles:true}));
@@ -572,7 +570,7 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
           draftVisible: document.getElementById('event-mobile-draft').checkVisibility(),
           draftLabel: document.getElementById('event-mobile-draft').textContent.trim(),
           desktopBannerHidden: getComputedStyle(document.getElementById('event-draft-banner')).display === 'none',
-          settingsClosed: !document.getElementById('event-settings').open,
+          settingsVisible: !document.getElementById('event-settings').hidden,
           summary: document.getElementById('event-settings-summary').textContent,
           navPosition: getComputedStyle(nav).position,
           savePosition: getComputedStyle(save).position,
@@ -596,7 +594,7 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
       assert.equal(mobile.draftVisible, true);
       assert.equal(mobile.draftLabel, "Bozza");
       assert.equal(mobile.desktopBannerHidden, true);
-      assert.equal(mobile.settingsClosed, true);
+      assert.equal(mobile.settingsVisible, true, "activity data remain visible in a fixed section");
       assert.match(mobile.summary, /Caccia/);
       assert.match(mobile.summary, /12,50/);
       assert.equal(mobile.navPosition, "fixed");
@@ -607,11 +605,10 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
       assert.equal(mobile.activeProgram, "true");
       assert.equal(mobile.hiddenOraDisplay, "none", "Ora is not displayed while its tab is hidden");
 
-      await click("#event-settings > summary");
-      assert.equal(await page.evaluate("document.getElementById('event-settings').open"), true,
-        "the mobile activity settings disclosure opens");
+      assert.equal(await page.evaluate("document.getElementById('event-settings').tagName"), "SECTION",
+        "activity settings use a fixed, non-collapsible section");
       assert.equal(await page.evaluate("document.querySelectorAll('#event-settings [name=title]').length"), 1,
-        "the summary opens the original form fields");
+        "the section contains the original form fields");
       await click('[data-event-view="quote"]');
       assert.equal(await page.evaluate(`document.querySelector('[data-event-view=quote]').getAttribute('aria-pressed')`), "true");
       await click('[data-event-view="torneo"]');
@@ -674,7 +671,7 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
           navPosition: getComputedStyle(document.getElementById('event-view-nav')).position,
           savePosition: getComputedStyle(document.querySelector('#event-form .event-save-bar')).position,
           headerMetaVisible: document.getElementById('event-mobile-meta').checkVisibility(),
-          settingsOpen: document.getElementById('event-settings').open,
+          settingsVisible: !document.getElementById('event-settings').hidden,
         }))()`);
         assert.equal(layout.overflow, false, `${width}px layout has no horizontal overflow`);
         if (mobileViewport) {
@@ -685,7 +682,7 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
           assert.notEqual(layout.navPosition, "fixed", "desktop navigation keeps its existing layout");
           assert.notEqual(layout.savePosition, "fixed", "desktop save action keeps its existing layout");
           assert.equal(layout.headerMetaVisible, false);
-          assert.equal(layout.settingsOpen, true, "desktop activity settings remain expanded");
+          assert.equal(layout.settingsVisible, true, "desktop activity data remain visible");
         }
       }
       assert.deepEqual(page.errors, []);
@@ -1983,7 +1980,6 @@ test("login autofill, education dates, activities and progression work on four s
         await fill("#activities-branch", branch, "change");
         await shot(label + "-05-incontri-" + branch.replace("/", ""));
         await click("#new-event");
-        await expand("#event-settings");
         assert.match(await page.evaluate("document.getElementById('event-save-state').textContent"), /Bozza non registrata/);
         assert.equal(await page.evaluate("document.querySelector('#event-form button[type=submit]').textContent.trim()"), "Salva attività");
         assert.deepEqual(await page.evaluate(`(() => ({
@@ -2056,7 +2052,6 @@ test("login autofill, education dates, activities and progression work on four s
         assert.equal(await page.evaluate("document.getElementById('event-confirm-dialog').open"), true);
         assert.match(await page.evaluate("document.getElementById('event-confirm-summary').textContent"), /Messa/);
         await click('#event-confirm-cancel');
-        await expand("#event-settings");
         await fill('#event-form [name=kind]', options[1], "change");
         assert.deepEqual(await page.evaluate(`(() => ({
           label: document.getElementById('event-date-label').textContent,
@@ -2076,7 +2071,6 @@ test("login autofill, education dates, activities and progression work on four s
         await click('#event-attendance .activity-person');
         assert.equal(await page.evaluate("document.querySelector('#event-attendance select').value"), "presente");
         await click('[data-event-view="programma"]');
-        await expand("#event-settings");
         await fill('#event-form [name=fee]', "10.25");
         await click('[data-event-view="quote"]');
         assert.deepEqual(await page.evaluate(`(() => {
@@ -2143,9 +2137,17 @@ test("login autofill, education dates, activities and progression work on four s
         await click("#event-tasks input[type=checkbox]");
         await click('#event-form button[type=submit]');
         await wait("document.getElementById('event-confirm-dialog').open");
-        const changeSummary = await page.evaluate("document.getElementById('event-confirm-summary').textContent");
-        assert.match(changeSummary, /Cose da fare.*Da fare.*Completata/);
-        assert.doesNotMatch(changeSummary, /Branca:|Giorno:|Quote:|Programma:/);
+        const changeSummary = await page.evaluate(`(() => ({
+          heading:document.getElementById('event-confirm-heading').textContent,
+          intro:document.querySelector('#event-confirm-dialog > div > p')?.textContent || '',
+          labels:[...document.querySelectorAll('#event-confirm-summary .event-confirm-label')].map(item=>item.textContent),
+          text:document.getElementById('event-confirm-summary').textContent
+        }))()`);
+        assert.equal(changeSummary.heading, "Modifiche");
+        assert.equal(changeSummary.intro, "");
+        assert.equal(changeSummary.labels.includes("Attività"), false, "the summary omits the redundant event-title row");
+        assert.match(changeSummary.text, /Cose da fare.*Da fare.*Completata/);
+        assert.doesNotMatch(changeSummary.text, /Branca:|Giorno:|Quote:|Programma:/);
         await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open || " +
           "(document.getElementById('event-error').textContent && " +
@@ -2155,7 +2157,12 @@ test("login autofill, education dates, activities and progression work on four s
         await page.send("Page.navigate", { url: memberUrl });
         await wait("document.readyState === 'complete' && document.getElementById('member-dialog')?.open");
         await wait("document.getElementById('member-activities-summary').textContent.includes('Storico attività')");
-        assert.equal(await page.evaluate("document.getElementById('member-activities').open"), true);
+        assert.deepEqual(await page.evaluate(`({
+          attendance:document.getElementById('member-attendance').tagName,
+          history:document.getElementById('member-activities').tagName,
+          historyVisible:!document.getElementById('member-activities').hidden
+        })`), { attendance: "SECTION", history: "SECTION", historyVisible: true },
+        "attendance and history blocks stay visible instead of collapsing");
         await wait("document.querySelector('#member-activities-list a') !== null");
         assert.equal(await page.evaluate("document.getElementById('member-activities-list').textContent.includes('5,25')"), true);
         await shot(label + "-13-storico-" + branch.replace("/", ""));
@@ -2171,7 +2178,6 @@ test("login autofill, education dates, activities and progression work on four s
             };
             const id = Number(new URLSearchParams(location.search).get('member'));
             await MEMBER_ACTIVITIES.load({id,kind:'ragazzo',branch:'L/C'});
-            document.getElementById('member-activities').open = true;
           })()`);
           assert.equal(await page.evaluate("document.getElementById('member-activities-status').textContent.includes('Connessione interrotta')"), true);
           await click("#member-activities-retry");
@@ -2479,7 +2485,6 @@ test("login autofill, education dates, activities and progression work on four s
       assert.match(await page.evaluate("document.getElementById('event-materials').textContent"), /Cerchi — 6 pezzi.*Pasta — 4 kg/);
       await shot(label + "-14-campo-programma");
       if (label === "desktop") {
-        await expand("#event-settings");
         await fill('#event-form [name=fee]', "25.00");
         await click('[data-event-view="quote"]');
         await click("#event-attendance .activity-person");
@@ -2674,6 +2679,11 @@ test("login autofill, education dates, activities and progression work on four s
         assert.equal(scoreSheet.nextEnabled, true,
           "navigation skips absent members in the selected sestiglia: " + JSON.stringify(scoreSheet));
         await click('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]');
+        const selectedScoreBackground = await page.evaluate(`getComputedStyle(document.querySelector(
+          '#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]'
+        )).backgroundColor`);
+        assert.notEqual(selectedScoreBackground, "rgb(255, 255, 255)",
+          "the selected secondary score button keeps a colored unit accent");
         const syncedScore = await page.evaluate(`(() => ({
           source:document.querySelector('#tournament-members [name="tournament-loyalty-${firstPresentId}"]').value,
           selected:document.querySelector('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]').getAttribute('aria-pressed')
@@ -2722,6 +2732,22 @@ test("login autofill, education dates, activities and progression work on four s
         assert.deepEqual(savedTournamentValues, {
           presentation:"4", punctuality:"true", loyalty:"4", balooRules:"5", secondPresent:"presente",
         }, "mobile tournament controls save and reload the same source values");
+        const changedMemberName = await page.evaluate(`document.querySelector(
+          '#tournament-members .tournament-person[data-person-id="${firstPresentId}"] th a'
+        ).textContent`);
+        await fill(`#tournament-members [name="tournament-loyalty-${firstPresentId}"]`, "3");
+        await click('#event-form button[type=submit]');
+        await wait("document.getElementById('event-confirm-dialog').open");
+        const tournamentSummary = await page.evaluate(`(() => ({
+          heading:document.getElementById('event-confirm-heading').textContent,
+          text:document.getElementById('event-confirm-summary').textContent
+        }))()`);
+        assert.equal(tournamentSummary.heading, "Modifiche");
+        assert.ok(tournamentSummary.text.includes(changedMemberName));
+        assert.match(tournamentSummary.text, /Lealtà: 4 → 3/);
+        assert.doesNotMatch(tournamentSummary.text, /Modifiche a «Caccia torneo di prova»/);
+        await click('#event-confirm-cancel');
+        await wait("!document.getElementById('event-confirm-dialog').open");
         await page.evaluate("document.getElementById('event-dialog').close()");
         await wait("!document.getElementById('event-dialog').open");
         const categories = await page.evaluate("[...document.querySelectorAll('#tournament-rankings .tournament-category-ranking')].map(section=>section.dataset.category)");
