@@ -312,8 +312,8 @@ function createActivities(db, people, audit) {
           .filter(event => current.admin || event.branch === current.serviceBranch)
           .flatMap(event => {
             const person = event.attendance.find(person => person.personId === personId);
-            return person ? [{ id: event.id, title: event.title, kind: event.kind, date: event.date,
-              branch: event.branch, status: person.status, feeCents: event.feeCents,
+            return person ? [{ id: event.id, title: event.title, kind: event.kind, date: event.date, endDate: event.endDate,
+              startTime: event.startTime, branch: event.branch, status: person.status, feeCents: event.feeCents,
               due: person.due, paidCents: person.paidCents }] : [];
           }).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
         send(response, 200, { events });

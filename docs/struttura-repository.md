@@ -12,7 +12,8 @@ pubblicazione GitHub Pages restano separati.
 
 ```text
 /
-├── index.html                      Home pubblica, unico HTML alla radice
+├── index.html                      Home pubblica
+├── messa.html                      Pagina pubblica della Messa
 ├── manifest.webmanifest            Installazione della home
 ├── area-riservata/                 Accesso e gestione del sito
 │   ├── index.html                 Login e dashboard
@@ -55,6 +56,7 @@ pubblicazione GitHub Pages restano separati.
 │   ├── sources.json               Feed da sincronizzare
 │   └── events.json                Snapshot letto dal browser
 ├── server/                        Backend Node 24, SQLite e immagine Docker
+│   ├── official-documents.json     Collegamenti ufficiali iniziali dell'archivio PDF
 │   ├── nas.cjs                    Gateway HTTP, sessioni e dispatch delle API
 │   ├── members.cjs                Anagrafe e censimenti nel database esistente
 │   ├── canzoniere.cjs             Modello SQLite e API pubbliche/admin/capi del Canzoniere
@@ -106,8 +108,11 @@ non sono cambiati: non si interrompono download già condivisi.
 `area-riservata/assemblea/dati.js` resta vicino alle pagine che lo
 caricano. Sul NAS e' un valore persistente SQLite servito dallo stesso URL;
 la copia nel repository inizializza il database soltanto al primo avvio.
-PDF pubblicati e metadati esistono solo nel database e sono serviti agli URL
+PDF caricati e metadati sono nel database e sono serviti agli URL
 `documents/index.json` e `documents/pdf/…`; il repository non li contiene.
+Un database nuovo riceve al primo avvio i collegamenti ufficiali definiti in
+`server/official-documents.json`. Il seeding avviene una sola volta e non
+ripristina voci rimosse da un amministratore.
 
 **Gli strumenti del repository non sono pagine del sito.** Test, guide
 tecniche, specifiche visive e automazioni hanno ciascuno la propria cartella.

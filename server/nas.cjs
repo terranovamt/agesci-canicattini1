@@ -121,6 +121,16 @@ async function createNasServer({
       }
       write("documents", JSON.stringify(items));
     }
+    if (!read("official-documents-seeded-v1")) {
+      const current = documents.validate(JSON.parse(read("documents") || "[]"));
+      const names = new Set(current.map(item => item.file));
+      const official = documents.validate(JSON.parse(
+        fs.readFileSync(path.join(__dirname, "official-documents.json"), "utf8"),
+      ));
+      const additions = official.filter(item => !names.has(item.file));
+      write("documents", JSON.stringify([...current, ...additions]));
+      write("official-documents-seeded-v1", "1");
+    }
   });
   const privateTables = database.prepare(
     "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('private_documents','private_documents_legacy')",

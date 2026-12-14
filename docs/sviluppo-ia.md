@@ -153,10 +153,10 @@ questa guida, nei test o nella memoria dell'assistente.
   uscite, soglie, avanzi, censimenti e patrimonio tramite `data-balance`; la
   selezione cambia solo il gruppo renderizzato e i dati non selezionati restano
   intatti.
-- La scheda socio mantiene nel DOM le sezioni Attività, Percorso, Anagrafica,
-  Contatti, Scheda Medica, Genitori e Censimenti, nell'ordine indicato e con
-  apertura su Attività. Sono pannelli distinti: non riunire le sezioni in
-  Anagrafica.
+- La scheda socio apre su Attività; le altre schede sono Percorso, Dati e
+  Famiglia e salute. Dati contiene le sezioni espandibili di anagrafica,
+  contatti e censimenti; Famiglia e salute separa responsabili e scheda medica.
+  Per gli adulti si omettono Percorso e responsabili.
   Non ricreare i campi al cambio sezione: valori e bozze devono sopravvivere;
   il salvataggio resta esplicito. Un pannello nascosto per navigazione non
   rende inapplicabili i suoi campi e non deve escluderli dal salvataggio.
@@ -173,6 +173,14 @@ questa guida, nei test o nella memoria dell'assistente.
   `aria-pressed`/`aria-controls`; l'evento `section-select` apre un pannello
   dai flussi applicativi (modifica PDF, analisi import). La validazione
   mostra il pannello del primo campo non valido.
+- Fino a 760 px `section-nav--dock` porta in basso la navigazione interna di
+  Soci, Attività e Documenti; l'hamburger rimane per la navigazione tra pagine.
+  In R/S, Attività non mostra il dock perché ha un solo pannello.
+  Nel Libro soci l'ordinamento su mobile si apre da «Ordina»; nella scheda
+  socio le sezioni rimangono in basso, sopra «Salva scheda».
+  Le icone con etichetta riusano lo sprite `assets/img/area-icons.svg`;
+  quando cambia il testo di Sestiglie/Squadriglie o Passaggi, aggiornare solo
+  l'etichetta interna, non l'intero pulsante.
 - Statistiche sito non usa tab: versione NAS, visite, server e segnalazioni
   restano visibili insieme nella stessa pagina, anche su mobile.
 - `data-section-mobile` limita il cambio visibilita a 760px: in regia

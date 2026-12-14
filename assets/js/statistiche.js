@@ -98,6 +98,7 @@
     { key: "people", name: "Persone uniche", color: "connections", kind: "count" },
   ];
   let historyDays = 30;
+  let historyOffset = 0;
   let checkedRelease = "";
   let checkingRelease = false;
   let dailySignature = null;
@@ -231,17 +232,22 @@
           target.append(chartElement("path", { d: area, class: "chart-area chart-" + series.color + "-area" }));
         }
         target.append(chartElement("path", { d: path, class: "chart-series chart-" + series.color }));
-        if (rows.length > options.maxPoints) continue;
         for (const point of points) {
           const text = options.pointLabel(point.row) + ": " + series.name + " " + format(point.value, series.kind);
           const circle = chartElement("circle", {
             cx: x(point.index),
             cy: seriesY(point.value),
-            r: rows.length < 32 ? 3.5 : 2,
+            r: rows.length < 32 ? 3.5 : options.interactive ? 4 : 2,
             class: "chart-point chart-" + series.color,
-            tabindex: 0,
+            tabindex: options.interactive && rows.length <= options.maxPoints ? 0 : -1,
             "aria-label": text,
           });
+          if (options.interactive) {
+            circle.setAttribute("role", "button");
+            circle.dataset.day = point.row.day;
+            circle.dataset.series = series.key;
+            circle.dataset.value = String(point.value);
+          }
           const tooltip = chartElement("title");
           tooltip.textContent = text;
           circle.append(tooltip);
@@ -284,7 +290,8 @@
     return single;
   }
   function renderHistory(data) {
-    const selected = data.slice(0, historyDays).reverse();
+    historyOffset = Math.min(historyOffset, Math.max(0, data.length - historyDays));
+    const selected = data.slice(historyOffset, historyOffset + historyDays).reverse();
     $("stats-history-description").textContent =
       "Persone uniche, visite e pagine viste sull’intero sito · " +
       (historyDays === 365 ? "ultimi 12 mesi" : "ultimi " + historyDays + " giorni") +
@@ -295,6 +302,7 @@
       ticks: 4,
       axes: { left: "Visite / persone uniche", right: "Pagine viste" },
       maxPoints: 31,
+      interactive: true,
       title: "Andamento giornaliero: visite, pagine viste e persone uniche sull’intero sito",
       empty: lastSuccess !== null ? "Nessun dato giornaliero" : unavailable(),
       xLabel: (day) => isoDay(day?.day),
@@ -304,6 +312,15 @@
     $("stats-history-note").textContent = selected.some((day) => day.people === null)
       ? "Il conteggio delle persone uniche parte dall’attivazione; i giorni precedenti sono indicati come non raccolti."
       : "Ogni browser conta una volta al giorno: più schede o pagine dello stesso browser non aumentano le persone uniche.";
+    $("stats-history-window").textContent = selected.length
+      ? `Dal ${isoDay(selected[0].day, true)} al ${isoDay(selected.at(-1).day, true)} · ${selected.length} giorni`
+      : "Nessun giorno disponibile.";
+    document.querySelector('[data-history-shift="-1"]').disabled = historyOffset === 0;
+    document.querySelector('[data-history-shift="1"]').disabled = historyOffset + historyDays >= data.length;
+    const zoomRanges = [7, 30, 90, 365];
+    const zoomIndex = zoomRanges.indexOf(historyDays);
+    document.querySelector('[data-history-zoom="in"]').disabled = zoomIndex <= 0;
+    document.querySelector('[data-history-zoom="out"]').disabled = zoomIndex < 0 || zoomIndex >= zoomRanges.length - 1;
     const body = $("stats-days");
     body.replaceChildren();
     for (const day of selected.slice().reverse()) {
@@ -481,6 +498,66 @@
       list.append(item);
     }
   }
+  async function loadAudit() {
+      const status = $("stats-audit-status");
+      const button = $("stats-audit-reload");
+      button.disabled = true;
+      status.textContent = "Caricamento delle operazioni…";
+      try {
+        const result = await window.ACCESSO.request("audit");
+        if (!Array.isArray(result.entries)) throw new Error("Risposta del registro non valida.");
+        const actionLabels = {
+          "page.view": "Ha aperto",
+          "activity.create": "Ha creato",
+          "activity.update": "Ha modificato",
+          "activity.delete": "Ha eliminato",
+          "content.change": "Ha aggiornato",
+          "data.change": "Ha eseguito",
+        };
+        const fieldLabels = {
+          title: "titolo", kind: "tipo", date: "data", endDate: "data finale", feeCents: "quota",
+          attendance: "presenze e quote", program: "programma", tasks: "cose da fare", materials: "materiali",
+          shopping: "lista della spesa", tournament: "valutazioni", steps: "tappe", closed: "stato",
+          branch: "branca", memberName: "socio",
+        };
+        const entries = result.entries.map(entry => {
+          const item = document.createElement("li");
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          const badge = document.createElement("span");
+          badge.className = "metrics-event-badge";
+          badge.textContent = actionLabels[entry.action] || entry.action;
+          const title = document.createElement("span");
+          title.className = "metrics-event-title";
+          const actor = entry.actorName === entry.effectiveName
+            ? entry.actorName : `${entry.actorName} (visualizza come ${entry.effectiveName})`;
+          const extraTitle = entry.details?.title ? ` · «${entry.details.title}»` : "";
+          title.textContent = `${actor} · ${entry.target}${extraTitle}`;
+          const timestamp = document.createElement("time");
+          timestamp.dateTime = new Date(entry.createdAt).toISOString();
+          timestamp.textContent = dateTime(entry.createdAt);
+          summary.append(badge, title, timestamp);
+          const description = document.createElement("p");
+          description.className = "metrics-event-detail";
+          const changedFields = entry.details?.changedFields;
+          description.textContent = Array.isArray(changedFields) && changedFields.length
+            ? "Campi modificati: " + changedFields.map(field => fieldLabels[field] || field).join(", ")
+            : entry.details?.operation ? "Operazione: " + entry.details.operation
+              : "Operazione completata.";
+          details.append(summary, description);
+          item.append(details);
+          return item;
+        });
+        $("stats-audit-list").replaceChildren(...entries);
+        status.textContent = entries.length
+          ? `${entries.length} operazioni degli ultimi 30 giorni · più recenti in alto.`
+          : "Nessuna operazione registrata negli ultimi 30 giorni.";
+      } catch (error) {
+        status.textContent = "Registro non disponibile: " + error.message;
+      } finally {
+        button.disabled = false;
+      }
+  }
   function setReleaseCheck(enabled, reason) {
     const button = $("stats-release-check");
     const note = $("stats-release-check-reason");
@@ -567,13 +644,50 @@
   document.querySelectorAll("[data-history-days]").forEach((button) => {
     button.addEventListener("click", () => {
       historyDays = Number(button.getAttribute("data-history-days"));
+      historyOffset = 0;
       document.querySelectorAll("[data-history-days]").forEach((item) => {
         item.setAttribute("aria-pressed", String(item === button));
       });
       renderHistory(dailyHistory);
     });
   });
+  document.querySelectorAll("[data-history-zoom]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const ranges = [7, 30, 90, 365];
+      const index = ranges.indexOf(historyDays);
+      const next = index + (button.dataset.historyZoom === "in" ? -1 : 1);
+      if (next < 0 || next >= ranges.length) return;
+      historyDays = ranges[next];
+      document.querySelectorAll("[data-history-days]").forEach(item =>
+        item.setAttribute("aria-pressed", String(Number(item.dataset.historyDays) === historyDays)));
+      renderHistory(dailyHistory);
+    });
+  });
+  document.querySelectorAll("[data-history-shift]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const direction = Number(button.dataset.historyShift);
+      historyOffset = direction < 0
+        ? Math.max(0, historyOffset - historyDays)
+        : Math.min(Math.max(0, dailyHistory.length - historyDays), historyOffset + historyDays);
+      renderHistory(dailyHistory);
+    });
+  });
+  chart.addEventListener("click", event => {
+    const point = event.target.closest?.(".chart-point[data-day]");
+    if (!point || !chart.contains(point)) return;
+    const day = dailyHistory.find(item => item.day === point.dataset.day);
+    if (!day) return;
+    $("stats-history-point").textContent = `${isoDay(day.day, true)} · ` +
+      historySeries.map(series => `${series.name}: ${format(day[series.key])}`).join(" · ");
+  });
+  chart.addEventListener("keydown", event => {
+    if (!["Enter", " "].includes(event.key) || !event.target.matches?.(".chart-point[data-day]")) return;
+    event.preventDefault();
+    event.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  $("stats-audit-reload").addEventListener("click", loadAudit);
   $("statistics-data").hidden = false;
+  loadAudit();
   let layoutKey = "";
   const relayout = () => {
     const key = [chart, ...performanceSeries.map((series) => $("stats-hour-" + series.id))]

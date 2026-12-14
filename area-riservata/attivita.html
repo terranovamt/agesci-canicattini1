@@ -30,7 +30,7 @@
       <div class="activities-context">
         <label>Branca<select id="activities-branch"></select></label>
       </div>
-      <nav class="section-nav" data-section-nav aria-label="Gestione attività" hidden>
+      <nav class="section-nav section-nav--dock" data-section-nav aria-label="Gestione attività" hidden>
         <button type="button" data-section-target="events-panel">
           <svg class="section-tab-icon" aria-hidden="true" viewBox="0 0 24 24">
             <rect x="3.5" y="5" width="17" height="16" rx="2"></rect>
@@ -81,8 +81,8 @@
             <div id="paths-filters" class="path-filters" role="group" aria-label="Filtra percorsi"></div>
           </div>
         </div>
-        <div id="paths-members" class="activities-grid"></div>
         <p id="paths-hint" class="members-note" hidden></p>
+        <div id="paths-members" class="activities-grid"></div>
         <div id="paths-list" class="activities-grid"></div>
         <div id="paths-save-bar" hidden>
           <p id="paths-save-status" role="status" aria-live="polite"></p>
@@ -127,8 +127,11 @@
       </section>
       <div id="event-program-view" data-event-panel="programma">
       <p id="event-context" class="members-note"></p>
-      <details id="event-settings" class="event-settings" open>
-        <summary>Dati dell’attività <span id="event-settings-summary" class="event-settings-summary"></span></summary>
+      <section id="event-settings" class="event-settings">
+        <div class="event-settings-heading">
+          <h3>Dati dell’attività</h3>
+          <span id="event-settings-summary" class="event-settings-summary"></span>
+        </div>
         <div class="members-form-grid">
           <div class="event-schedule-fields members-wide">
             <label>Tipo<select name="kind" required></select></label>
@@ -142,7 +145,7 @@
           <label id="event-place-field" class="members-wide event-compact-text">Luogo dell’attività<input id="event-place" name="place" maxlength="200" placeholder="Luogo o punto di ritrovo" aria-describedby="event-place-note"></label>
           <p id="event-place-note" class="members-note members-wide" hidden></p>
         </div>
-      </details>
+      </section>
       <details id="event-program-section" class="event-editor-section" open>
         <summary hidden>Programma giorno per giorno</summary>
         <div id="event-day-tabs" class="event-day-tabs" role="group" aria-label="Giorno del programma" hidden></div>
@@ -203,6 +206,7 @@
             <span>Filtri</span>
           </button>
         </div>
+        <p id="event-quote-hint" class="activity-quote-hint">Tocca una scheda per segnare presente e saldare la quota. Apri ⋯ per registrare un acconto o correggere il versato.</p>
         <div id="event-filters-panel" class="event-filter-panel" hidden>
           <label id="event-search-label">Cerca socio<input id="event-member-search" type="search" placeholder="Nome del socio"></label>
           <div id="event-filters" class="event-filter-buttons" role="group" aria-label="Filtra soci">
@@ -230,8 +234,7 @@
   </dialog>
   <dialog id="event-confirm-dialog" class="members-dialog event-confirm-dialog" aria-labelledby="event-confirm-heading">
     <div>
-      <div class="members-dialog-heading"><h2 id="event-confirm-heading">Riepilogo prima del salvataggio</h2></div>
-      <p>Controlla i dati e le presenze che verranno applicati.</p>
+      <div class="members-dialog-heading"><h2 id="event-confirm-heading">Modifiche</h2></div>
       <ul id="event-confirm-summary" class="event-confirm-summary"></ul>
       <div class="members-dialog-actions">
         <button id="event-confirm-cancel" class="button button-secondary" type="button">Torna alle modifiche</button>
