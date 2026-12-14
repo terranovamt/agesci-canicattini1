@@ -1,6 +1,7 @@
 FROM node:24-alpine
 WORKDIR /app
 COPY server/nas.cjs /app/server/nas.cjs
+COPY server/official-documents.json /app/server/official-documents.json
 COPY server/audit.cjs /app/server/audit.cjs
 COPY server/shared-files.cjs /app/server/shared-files.cjs
 COPY server/people.cjs /app/server/people.cjs
