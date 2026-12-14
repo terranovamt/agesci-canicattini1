@@ -13,11 +13,11 @@ test("NAS panel displays measured values and clears live values when monitoring 
     hidden: false,
     textContent: "",
     children: [],
-    append(child) {
-      this.children.push(child);
+    append(...children) {
+      this.children.push(...children);
     },
-    replaceChildren() {
-      this.children = [];
+    replaceChildren(...children) {
+      this.children = children;
     },
   });
   const get = (id) => {
@@ -54,8 +54,14 @@ test("NAS panel displays measured values and clears live values when monitoring 
       getElementById: get,
       querySelectorAll: () => [],
       createElement: element,
-      addEventListener() {},
+      listeners: {},
+      addEventListener(name, listener) {
+        this.listeners[name] = listener;
+      },
       removeEventListener() {},
+      contains(child) {
+        return this.children.includes(child);
+      },
     },
     fetch: async (url) => {
       requested = url;
@@ -183,12 +189,18 @@ test("statistics page is guarded and renders tracking separately from the live r
         setAttribute(name, value) {
           this.attributes[name] = value;
         },
-        addEventListener() {},
+        listeners: {},
+        addEventListener(name, listener) {
+          this.listeners[name] = listener;
+        },
         removeAttribute(name) {
           delete this.attributes[name];
         },
-        replaceChildren() {
-          this.children = [];
+        contains(child) {
+          return this.children.includes(child);
+        },
+        replaceChildren(...children) {
+          this.children = children;
         },
       });
     return elements.get(id);
@@ -196,6 +208,8 @@ test("statistics page is guarded and renders tracking separately from the live r
   get("statistics-data").hidden = true;
   const rangeButtons = [7, 30, 90, 365].map((days) => ({
     attributes: { "data-history-days": String(days) },
+    dataset: { historyDays: String(days) },
+    disabled: false,
     setAttribute(name, value) {
       this.attributes[name] = value;
     },
@@ -206,6 +220,21 @@ test("statistics page is guarded and renders tracking separately from the live r
       this.listener = listener;
     },
   }));
+  const zoomButtons = ["in", "out"].map((direction) => ({
+    dataset: { historyZoom: direction },
+    disabled: false,
+    addEventListener(_name, listener) {
+      this.listener = listener;
+    },
+  }));
+  const shiftButtons = [-1, 1].map((direction) => ({
+    dataset: { historyShift: String(direction) },
+    disabled: false,
+    addEventListener(_name, listener) {
+      this.listener = listener;
+    },
+  }));
+  const historyControls = [...rangeButtons, ...zoomButtons, ...shiftButtons];
   const hourly = Array.from({ length: 60 }, (_, index) => ({
     sampledAt: Date.now() - (59 - index) * 60000,
     online: index === 59 ? 4 : 2,
@@ -218,7 +247,17 @@ test("statistics page is guarded and renders tracking separately from the live r
   get("stats-history-chart").getBoundingClientRect = () => ({ width: historyWidth });
   vm.runInNewContext(statistics, {
     window: {
-      ACCESSO: { verificata: () => true },
+      ACCESSO: {
+        verificata: () => true,
+        request: async () => ({ entries: [{
+          action: "activity.update",
+          actorName: "Capo demo",
+          effectiveName: "Capo demo",
+          target: "Attività",
+          createdAt: Date.now(),
+          details: { title: "Uscita sintetica", changedFields: ["date", "feeCents"] },
+        }] }),
+      },
       LIVE: { nas: true },
       NAS: { user: { admin: true } },
       addEventListener(name, listener) {
@@ -234,7 +273,11 @@ test("statistics page is guarded and renders tracking separately from the live r
       getElementById: get,
       createElement: () => get(Symbol()),
       createElementNS: (_namespace, tagName) => Object.assign(get(Symbol()), { tagName }),
-      querySelectorAll: () => rangeButtons,
+      querySelectorAll: (selector) => selector === "[data-history-days]" ? rangeButtons
+        : selector === "[data-history-zoom]" ? zoomButtons
+          : selector === "[data-history-shift]" ? shiftButtons : [],
+      querySelector: (selector) => historyControls.find((button) =>
+        Object.entries(button.dataset).some(([key, value]) => `[data-${key.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase())}="${value}"]` === selector)),
     },
     fetch: async () => ({
       ok: true,
@@ -286,6 +329,9 @@ test("statistics page is guarded and renders tracking separately from the live r
   assert.equal(get("stats-days").children[0].children.length, 5);
   assert.equal(get("stats-days").children[0].children[0].textContent, "06/11/2026");
   assert.equal(get("stats-days").children[0].children[1].textContent, "5");
+  assert.match(get("stats-audit-status").textContent, /1 operazioni degli ultimi 30 giorni/);
+  assert.match(get("stats-audit-list").children[0].children[0].children[0].children[1].textContent,
+    /Capo demo · Attività · «Uscita sintetica»/);
   assert.equal(get("stats-totals").textContent, "Dal 06/11/2026 · 5 visite al sito · 6 pagine viste.");
   assert.match(get("statistics-status").textContent, /^Dati attuali delle \d{2}:\d{2} \(ora italiana\)/);
   assert.equal(get("stats-distribution-title").textContent, "Home e Presentazione raccolgono il 71% delle pagine viste.");
@@ -338,6 +384,11 @@ test("statistics page is guarded and renders tracking separately from the live r
   assert.ok(desc.includes("Pagine viste: 3 valori su 3, ultimo " + (6000).toLocaleString("it-IT")));
   assert.match(desc, /Persone uniche: 2 valori su 3/);
   assert.match(get("stats-history-description").textContent, /Asse sinistro: visite e persone uniche; asse destro: pagine viste/);
+  const selectedPoint = seriesPoints("stats-history-chart", "visits")
+    .find(point => point.dataset.day === "2026-11-06");
+  get("stats-history-chart").listeners.click({ target: { closest: () => selectedPoint } });
+  assert.match(get("stats-history-point").textContent, /06\/11\/2026/);
+  assert.match(get("stats-history-point").textContent, /Visite sito: 6/);
   const verifyHistoryGeometry = (width, height) => {
     const svg = get("stats-history-chart");
     assert.equal(svg.attributes.viewBox, `0 0 ${width} ${height}`);
@@ -359,6 +410,25 @@ test("statistics page is guarded and renders tracking separately from the live r
   historyWidth = 320;
   resize();
   verifyHistoryGeometry(320, 230);
+  const controlRows = Array.from({ length: 40 }, (_, offset) => {
+    const day = new Date(Date.UTC(2026, 10, 9) - offset * 86400000).toISOString().slice(0, 10);
+    return { day, visits: 40 - offset, views: 80 - offset, people: 10 - offset };
+  });
+  statisticsData.traffic.daily = controlRows;
+  subscriber.render(statisticsData);
+  const newestWindow = get("stats-history-window").textContent;
+  assert.equal(shiftButtons[1].disabled, false);
+  shiftButtons[1].listener();
+  assert.notEqual(get("stats-history-window").textContent, newestWindow);
+  zoomButtons[0].listener();
+  assert.match(get("stats-history-description").textContent, /ultimi 7 giorni/);
+  assert.equal(rangeButtons[0].attributes["aria-pressed"], "true");
+  zoomButtons[1].listener();
+  assert.match(get("stats-history-description").textContent, /ultimi 30 giorni/);
+  shiftButtons[0].listener();
+  assert.equal(shiftButtons[0].disabled, true);
+  statisticsData.traffic.daily = originalDaily;
+  subscriber.render(statisticsData);
   for (const [id, color, expectedY] of [["online", "online", 14], ["latency", "latency", 24.72], ["cpu", "cpu", 37.45], ["ram", "ram", 22.933333333333337]]) {
     const svgId = "stats-hour-" + id;
     assert.equal(get(svgId).children.some((child) => child.attributes["data-axis"] === "right"), false);
@@ -463,6 +533,10 @@ test("statistics without any successful sample shows an error, not a NAS failure
     },
     document: {
       getElementById: get,
+      querySelector: (selector) => {
+        const match = selector.match(/data-history-(shift|zoom)="([^"]+)"/);
+        return get(match ? `history-${match[1]}-${match[2]}` : selector);
+      },
       createElement: () => get(Symbol()),
       createElementNS: () => get(Symbol()),
       querySelectorAll: () => [],

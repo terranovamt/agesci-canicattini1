@@ -72,6 +72,15 @@
                 <button type="button" data-history-days="365" aria-pressed="false">12 mesi</button>
               </div>
             </div>
+            <div class="statistics-history-tools">
+              <span id="stats-history-window" class="metrics-status" aria-live="polite"></span>
+              <div class="statistics-history-navigation" role="group" aria-label="Zoom e navigazione dello storico">
+                <button type="button" data-history-zoom="in" aria-label="Ingrandisci intervallo">Zoom +</button>
+                <button type="button" data-history-zoom="out" aria-label="Riduci intervallo">Zoom −</button>
+                <button type="button" data-history-shift="-1">← Più recenti</button>
+                <button type="button" data-history-shift="1">Più vecchi →</button>
+              </div>
+            </div>
             <div class="statistics-chart-legend" aria-hidden="true">
               <span class="statistics-legend-visits">Visite sito</span>
               <span class="statistics-legend-views">Pagine viste</span>
@@ -81,6 +90,7 @@
               aria-label="Andamento giornaliero di visite, pagine viste e persone uniche sull’intero sito. Dati anche nella tabella sottostante.">
               <title>Andamento del sito</title>
             </svg>
+            <p id="stats-history-point" class="statistics-chart-detail" role="status" aria-live="polite">Seleziona un punto del grafico per vedere i dettagli del giorno.</p>
             <p id="stats-history-note" class="metrics-status" role="status"></p>
             <details class="statistics-history-table">
               <summary>Consulta i dati giornalieri</summary>
@@ -176,6 +186,17 @@
                 </dl>
               </div>
             </div>
+          </section>
+          <section class="metrics-section statistics-audit" aria-labelledby="statistics-audit-title">
+            <div class="statistics-history-heading">
+              <div>
+                <h2 id="statistics-audit-title">Operazioni recenti</h2>
+                <p class="metrics-status">Registro riservato all’amministratore · ultimi 30 giorni.</p>
+              </div>
+              <button id="stats-audit-reload" class="button button-secondary" type="button">Aggiorna registro</button>
+            </div>
+            <p id="stats-audit-status" class="metrics-status" role="status" aria-live="polite">Caricamento del registro…</p>
+            <ol id="stats-audit-list" class="metrics-events"></ol>
           </section>
           <section class="metrics-section statistics-release-details" aria-label="Totali del sito e schede aperte">
             <p id="stats-totals" class="metrics-status">-</p>

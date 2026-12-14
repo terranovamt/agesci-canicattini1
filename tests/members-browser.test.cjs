@@ -31,6 +31,8 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           profile: { givenName: "Sospeso", surname: "Lungo" }, censuses: [{ year: "2026", statusCode: "D", status: "Sospeso da oltre un anno" }], values: {} },
         { id: 4, code: "012348", name: "Sospeso Storico", kind: "ragazzo", branch: "L/C", revision: 1,
           profile: { givenName: "Sospeso", surname: "Storico" }, censuses: [{ year: "2025", statusCode: "S", status: "Sospeso" }], values: {} },
+        { id: 5, code: "012349", name: "Archivio Non frequentante", kind: "ragazzo", branch: "L/C", revision: 1,
+          profile: { givenName: "Archivio", surname: "Non frequentante", nonFrequentante: true }, censuses: [], values: {} },
       ],
       fields: M.defaultFields,
       templates: [{ id: 1, title: "Scheda", body: "{{nome}} {{cognome}}\n{{codice}}\n{{percorso}}" }],
@@ -97,6 +99,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
         try {
           await settle();
           results.loaded = !$('members-app').hidden;
+          results.nonFrequentanteHidden = !$('members-list').textContent.includes('Archivio Non frequentante');
           results.noInitialSuccess = $('members-status').textContent === '';
           results.adminDiagnostics = !$('members-diagnostics').hidden && !$('members-diagnostics').open &&
             $('members-visibility-note').textContent.includes('E/G: 2 soci assegnati alla branca.') &&
@@ -413,6 +416,11 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           form.elements['profile:email'].value = 'test@example.invalid';
           memberTabs[0].click();
           form.requestSubmit(); await settle();
+          results.confirmationBeforeSave = $('member-confirm-dialog').open &&
+            $('member-confirm-summary').textContent.includes('Nome') &&
+            $('member-confirm-summary').textContent.includes('Bozza conservata') &&
+            !window.calls.some(call => call.method === 'PATCH' && call.route.startsWith('members/'));
+          $('member-confirm-save').click(); await settle();
           results.saved = window.calls.filter(call => call.method === 'PATCH' && call.route.startsWith('members/')).at(-1).value;
           results.savedMedicalNotes = results.saved.profile.medicalNotes === 'Informazione sanitaria di prova';
           results.realOperationSuccess = $('members-status').textContent === 'Operazione completata.' &&
@@ -583,7 +591,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       assert.equal(results.responsiveListControls, true);
       assert.equal(results.quickFilterTargets, true, JSON.stringify(results));
       assert.equal(results.dialogFits, true, JSON.stringify(results));
-      for (const key of ["loaded", "glance", "adminDiagnostics", "adminBranchSelector", "safeName", "dialog", "history", "emptyText", "missingContact", "closedAfterSave", "safeDocument",
+      for (const key of ["loaded", "nonFrequentanteHidden", "confirmationBeforeSave", "glance", "adminDiagnostics", "adminBranchSelector", "safeName", "dialog", "history", "emptyText", "missingContact", "closedAfterSave", "safeDocument",
         "printed", "preview", "autoAnalyzed", "noNativeConfirm", "clearedCsv", "newMinimalFields", "newEditableCode", "newMemberCreated",
         "sectionNavigation", "saveAvailable", "draftSurvivesNavigation", "activeSectionClear",
         "medicalTabAndDraft", "medicalNotesNotSearchable", "savedMedicalNotes",
@@ -684,7 +692,7 @@ test("branch chiefs can create members in their own branch from the member page"
         try {
           for (let attempt = 0; attempt < 80 && $('members-app').hidden; attempt++) await settle();
           results.loaded = !$('members-app').hidden;
-          results.archivedMemberVisible = [...document.querySelectorAll('#members-list .member-code')]
+          results.archivedMemberHidden = ![...document.querySelectorAll('#members-list .member-code')]
             .some(label => label.textContent === 'Non frequentante');
           results.newMemberVisible = !$('members-primary-actions').hidden && !$('new-member').hidden;
           const sectionNav = $('members-section-nav-row').querySelector('nav');
@@ -711,7 +719,7 @@ test("branch chiefs can create members in their own branch from the member page"
             !Object.hasOwn(createCall?.value || {}, 'code');
           results.profileTabsBelowContent = $('member-section-nav').getBoundingClientRect().top >=
             $('member-panel-activities').getBoundingClientRect().bottom;
-          results.archivedMemberVisibleAfterCreate = [...document.querySelectorAll('#members-list .member-code')]
+          results.archivedMemberHiddenAfterCreate = ![...document.querySelectorAll('#members-list .member-code')]
             .some(label => label.textContent === 'Non frequentante');
           const archived = $('member-form').elements['profile:nonFrequentante'];
           results.archiveControlAvailable = !!archived && !archived.closest('label').hidden;
@@ -754,8 +762,8 @@ test("branch chiefs can create members in their own branch from the member page"
     const results = JSON.parse(Buffer.from(encoded, "base64").toString());
     assert.equal(results.failure, undefined, JSON.stringify(results));
     assert.deepEqual(results.errors, []);
-    for (const key of ["loaded", "archivedMemberVisible", "newMemberVisible", "adminActionsHidden", "branchFixed", "branchFixedOnCreate",
-      "createdInOwnBranch", "archivedMemberVisibleAfterCreate", "archiveControlAvailable", "dockAtBottom", "profileTabsBelowContent",
+    for (const key of ["loaded", "archivedMemberHidden", "newMemberVisible", "adminActionsHidden", "branchFixed", "branchFixedOnCreate",
+      "createdInOwnBranch", "archivedMemberHiddenAfterCreate", "archiveControlAvailable", "dockAtBottom", "profileTabsBelowContent",
       "unitLabelKeepsIcon", "filtersBesideSearch"])
       assert.equal(results[key], true, key + ": " + JSON.stringify(results));
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }

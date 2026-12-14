@@ -1543,9 +1543,12 @@
         for (const [key, labelText] of tournamentFields) {
           const cell = node('td');
           cell.dataset.label = labelText;
-          const score = node('input'); score.type = 'number'; score.min = '0'; score.max = '5'; score.step = '1';
+          const score = node(key === 'huntNotebook' ? 'select' : 'input');
+          if (key === 'huntNotebook') options(score, [['', 'Da indicare'], ['5', 'Portato'], ['0', 'Non portato']]);
+          else { score.type = 'number'; score.min = '0'; score.max = '5'; score.step = '1'; }
           score.name = `tournament-${key}-${person.personId}`;
-          score.inputMode = 'numeric'; score.placeholder = '0–5'; score.dataset.tournamentField = key;
+          if (key !== 'huntNotebook') { score.inputMode = 'numeric'; score.placeholder = '0–5'; }
+          score.dataset.tournamentField = key;
           score.setAttribute('aria-label', person.name + ' · ' + labelText);
           score.value = Number.isInteger(record[key]) ? String(record[key]) : '';
           cell.append(score); row.append(cell);
@@ -1601,6 +1604,9 @@
       if (!activeRow) return;
       for (const control of sheet.querySelectorAll('[data-score-field]'))
         control.setAttribute('aria-pressed', String(sourceField(activeRow, control.dataset.scoreField).value === control.dataset.scoreValue));
+      for (const control of sheet.querySelectorAll('[data-notebook-choice]'))
+        control.setAttribute('aria-pressed',
+          String(sourceField(activeRow, 'huntNotebook').value === control.dataset.notebookChoice));
       const punctuality = sourceField(activeRow, 'punctuality').value;
       for (const control of sheet.querySelectorAll('[data-punctuality]'))
         control.setAttribute('aria-pressed', String(punctuality === control.dataset.punctuality));
@@ -1718,6 +1724,8 @@
     const renderSheet = (row, focusSelector) => {
       activeRow = row;
       const name = personName(row);
+      const [unitColor] = attendanceColors(row.closest('tbody')?.dataset.unit || '');
+      sheet.style.setProperty('--unit-color', unitColor);
       sheet.setAttribute('aria-label', `Valutazione di ${name}`);
       const heading = node('header', undefined, 'tournament-sheet-heading');
       heading.append(node('h3', name));
@@ -1749,6 +1757,21 @@
         const control = sourceField(row, field);
         const group = node('fieldset', undefined, 'tournament-sheet-field');
         group.append(node('legend', labelText));
+        if (field === 'huntNotebook') {
+          const choices = node('div', undefined, 'tournament-sheet-choices');
+          for (const [value, label] of [['5', 'Portato'], ['0', 'Non portato']]) {
+            const option = button(label, () => {
+              setSourceValue(control, control.value === value ? '' : value);
+              renderMobile();
+              renderSheet(row, `[data-notebook-choice="${value}"]`);
+            });
+            option.dataset.notebookChoice = value;
+            option.setAttribute('aria-pressed', String(control.value === value));
+            choices.append(option);
+          }
+          group.append(choices);
+          return group;
+        }
         const scale = node('div', undefined, 'tournament-mobile-scale');
         for (let value = 0; value <= 5; value++) {
           const option = button(String(value), () => {
@@ -1977,7 +2000,7 @@
       const excess = Math.max(0, person.paidCents - expected);
       const noFeeDue = ['assente', 'giustificato'].includes(person.status);
       row.dataset.status = person.status;
-      row.dataset.balanceState = remaining ? 'unpaid' : excess ? 'excess' : 'paid';
+      row.dataset.balanceState = noFeeDue ? 'no-fee' : remaining ? 'unpaid' : excess ? 'excess' : 'paid';
       row.querySelector('[data-person-status]').textContent = eventView === 'quote'
         ? noFeeDue ? person.status[0].toLocaleUpperCase('it') + person.status.slice(1) + ' · nessuna quota'
           : !person.status ? 'Da registrare'
@@ -1991,25 +2014,22 @@
           : '✓ Presente'
           : person.status ? (person.status === 'assente' ? '− ' : '') +
             person.status[0].toUpperCase() + person.status.slice(1) : '○ Da registrare';
-      const payment = row.querySelector('.activity-payment');
+      const options = row.querySelector('.activity-presence-options');
       const hasMoney = feeCents > 0;
-      const paymentVisible = hasMoney;
-      payment.hidden = !paymentVisible;
-      if (!paymentVisible) payment.open = false;
+      row.querySelector('.activity-paid-label').hidden = eventView !== 'quote' || !hasMoney;
+      row.querySelector('[data-balance]').hidden = eventView !== 'quote' || !hasMoney;
       const nextAction = !hasMoney
         ? person.status === 'presente' ? 'Assente' : 'Presente'
         : person.status === 'presente' ? 'Assente'
           : 'Presente';
-      row.dataset.cardAction = eventView === 'presenze' ? 'cycle' : eventView === 'quote' ? 'payment' : '';
+      row.dataset.cardAction = eventView === 'presenze' ? 'cycle' : eventView === 'quote' ? 'settle' : '';
       row.tabIndex = ['presenze', 'quote'].includes(eventView) ? 0 : -1;
       const currentStatus = row.querySelector('[data-person-status]').textContent;
       row.setAttribute('aria-label', eventView === 'presenze'
         ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per ${nextAction}.`
         : eventView === 'quote'
-          ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per ${payment.open ? 'chiudere' : 'aprire'} i dettagli del versamento.`
+          ? `${row.dataset.memberName}: ${currentStatus}. Premi Invio o spazio per registrare la presenza e saldare la quota. Per inserire un acconto, apri il menu con tre puntini.`
           : `${row.dataset.memberName}: ${currentStatus}.`);
-      if (eventView === 'quote') row.setAttribute('aria-expanded', String(payment.open));
-      else row.removeAttribute('aria-expanded');
       row.querySelector('[data-balance]').replaceChildren(
         ...[['Atteso', expected], ['Ricevuto', person.paidCents], ['Da ricevere', remaining], ['Versato in più', excess]]
           .map(([label, amount]) => {
@@ -2021,13 +2041,14 @@
       quoteSummary.hidden = eventView !== 'quote';
       quoteSummary.textContent = noFeeDue
         ? `${person.status[0].toLocaleUpperCase('it') + person.status.slice(1)} · nessuna quota`
-        : !person.status ? 'Presenza da registrare'
-          : `Quota ${AM.money(expected)} · ricevuto ${AM.money(person.paidCents)} · residuo ${AM.money(remaining)}`;
-      row.querySelector('[data-mark-paid]').hidden =
-        eventView !== 'quote' || !hasMoney || person.status !== 'presente' || remaining === 0;
+        : !person.status ? `Presenza da registrare · tocca per segnare presente e saldare ${AM.money(feeCents)}`
+          : remaining ? `Da saldare ${AM.money(remaining)} · versato ${AM.money(person.paidCents)}`
+            : excess ? `Saldato · ${AM.money(excess)} in più`
+              : 'Saldato';
+      options.dataset.paymentEditor = eventView === 'quote' && hasMoney ? 'true' : 'false';
       row.hidden = !row.dataset.name.includes(query) ||
         (memberFilter === 'presente' && person.status !== 'presente') ||
-        (memberFilter === 'unpaid' && !remaining && !(eventView === 'quote' && row.querySelector('.activity-payment').open)) ||
+        (memberFilter === 'unpaid' && !remaining) ||
         (memberFilter === 'paid' && !person.paidCents);
     });
     for (const group of $('event-attendance').querySelectorAll('.activity-attendance-group')) {
@@ -2276,6 +2297,7 @@
         options(select, [['', 'Da registrare'], ['presente', 'Presente'], ['assente', 'Assente'], ['giustificato', 'Giustificato']]);
         select.value = person.status; label.append(select);
         const paidLabel = node('label', 'Versato totale (€)'), paid = node('input');
+        paidLabel.className = 'activity-paid-label';
         paid.type = 'number'; paid.name = 'paid-' + person.personId; paid.dataset.paid = '';
         paid.min = '0'; paid.max = String(AM.maxCents / 100); paid.step = '0.01'; paid.inputMode = 'decimal'; paid.required = true;
         paid.value = ((person.paidCents || 0) / 100).toFixed(2);
@@ -2302,24 +2324,21 @@
         };
         paidLabel.append(paid);
         const controls = node('details', undefined, 'activity-presence-options');
-        const more = node('summary', '⋯'); more.setAttribute('aria-label', 'Assenza o altra presenza: ' + person.name);
+        const more = node('summary', '⋯'); more.setAttribute('aria-label', 'Presenza e versamento: ' + person.name);
         const profile = memberLink(person); profile.textContent = 'Scheda socio →';
         profile.className = 'activity-person-profile';
-        controls.append(more, label, profile);
-        const payment = node('details', undefined, 'activity-payment');
-        payment.id = 'activity-payment-' + person.personId;
-        const paymentSummary = node('summary');
-        paymentSummary.setAttribute('aria-label', `Dettagli del versamento per ${person.name}`);
-        payment.append(paymentSummary);
+        controls.append(more, label, paidLabel, profile);
+        const balance = node('div', undefined, 'activity-fee-balance'); balance.dataset.balance = '';
+        controls.append(balance, node('p', 'Il versato è il totale ricevuto, acconti inclusi.', 'members-note'));
         const quoteSummary = node('p', undefined, 'activity-quote-summary');
         quoteSummary.dataset.quoteSummary = '';
-        const markPaid = node('button', 'Segna pagato', 'button button-primary activity-mark-paid');
-        markPaid.type = 'button';
-        markPaid.setAttribute('aria-label', `Segna pagato per ${person.name}`);
-        markPaid.dataset.markPaid = '';
-        markPaid.onclick = () => {
+        const settleQuota = () => {
           try {
-            paid.value = (AM.cents(eventForm.elements.fee.value) / 100).toFixed(2);
+            const fee = AM.cents(eventForm.elements.fee.value);
+            if (!fee) return;
+            const received = AM.cents(paid.value);
+            if (select.value === 'presente' && received >= fee) return;
+            paid.value = (Math.max(received, fee) / 100).toFixed(2);
             paid.dataset.edited = 'manual';
             select.value = 'presente';
             $('event-error').textContent = '';
@@ -2329,30 +2348,22 @@
             $('event-error').textContent = error.message;
           }
         };
-        const paymentControls = node('div', undefined, 'activity-person-controls');
-        paymentControls.append(paidLabel);
-        const balance = node('div', undefined, 'activity-fee-balance'); balance.dataset.balance = '';
-        payment.append(paymentControls, balance, node('p', 'Il versato è il totale ricevuto, acconti inclusi.', 'members-note'));
         row.setAttribute('role', 'group');
         row.setAttribute('aria-keyshortcuts', 'Enter Space');
-        const togglePayment = () => {
-          payment.open = !payment.open;
-          updateAttendance();
-        };
         row.addEventListener('click', event => {
           const control = event.target.closest('a,button,input,select,textarea,summary,details');
           if (control && row.contains(control)) return;
           if (eventView === 'presenze') cycleAttendance();
-          else if (eventView === 'quote') togglePayment();
+          else if (eventView === 'quote') settleQuota();
         });
         row.addEventListener('keydown', event => {
           if (!['presenze', 'quote'].includes(eventView) || event.target !== row ||
               !['Enter', ' '].includes(event.key)) return;
           event.preventDefault();
           if (eventView === 'presenze') cycleAttendance();
-          else togglePayment();
+          else settleQuota();
         });
-        row.append(summary, quoteSummary, markPaid, controls, payment);
+        row.append(summary, quoteSummary, controls);
         return row;
       };
       const orderedGroup = orderUnitMembers(group);
@@ -2500,9 +2511,14 @@
     }
   }
   function showEventSaveSummary(payload, existing) {
-    const items = [], add = value => items.push(node('li', value));
+    const items = [];
+    const add = (label, detail) => {
+      const item = node('li', undefined, 'event-confirm-item');
+      item.append(node('strong', label, 'event-confirm-label'), node('span', detail, 'event-confirm-detail'));
+      items.push(item);
+    };
     if (existing) {
-      add(`Modifiche a «${existing.title}»`);
+      add('Attività', `Modifiche a «${existing.title}»`);
       const changed = (before, after) => JSON.stringify(before) !== JSON.stringify(after);
       const scalarFields = [
         ['Titolo', 'title', value => value || '—'],
@@ -2515,7 +2531,7 @@
       ];
       for (const [label, key, format] of scalarFields) {
         if (changed(existing[key] ?? '', payload[key] ?? ''))
-          add(`${label}: ${format(existing[key])} → ${format(payload[key])}`);
+          add(label, `${format(existing[key])} → ${format(payload[key])}`);
       }
       const memberName = id => data.members.find(member => member.id === id)?.name || `Socio ${id}`;
       const oldAttendance = new Map((existing.attendance || []).map(person => [person.personId, person]));
@@ -2524,9 +2540,10 @@
         if (!before) continue;
         const oldStatus = before.status || 'assente', nextStatus = person.status || 'assente';
         if (oldStatus !== nextStatus)
-          add(`Presenze · ${memberName(person.personId)}: ${oldStatus} → ${nextStatus}`);
+          add(`Presenza · ${memberName(person.personId)}`, `${oldStatus} → ${nextStatus}`);
         if ((before.paidCents || 0) !== (person.paidCents || 0))
-          add(`Versato · ${memberName(person.personId)}: ${AM.money(before.paidCents || 0)} → ${AM.money(person.paidCents || 0)}`);
+          add(`Versamento · ${memberName(person.personId)}`,
+            `${AM.money(before.paidCents || 0)} → ${AM.money(person.paidCents || 0)}`);
       }
       const sections = [
         ['Programma', existing.program || [], payload.program || [], item =>
@@ -2543,7 +2560,17 @@
       for (const [label, before, after, format] of sections) {
         if (payload.kind === 'messa' || !changed(before, after)) continue;
         if (label === 'Torneo') {
-          add(`${label}: valutazioni aggiornate (${format(after)})`);
+          const previousMembers = new Map((before?.members || []).map(person => [person.personId, person]));
+          const changedMembers = (after?.members || []).filter(person => {
+            const previous = previousMembers.get(person.personId);
+            return !previous || ['punctuality', ...tournamentFields.map(([field]) => field)]
+              .some(field => previous[field] !== person[field]);
+          }).length;
+          const previousPresentations = new Map((before?.presentations || []).map(item => [item.unit, item.score]));
+          const changedPresentations = (after?.presentations || []).filter(item =>
+            previousPresentations.get(item.unit) !== item.score).length;
+          add('Valutazioni del torneo',
+            `${changedMembers} schede socio e ${changedPresentations} presentazioni di sestiglia aggiornate (${format(after)}).`);
           continue;
         }
         const differences = [];
@@ -2552,51 +2579,49 @@
           if (changed(previous, next))
             differences.push(`${previous ? format(previous) : 'nuovo'} → ${next ? format(next) : 'rimosso'}`);
         }
-        add(`${label}: ${differences.join('; ')}`);
+        add(label, differences.join('; '));
       }
-      if (items.length === 1) add('Nessuna variazione rispetto alla versione salvata.');
+      if (items.length === 1) add('Nessuna variazione', 'La scheda è già aggiornata.');
       $('event-confirm-summary').replaceChildren(...items);
       pendingEventSave = { payload, existing };
       $('event-confirm-dialog').showModal();
       return;
     }
-    add(`${existing ? 'Aggiorna' : 'Crea'} attività · ${payload.title} (${payload.kind})`);
-    add(`Branca: ${branch()}`);
+    add('Attività', `${payload.title} · ${payload.kind}`);
+    add('Branca', branch());
     const date = payload.endDate && payload.endDate !== payload.date
       ? `${dateLabel(payload.date)} – ${dateLabel(payload.endDate)}` : dateLabel(payload.date);
-    add(`Giorno: ${date}${payload.startTime ? ` · ${payload.startTime}–${payload.endTime}` : ''}`);
+    add('Quando', `${date}${payload.startTime ? ` · ${payload.startTime}–${payload.endTime}` : ''}`);
     const labels = [['presente', 'Presenti'], ['assente', 'Assenti'],
       ['giustificato', 'Giustificati'], ['', 'Da registrare']];
     for (const [status, label] of labels) {
       const names = payload.attendance.filter(person => person.status === status)
-        .map(person => (data.members.find(member => member.id === person.personId)?.name || `Socio ${person.personId}`) +
-          (payload.kind !== 'messa' && person.paidCents ? ` · versato ${AM.money(person.paidCents)}` : ''));
-      if (names.length) add(`${label} (${names.length}): ${names.join(', ')}`);
+        .map(person => data.members.find(member => member.id === person.personId)?.name || `Socio ${person.personId}`);
+      if (names.length) add(`${label} · ${names.length}`,
+        names.slice(0, 5).join(', ') + (names.length > 5 ? ` e altri ${names.length - 5}` : ''));
     }
     if (payload.kind === 'messa') {
-      add('Registra le presenze; non applicare quote, programma, materiali o attività da fare.');
+      add('Dettagli Messa', 'Solo presenze; nessuna quota, programma o lista materiali.');
       if (existing?.kind === 'messa' &&
           (existing.program?.length || existing.tasks?.length || existing.materials?.length || existing.shopping?.length))
-        add('Conserva i dettagli storici già presenti senza mostrarli nella scheda Messa.');
+        add('Dati storici', 'I dettagli precedenti vengono conservati e non mostrati nella scheda Messa.');
     } else {
-      add(`Quota per socio: ${AM.money(payload.feeCents)}`);
+      add('Quota per socio', AM.money(payload.feeCents));
       const sums = AM.totals({ feeCents: payload.feeCents, attendance: payload.attendance });
-      add(`Quote: atteso ${AM.money(sums.expected)}, ricevuto ${AM.money(sums.paid)}, residuo ${AM.money(sums.remaining)}.`);
-      add(payload.program.length
-        ? `Programma: ${payload.program.map(moment => `${moment.date}${moment.time ? ` ${moment.time}` : ''} · ${moment.title}` +
-          `${moment.place ? ` · luogo: ${moment.place}` : ''}${moment.description ? ` · ${moment.description}` : ''}`).join('; ')}`
-        : 'Programma: nessun momento.');
-      add(payload.tasks.length
-        ? `Cose da fare: ${payload.tasks.map(task => `${task.done ? 'Completata' : 'Da fare'} · ${task.title}`).join('; ')}`
-        : 'Cose da fare: nessuna.');
-      add(payload.materials.length
-        ? `Materiali: ${payload.materials.map(item => `${item.title}${item.quantity != null ? ` · ${item.quantity} ${item.unit || ''}` : ''}${item.shopping ? ' · da comprare' : ''}`).join('; ')}`
-        : 'Materiali: nessuno.');
-      add(payload.shopping.length
-        ? `Lista della spesa: ${payload.shopping.map(item => `${item.title}${item.quantity ? ` · ${item.quantity}` : ''}`).join('; ')}`
-        : 'Lista della spesa: vuota.');
+      add('Quote', `Atteso ${AM.money(sums.expected)} · ricevuto ${AM.money(sums.paid)} · residuo ${AM.money(sums.remaining)}.`);
+      const describeList = (values, describe, empty) => values.length
+        ? values.slice(0, 5).map(describe).join('; ') + (values.length > 5 ? `; e altri ${values.length - 5}` : '')
+        : empty;
+      add(`Programma · ${payload.program.length}`,
+        describeList(payload.program, moment => `${dateLabel(moment.date)}${moment.time ? ` ${moment.time}` : ''} · ${moment.title}`, 'Nessun momento.'));
+      add(`Cose da fare · ${payload.tasks.length}`,
+        describeList(payload.tasks, task => `${task.done ? 'Completata' : 'Da fare'} · ${task.title}`, 'Nessuna.'));
+      add(`Materiali · ${payload.materials.length}`,
+        describeList(payload.materials, item => `${item.title}${item.quantity != null ? ` · ${item.quantity} ${item.unit || ''}` : ''}${item.shopping ? ' · da comprare' : ''}`, 'Nessuno.'));
+      add(`Lista della spesa · ${payload.shopping.length}`,
+        describeList(payload.shopping, item => `${item.title}${item.quantity ? ` · ${item.quantity}` : ''}`, 'Vuota.'));
       if (payload.tournament)
-        add(`Torneo: ${payload.tournament.members.length} partecipanti e ${payload.tournament.presentations.length} presentazioni valutati.`);
+        add('Torneo', `${payload.tournament.members.length} partecipanti · ${payload.tournament.presentations.length} presentazioni di sestiglia.`);
     }
     $('event-confirm-summary').replaceChildren(...items);
     pendingEventSave = { payload, existing };
