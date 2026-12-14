@@ -84,6 +84,9 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
 #member-dialog .member-section-nav [role="tab"]:hover { background: #eee8f4; color: #50336a; }
 #member-dialog .member-section-nav [aria-selected="true"] { background: #50336a; color: #fff; box-shadow: 0 2px 6px #39234c20; }
 #member-dialog .member-section-nav [role="tab"]:focus-visible { outline: 3px solid #926bb5; outline-offset: 2px; }
+.member-confirm-dialog { width: min(680px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: min(86dvh, 840px); overflow: auto; }
+.member-confirm-summary { display: grid; gap: 7px; max-height: 48dvh; overflow: auto; margin: 12px 0; padding-left: 22px; }
+.member-confirm-summary li { overflow-wrap: anywhere; line-height: 1.4; }
 .member-section-panel { min-height: 180px; }
 .member-section-panel > h3 { margin: .8rem 0 .4rem; font-size: 1rem; }
 .member-section-panel[hidden] { display: none !important; }

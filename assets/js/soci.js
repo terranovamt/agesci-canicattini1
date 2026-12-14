@@ -13,7 +13,7 @@
   });
   const profileForm = $('member-form');
   const createMemberForm = $('member-create-form');
-  let data, busy = false, editing = null, drafts = {}, educationBranch = '', preview = null, formSnapshot = '';
+  let data, busy = false, editing = null, drafts = {}, educationBranch = '', preview = null, formSnapshot = '', pendingMemberSave = null;
   let memberSection = 0;
   const allMemberSections = ['activities', 'education', 'data', 'family'];
   const memberGroups = { profile: 'data', contacts: 'data', censuses: 'data', guardians: 'family', medical: 'family' };
@@ -146,6 +146,7 @@
   function results() {
     const f = filters.elements, query = f.search.value.trim().toLocaleLowerCase('it');
     return data.members.filter(member => {
+      if (M.isNonFrequentante(member)) return false;
       const current = census(member), years = age(member);
       if (!f.showSuspended.checked && M.longSuspended(member, data.currentYear)) return false;
       if (f.birthYear.value && member.profile.birthDate?.slice(0, 4) !== f.birthYear.value) return false;
@@ -899,6 +900,7 @@
   }, true);
   profileForm.onsubmit = event => {
     event.preventDefault();
+    if (busy || pendingMemberSave) return;
     educationDraft();
     const branch = profileForm.elements.branch.value;
     const profileTargets = ['member-profile', 'member-contacts', 'member-medical'];
@@ -909,9 +911,45 @@
       .map(el => [el.name.slice(8), el.type === 'checkbox' ? el.checked : el.value])) };
     if (hasGuardianSection) profile.guardianContacts = guardianPayload();
     const payload = { code: profileForm.elements.code.value, branch, profile, values: drafts[branch] || {}, revision: editing?.revision };
+    const previous = new Map();
+    for (const [key, value] of JSON.parse(formSnapshot || '[]'))
+      previous.set(key, [...(previous.get(key) || []), value]);
+    const next = new Map();
+    for (const [key, value] of new FormData(profileForm))
+      next.set(key, [...(next.get(key) || []), String(value)]);
+    const keys = new Set([...previous.keys(), ...next.keys()]);
+    const changes = [];
+    for (const key of keys) {
+      const before = previous.get(key) || [], after = next.get(key) || [];
+      if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      const control = [...profileForm.elements].find(element => element.name === key);
+      const label = control?.labels?.[0]?.textContent.replace(/\s+/g, ' ').trim() || key;
+      const format = values => values.length ? values.join(', ') : '—';
+      const detail = key === 'profile:medicalNotes'
+        ? 'Informazione sanitaria aggiornata (contenuto non mostrato)'
+        : `${format(before)} → ${format(after)}`;
+      changes.push(node('li', `${label}: ${detail}`));
+    }
+    if (!changes.length) changes.push(node('li', 'Nessuna variazione rispetto alla scheda aperta.'));
+    $('member-confirm-summary').replaceChildren(...changes);
+    pendingMemberSave = { member: editing, payload };
+    $('member-confirm-dialog').showModal();
+  };
+  $('member-confirm-cancel').onclick = () => {
+    pendingMemberSave = null;
+    $('member-confirm-dialog').close();
+  };
+  $('member-confirm-dialog').addEventListener('cancel', () => { pendingMemberSave = null; });
+  $('member-confirm-save').onclick = () => {
+    if (!pendingMemberSave || busy) return;
+    const pending = pendingMemberSave;
+    pendingMemberSave = null;
+    $('member-confirm-dialog').close();
     run(async () => {
-      await A.request(editing ? 'members/' + editing.id : 'members', editing ? 'PATCH' : 'POST', payload);
-      $('member-dialog').close(); await load();
+      await A.request(pending.member ? 'members/' + pending.member.id : 'members',
+        pending.member ? 'PATCH' : 'POST', pending.payload);
+      $('member-dialog').close();
+      await load();
     }, $('member-error'));
   };
   function invalidateImport() { preview = null; $('confirm-import').disabled = true; $('import-preview').replaceChildren(); }

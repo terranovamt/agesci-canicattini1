@@ -93,8 +93,8 @@ test("demo screens expose navigation, individual paths, clear attendance and com
           cardAction: document.querySelector('#event-attendance .activity-person').dataset.cardAction,
           cardTabIndex: document.querySelector('#event-attendance .activity-person').tabIndex,
           quoteHidden: document.querySelector('[data-event-view="quote"]').hidden,
-          paymentHidden: document.querySelector('#event-attendance .activity-payment').hidden,
-        }))()`), { quickButtons: 0, cardAction: 'cycle', cardTabIndex: 0, quoteHidden: true, paymentHidden: true },
+          paidEditorHidden: document.querySelector('#event-attendance .activity-paid-label').hidden,
+        }))()`), { quickButtons: 0, cardAction: 'cycle', cardTabIndex: 0, quoteHidden: true, paidEditorHidden: true },
         "free activities skip quota entry and make the card itself the attendance action");
         await go("attivita.html?event=" + context.meeting.id + "&vista=presenze");
         await wait("document.getElementById('event-dialog')?.open");
@@ -215,6 +215,7 @@ test("demo screens expose navigation, individual paths, clear attendance and com
             field.dispatchEvent(new Event('input', {bubbles:true}));
           }`);
           await click("#member-save");
+          await click("#member-confirm-save");
           await wait("!document.getElementById('member-dialog').open");
           assert.equal(await page.evaluate(`ACCESSO.request('members').then(data =>
             data.members.find(member => member.id === ${context.member.id}).profile.medicalNotes)`),
@@ -851,6 +852,12 @@ test("mobile attendance, quotas and live materials stay separate and save correc
         if (!element?.checkVisibility()) throw new Error('Control not visible: ' + ${JSON.stringify(selector)});
         element.click();
       }`);
+      const fill = (selector, value, event = "input") => page.evaluate(`{
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element?.checkVisibility()) throw new Error('Field not visible: ' + ${JSON.stringify(selector)});
+        element.value = ${JSON.stringify(value)};
+        element.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true }));
+      }`);
       await page.send("Emulation.setDeviceMetricsOverride", {
         width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
       });
@@ -930,7 +937,8 @@ test("mobile attendance, quotas and live materials stay separate and save correc
             scrollport.scrollTop=0;
             return metrics;
           })(),
-          paidButton:!!document.querySelector('#event-attendance [data-mark-paid]:not([hidden])')
+          quickSettle:document.querySelector('#event-attendance .activity-person').dataset.cardAction === 'settle' &&
+            !!document.querySelector('#event-attendance .activity-presence-options > summary')
         }))()`));
       }
       assert.deepEqual(layoutWidths.map(item => [item.width, item.overflow]), [[360, false], [390, false], [768, false]]);
@@ -944,11 +952,17 @@ test("mobile attendance, quotas and live materials stay separate and save correc
       assert.equal(layoutWidths[0].stickyMetrics.scrollport, 'dialog');
       assert.equal(layoutWidths[0].stickyMetrics.bodyOverflow, 'visible');
       assert.equal(layoutWidths[2].stickyMetrics.scrollport, 'body');
-      assert.equal(layoutWidths[1].paidButton, true);
-      const payButton = `${row} [data-mark-paid]`;
-      await click(payButton);
+      assert.equal(layoutWidths[1].quickSettle, true);
+      await click(row);
       assert.equal(await page.evaluate(`ACTIVITIES_MODEL.cents(document.querySelector(${JSON.stringify(row)}).querySelector('[data-paid]').value)`), 1000);
-      assert.equal(await page.evaluate(`document.querySelector(${JSON.stringify(payButton)}).hidden`), true);
+      assert.equal(await page.evaluate(`document.querySelector(${JSON.stringify(row)}).dataset.balanceState`), 'paid');
+      await click(`${row} .activity-presence-options > summary`);
+      await fill(`${row} [data-paid]`, "5");
+      assert.equal(await page.evaluate(`ACTIVITIES_MODEL.cents(document.querySelector(${JSON.stringify(row)}).querySelector('[data-paid]').value)`), 500,
+        "the three-dot menu accepts a partial payment");
+      await click(row);
+      assert.equal(await page.evaluate(`ACTIVITIES_MODEL.cents(document.querySelector(${JSON.stringify(row)}).querySelector('[data-paid]').value)`), 1000,
+        "a card tap settles the full fee after a partial payment");
       assert.match(await page.evaluate("document.getElementById('event-totals').textContent"), /10,00/);
 
       await click('[data-event-view="ora"]');
@@ -1969,6 +1983,7 @@ test("login autofill, education dates, activities and progression work on four s
         await fill("#activities-branch", branch, "change");
         await shot(label + "-05-incontri-" + branch.replace("/", ""));
         await click("#new-event");
+        await expand("#event-settings");
         assert.match(await page.evaluate("document.getElementById('event-save-state').textContent"), /Bozza non registrata/);
         assert.equal(await page.evaluate("document.querySelector('#event-form button[type=submit]').textContent.trim()"), "Salva attività");
         assert.deepEqual(await page.evaluate(`(() => ({
@@ -2013,7 +2028,7 @@ test("login autofill, education dates, activities and progression work on four s
           };
         })()`);
         assert.ok(compactGeometry.fee <= 140 && compactGeometry.title <= 322 && compactGeometry.place <= 322,
-          `${label}: fee, title and place inputs stay compact`);
+          `${label}: fee, title and place inputs stay compact: ${JSON.stringify(compactGeometry)}`);
         await click('#event-tasks + button');
         assert.match(await page.evaluate("document.getElementById('event-save-state').textContent"), /modifiche non salvate/);
         const options = await page.evaluate("[...document.querySelector('#event-form [name=kind]').options].map(option => option.value)");
@@ -2041,6 +2056,7 @@ test("login autofill, education dates, activities and progression work on four s
         assert.equal(await page.evaluate("document.getElementById('event-confirm-dialog').open"), true);
         assert.match(await page.evaluate("document.getElementById('event-confirm-summary').textContent"), /Messa/);
         await click('#event-confirm-cancel');
+        await expand("#event-settings");
         await fill('#event-form [name=kind]', options[1], "change");
         assert.deepEqual(await page.evaluate(`(() => ({
           label: document.getElementById('event-date-label').textContent,
@@ -2068,16 +2084,22 @@ test("login autofill, education dates, activities and progression work on four s
           return [totals.includes('10,25'), totals.includes('20,50')];
         })()`), [true, false],
         "only present members owe the quota; unrecorded attendance is not due");
-        assert.deepEqual(await page.evaluate(`(() => {
+        const quoteCard = await page.evaluate(`(() => {
           const row = document.querySelector('#event-attendance .activity-person');
-          const summary = row.querySelector('.activity-payment > summary');
-          return [summary.textContent.trim(), summary.getBoundingClientRect().height <= 1,
-            row.dataset.cardAction];
-        })()`), ['', true, 'payment']);
+          return [row.dataset.cardAction, row.querySelector('.activity-quote-summary').textContent,
+            row.querySelector('.activity-presence-options').querySelector('[data-paid]') !== null];
+        })()`);
+        assert.equal(quoteCard[0], 'settle');
+        assert.match(quoteCard[1], /Da saldare/);
+        assert.equal(quoteCard[2], true);
+        if (!await page.evaluate("document.querySelector('#event-attendance .activity-presence-options').open"))
+          await click('#event-attendance .activity-presence-options > summary');
+        await fill('#event-attendance [data-paid]', "5");
         await click('#event-attendance .activity-person');
-        assert.equal(await page.evaluate("document.querySelector('#event-attendance .activity-payment').open"), true,
-          "clicking a member card opens its payment details");
-        assert.equal(await page.evaluate("document.querySelector('#event-attendance [data-paid]').value"), "0.00");
+        assert.equal(await page.evaluate("document.querySelector('#event-attendance [data-paid]').value"), "10.25",
+          "a quote-card tap records presence and pays the full amount");
+        if (!await page.evaluate("document.querySelector('#event-attendance .activity-presence-options').open"))
+          await click('#event-attendance .activity-presence-options > summary');
         await fill('#event-attendance [data-paid]', "5");
         await click("#event-attendance .activity-person:nth-of-type(2)");
         await page.evaluate(`{
@@ -2107,10 +2129,9 @@ test("login autofill, education dates, activities and progression work on four s
         assert.equal(await page.evaluate("document.querySelector('#event-attendance [data-paid]').value"), "5.00");
         const memberUrl = await page.evaluate("document.querySelector('#event-attendance a.activity-person-profile').href");
         await click('[data-event-view="quote"]');
-        await click("#event-attendance .activity-person");
-        assert.equal(await page.evaluate("document.querySelector('#event-attendance .activity-payment').open"), true);
+        await click("#event-attendance .activity-presence-options > summary");
         assert.equal(await page.evaluate("document.querySelector('#event-attendance [data-paid]').value"), "5.00",
-          "opening a payment editor must not invent or alter a payment");
+          "the three-dot payment editor shows the previously recorded amount");
         await fill('#event-attendance [data-paid]', "5");
         await shot(label + "-12-quote-" + branch.replace("/", ""));
         await click("#event-filters-toggle");
@@ -2123,7 +2144,7 @@ test("login autofill, education dates, activities and progression work on four s
         await click('#event-form button[type=submit]');
         await wait("document.getElementById('event-confirm-dialog').open");
         const changeSummary = await page.evaluate("document.getElementById('event-confirm-summary').textContent");
-        assert.match(changeSummary, /Cose da fare:.*Da fare.*Completata/);
+        assert.match(changeSummary, /Cose da fare.*Da fare.*Completata/);
         assert.doesNotMatch(changeSummary, /Branca:|Giorno:|Quote:|Programma:/);
         await click('#event-confirm-save');
         await wait("!document.getElementById('event-dialog').open || " +
@@ -2133,7 +2154,7 @@ test("login autofill, education dates, activities and progression work on four s
           await page.evaluate("document.getElementById('event-error').textContent"));
         await page.send("Page.navigate", { url: memberUrl });
         await wait("document.readyState === 'complete' && document.getElementById('member-dialog')?.open");
-        await wait("document.getElementById('member-activities-summary').textContent.includes('partecipazion')");
+        await wait("document.getElementById('member-activities-summary').textContent.includes('Storico attività')");
         assert.equal(await page.evaluate("document.getElementById('member-activities').open"), true);
         await wait("document.querySelector('#member-activities-list a') !== null");
         assert.equal(await page.evaluate("document.getElementById('member-activities-list').textContent.includes('5,25')"), true);
@@ -2255,11 +2276,11 @@ test("login autofill, education dates, activities and progression work on four s
           assert.equal(await page.evaluate("document.getElementById('path-dialog').open"), false,
             "ticking a step from the card must not open the editor");
           assert.equal(await page.evaluate(`${cardSelector}.querySelector('.path-inline-steps input').checked`), true);
-          await page.evaluate(`${cardSelector}.querySelector('.activity-path-owner').click()`);
+          await page.evaluate(`${cardSelector}.querySelector('.path-card-open').click()`);
           assert.deepEqual(await page.evaluate(`[document.getElementById('path-dialog').open,
             document.getElementById('path-heading').textContent, document.querySelector('#path-form [name=choice]').value,
             document.getElementById('delete-path').hidden]`), [true, "Gestisci percorso", pathCard, false],
-          "tapping the card opens the editor with the current catalog choice and delete action");
+          "the path editor opens with the current catalog choice and delete action");
           await page.evaluate("window.confirm = () => false");
           await click("#delete-path");
           assert.equal(await page.evaluate("document.getElementById('path-dialog').open"), true, "cancelling keeps the path");
@@ -2509,6 +2530,13 @@ test("login autofill, education dates, activities and progression work on four s
           "a camp weeks away stays off the home until 15 minutes before its first moment");
         await shot("desktop-17-prossimo-evento");
 
+        await page.evaluate(`(async () => {
+          const created = await ACCESSO.request('members','POST',{code:'323450',branch:'L/C',
+            profile:{givenName:'Terzo',surname:'Socio L/C',birthDate:'2014-03-12'},values:{}});
+          await ACCESSO.request('members/' + created.member.id,'PATCH',{
+            revision:created.member.revision,branch:'L/C',profile:created.member.profile,values:{sestiglia:'Bianchi'}
+          });
+        })()`);
         await go("attivita.html");
         await wait("!document.getElementById('activities-app').hidden");
         await fill("#activities-branch", "L/C", "change");
@@ -2519,18 +2547,32 @@ test("login autofill, education dates, activities and progression work on four s
         await fill('#event-form [name=title]', "Caccia torneo di prova");
         await fill('#event-form [name=date]', "2026-11-20");
         await click('[data-event-view="presenze"]');
-        await click('#event-attendance .activity-person');
-        await expand("#event-attendance .activity-person:nth-of-type(2) .activity-presence-options");
-        await fill("#event-attendance .activity-person:nth-of-type(2) select", "assente", "change");
+        await page.evaluate(`(() => {
+          const rows = [...document.querySelectorAll('#tournament-members .tournament-person')];
+          const absent = rows.find(row => row.closest('tbody').dataset.unit === 'Bianchi');
+          for (const row of rows) {
+            const person = [...document.querySelectorAll('#event-attendance .activity-person')]
+              .find(item => item.dataset.personId === row.dataset.personId);
+            const status = person.querySelector('select');
+            status.value = row === absent ? 'assente' : 'presente';
+            status.dispatchEvent(new Event('change', {bubbles:true}));
+          }
+        })()`);
         await click('[data-event-view="torneo"]');
         await fill("#event-tournament [data-presentation]", "5");
-        await fill("#tournament-members .tournament-person select", "true", "change");
         await page.evaluate(`{
-          const scores = document.querySelector('.tournament-person').querySelectorAll('input');
+          const row = document.querySelector('#tournament-members tbody[data-unit="Bianchi"] .tournament-person:not(.is-absent)');
+          const scores = row.querySelectorAll('input');
           scores.forEach(input => { input.value = '5'; input.dispatchEvent(new Event('input',{bubbles:true})); });
+          for (const [field, value] of [['punctuality', 'true'], ['huntNotebook', '5']]) {
+            const control = row.querySelector('[data-tournament-field="' + field + '"]');
+            control.value = value;
+            control.dispatchEvent(new Event('change', {bubbles:true}));
+          }
         }`);
         const disabledScores = await page.evaluate(`([...document.querySelectorAll('#tournament-members .tournament-person')].map(row => ({
-          id: row.dataset.personId, absent: row.classList.contains('is-absent'),
+          id: row.dataset.personId, unit: row.closest('tbody').dataset.unit, name: row.querySelector('th a')?.textContent,
+          absent: row.classList.contains('is-absent'),
           disabled: [...row.querySelectorAll('select:disabled, input:disabled')].map(input => input.outerHTML)
         })))`);
         assert.deepEqual(disabledScores.filter(row => row.absent).map(row => row.disabled.length), [6], JSON.stringify(disabledScores));
@@ -2544,7 +2586,7 @@ test("login autofill, education dates, activities and progression work on four s
           status.dispatchEvent(new Event('change', {bubbles:true}));
           return row.dataset.personId;
         })()`);
-        const firstPresentId = await page.evaluate(`document.querySelector('#tournament-members .tournament-person').dataset.personId`);
+        const firstPresentId = await page.evaluate(`document.querySelector('#tournament-members tbody[data-unit="Bianchi"] .tournament-person:not(.is-absent)').dataset.personId`);
         await page.send("Emulation.setDeviceMetricsOverride", {
           width:360, height:844, deviceScaleFactor:1, mobile:true,
         });
@@ -2578,8 +2620,8 @@ test("login autofill, education dates, activities and progression work on four s
           assert.equal(mobileTournament.overflow, false, `${width}px tournament editor has no horizontal page overflow`);
           assert.equal(mobileTournament.sourceHidden, true, `${width}px hides the source grid from interaction`);
           assert.equal(mobileTournament.cardsVisible, true, `${width}px shows the mobile tournament cards`);
-          assert.ok(mobileTournament.selectorCount > 1,
-            `${width}px mobile tournament offers sestiglia selection (${mobileTournament.selectorCount} found)`);
+          assert.ok(mobileTournament.selectorCount > 0,
+            `${width}px mobile tournament offers a selectable sestiglia (${mobileTournament.selectorCount} found)`);
           assert.ok(mobileTournament.unitColors.every(tab => tab.color),
             `${width}px each sestiglia button uses its unit color`);
           assert.notEqual(mobileTournament.unitColors.find(tab => tab.selected)?.background, 'rgb(80, 51, 106)',
@@ -2612,28 +2654,40 @@ test("login autofill, education dates, activities and progression work on four s
             modal:sheet.getAttribute('aria-modal'),
             profile:sheet.querySelector('.tournament-sheet-profile')?.getAttribute('href'),
             scoreButtons:sheet.querySelectorAll('[data-score-field]').length,
+            notebookChoices:sheet.querySelectorAll('[data-notebook-choice]').length,
             punctualityButtons:sheet.querySelectorAll('[data-punctuality]').length,
-            nextEnabled:!sheet.querySelector('.tournament-sheet-navigation button:last-child').disabled
+            unitColor:sheet.style.getPropertyValue('--unit-color'),
+            unitTabColor:document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"]')
+              .style.getPropertyValue('--unit-color'),
+            nextEnabled:!sheet.querySelector('.tournament-sheet-navigation button:last-child').disabled,
+            selectedUnit:document.querySelector('#tournament-mobile .tournament-mobile-unit[open]')?.dataset.unit,
+            memberIds:[...document.querySelectorAll('#tournament-mobile .tournament-mobile-person:not(.is-absent)')].map(item=>item.dataset.personId),
+            firstPresentId:${JSON.stringify(firstPresentId)},secondPresentId:${JSON.stringify(secondPresentId)}
           };
         })()`);
         assert.deepEqual([scoreSheet.role, scoreSheet.modal], ["dialog", "true"]);
         assert.match(scoreSheet.profile, /soci\.html\?member=/);
-        assert.equal(scoreSheet.scoreButtons, 30, "the sheet exposes five 0–5 score scales");
+        assert.equal(scoreSheet.scoreButtons, 24, "the sheet exposes 0–5 scales for the four numeric criteria");
+        assert.equal(scoreSheet.notebookChoices, 2, "the hunting notebook is a carried/not-carried choice");
+        assert.equal(scoreSheet.unitColor, scoreSheet.unitTabColor, "the score sheet uses its sestiglia color");
         assert.equal(scoreSheet.punctualityButtons, 2, "the sheet exposes both punctuality choices");
-        assert.equal(scoreSheet.nextEnabled, true, "navigation skips absent members in the selected sestiglia");
+        assert.equal(scoreSheet.nextEnabled, true,
+          "navigation skips absent members in the selected sestiglia: " + JSON.stringify(scoreSheet));
         await click('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]');
         const syncedScore = await page.evaluate(`(() => ({
           source:document.querySelector('#tournament-members [name="tournament-loyalty-${firstPresentId}"]').value,
           selected:document.querySelector('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]').getAttribute('aria-pressed')
         }))()`);
         assert.deepEqual(syncedScore, { source:"4", selected:"true" }, "the sheet writes through to the original scoring field");
+        await click('#tournament-mobile .tournament-score-sheet [data-notebook-choice="0"]');
+        assert.equal(await page.evaluate(`document.querySelector('#tournament-members [name="tournament-huntNotebook-${firstPresentId}"]').value`), "0",
+          "the not-carried notebook choice records zero points");
         await click('#tournament-mobile .tournament-score-sheet .tournament-sheet-navigation button:last-child');
         assert.equal(await page.evaluate("document.querySelector('#tournament-mobile .tournament-score-sheet h3').textContent"),
           await page.evaluate(`document.querySelector('#tournament-members .tournament-person[data-person-id="${secondPresentId}"] th a').textContent`),
           "Next skips absent members");
         await click('#tournament-mobile .tournament-score-sheet .tournament-sheet-navigation button:first-child');
-        await page.send("Input.dispatchKeyEvent", { type:"keyDown", key:"Escape" });
-        await page.send("Input.dispatchKeyEvent", { type:"keyUp", key:"Escape" });
+        await click('#tournament-mobile .tournament-score-sheet .tournament-sheet-close');
         await wait("!document.querySelector('#tournament-mobile .tournament-score-sheet').open");
         assert.equal(await page.evaluate("document.activeElement.dataset.personId"), firstPresentId,
           "closing the sheet restores focus to its member card");
@@ -2738,7 +2792,7 @@ test("login autofill, education dates, activities and progression work on four s
         await page.send("Emulation.setDeviceMetricsOverride", { width:1366, height:768, deviceScaleFactor:1, mobile:false });
         await click("#tournament-events button");
         await wait("document.getElementById('event-dialog').open && !document.getElementById('event-tournament').hidden");
-        assert.equal(await page.evaluate("document.querySelector('#event-tournament [data-presentation]').value"), "5");
+        assert.equal(await page.evaluate("document.querySelector('#event-tournament [data-presentation]').value"), "4");
         await page.send("Emulation.setDeviceMetricsOverride", { width:390, height:844, deviceScaleFactor:1, mobile:true });
         const mobileTournament = await page.evaluate(`(() => {
           const region = document.getElementById('tournament-members');

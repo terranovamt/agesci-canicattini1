@@ -93,15 +93,17 @@
 .activity-step textarea { resize: vertical; }
 .activity-create-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .activity-unit-heading { padding: 8px 12px; margin: 12px 0 0; border-radius: 10px; background: #f0eaf5; color: #50336a; }
-.event-editor-section { margin: 14px 0; padding: 0 0 10px; border: 0; border-top: 1px solid #e6dfed; border-radius: 0; }
+.event-editor-section { margin: 8px 0; padding: 0 0 6px; border: 0; border-top: 1px solid #e6dfed; border-radius: 0; }
 .event-editor-section > summary { min-height: 48px; }
 .activity-program { display: grid; gap: 12px; }
 .activities-dialog input[type="date"] { max-width: 100%; min-inline-size: 0; }
 .activities-page [data-tone="error"] { color: #7c2949; }
 #activities-status:empty { display: none; }
 #event-confirm-dialog { width: min(760px, calc(100% - 24px)); }
-#event-confirm-summary { display: grid; gap: 8px; max-height: 48dvh; overflow: auto; padding-left: 22px; }
-#event-confirm-summary li { overflow-wrap: anywhere; }
+#event-confirm-summary { display: grid; gap: 7px; max-height: 48dvh; overflow: auto; margin: 12px 0; padding: 0; list-style: none; }
+.event-confirm-item { display: grid; gap: 3px; min-width: 0; padding: 9px 11px; border: 1px solid #e6dfed; border-left: 3px solid #8a6ca3; border-radius: 9px; background: #faf8fc; overflow-wrap: anywhere; }
+.event-confirm-label { color: #50336a; font-size: .78rem; }
+.event-confirm-detail { color: #3e3547; font-size: .88rem; line-height: 1.4; }
 .event-confirm-dialog .members-dialog-actions { justify-content: flex-end; flex-wrap: wrap; }
 .activity-watch-dialog { width: min(820px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: min(85dvh, 900px); overflow: auto; }
 .activity-watch-dialog .members-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -214,9 +216,14 @@
 #event-form[data-view="presenze"] .activity-person[data-card-action="cycle"] { cursor: pointer; }
 #event-form[data-view="presenze"] .activity-person[data-card-action="cycle"]:hover { box-shadow: 0 2px 8px #50336a24; }
 #event-form[data-view="presenze"] .activity-person[data-card-action="cycle"]:focus-visible { outline: 3px solid #50336a; outline-offset: 2px; }
-#event-form[data-view="quote"] #event-attendance .activity-person[data-card-action="payment"] { cursor: pointer; }
-#event-form[data-view="quote"] #event-attendance .activity-person[data-card-action="payment"]:hover { box-shadow: 0 2px 8px #50336a24; }
-#event-form[data-view="quote"] #event-attendance .activity-person[data-card-action="payment"]:focus-visible { outline: 3px solid #50336a; outline-offset: 2px; }
+#event-form[data-view="quote"] #event-attendance .activity-person[data-card-action="settle"] { cursor: pointer; }
+#event-form[data-view="quote"] #event-attendance .activity-person[data-card-action="settle"]:hover { box-shadow: 0 2px 8px #50336a24; }
+#event-form[data-view="quote"] #event-attendance .activity-person[data-card-action="settle"]:focus-visible { outline: 3px solid #50336a; outline-offset: 2px; }
+#event-form[data-view="quote"] #event-attendance .activity-person { display: grid; grid-template-columns: minmax(0, 1fr) 44px; column-gap: 8px; align-items: start; }
+#event-form[data-view="quote"] .activity-person-summary { grid-column: 1; grid-row: 1; }
+#event-form[data-view="quote"] .activity-quote-summary { grid-column: 1; grid-row: 2; }
+#event-form[data-view="quote"] .activity-presence-options:not([open]) { grid-column: 2; grid-row: 1 / span 2; }
+#event-form[data-view="quote"] .activity-presence-options[open] { grid-column: 1 / -1; }
 #event-form[data-view="presenze"] .activity-presence-options { border: 0; }
 #event-form[data-view="presenze"] .activity-presence-options:not([open]) { grid-column: 2; grid-row: 1; }
 #event-form[data-view="presenze"] .activity-presence-options > summary { display: flex; align-items: center; justify-content: center; width: 44px; height: 48px; padding: 0; list-style: none; font-size: 1.3rem; }
@@ -232,23 +239,19 @@
 .activity-person[data-status="assente"] .activity-person-status { color: #862c26; font-weight: 700; }
 #event-form[data-view="quote"] .activity-person[data-balance-state="unpaid"] .activity-person-status,
 #event-form[data-view="quote"] .activity-person[data-balance-state="excess"] .activity-person-status { color: #79500d; }
-#event-form[data-view="presenze"] .activity-payment,
-#event-form[data-view="quote"] .activity-presence-options { display: none; }
-.activity-presence-options > summary, .activity-payment > summary { min-height: 44px; box-sizing: border-box; font-size: .76rem; color: #625269; }
-#event-form[data-view="quote"] .activity-payment > summary {
-  position: absolute; width: 1px; min-width: 0; height: 1px; min-height: 0;
-  padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-}
+#event-form[data-view="quote"] .activity-person-status { max-width: 42%; padding: 3px 6px; border: 1px solid #e2dce8; border-radius: 7px; background: #f7f4fa; font-size: .68rem; font-weight: 600; }
+#event-form[data-view="quote"] .activity-person[data-balance-state="paid"] .activity-person-status { border-color: #d3e6d7; background: #f0f7f1; color: #376344; }
+.activity-presence-options > summary { min-height: 44px; box-sizing: border-box; font-size: .76rem; color: #625269; }
+#event-form[data-view="quote"] .activity-presence-options:not([open]) > summary { display: flex; width: 44px; align-items: center; justify-content: center; padding: 0; list-style: none; font-size: 1.3rem; }
 .activity-presence-options label { padding-bottom: 10px; }
 .activity-person-profile { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; color: #50336a; font-size: .85rem; }
-.activity-payment .activity-person-controls { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.activity-payment .activity-fee-balance { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-size: .7rem; }
-.activity-payment .activity-fee-balance strong { display: block; }
-.activity-payment .members-note { font-size: .75rem; }
+.activity-presence-options .activity-fee-balance { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; font-size: .7rem; }
+.activity-presence-options .activity-fee-balance strong { display: block; }
+.activity-presence-options .members-note { font-size: .75rem; }
 #event-form .event-save-bar { position: static; flex: none; display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 0; padding: 10px 0 0; border-top: 1px solid #ddd3e7; background: #fff; }
 #event-form .event-save-bar .activity-save-state { flex: 1; min-width: 0; margin: 0; padding: 7px; font-size: .72rem; font-weight: 500; }
 #event-form .event-save-bar > button { flex: none; min-height: 44px; width: auto; padding: 10px 12px; font-size: .85rem; }
-#event-program-view .event-editor-section { margin: 10px 0; padding: 0 0 10px; }
+#event-program-view .event-editor-section { margin: 8px 0; padding: 0 0 6px; }
 #event-form .activity-program-day { min-width: 0; border: 0; border-radius: 0; padding: 0 0 10px; }
 #event-form .activity-program-day > summary { display: none; }
 .event-day-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 8px; position: sticky; top: 0; z-index: 2; background: #fff; }
@@ -465,7 +468,15 @@
 #event-tournament .tournament-judging-table th, #event-tournament .tournament-judging-table td { padding: 4px 8px; border-bottom: 1px solid #e6dfed; text-align: left; vertical-align: middle; }
 #event-tournament .tournament-judging-table thead th { background: #f0eaf5; color: #50336a; }
 .tournament-category-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
-.tournament-category-ranking { min-width: 0; padding: 12px; border: 1px solid #ddd3e7; border-radius: 12px; background: #fff; }
+.tournament-category-ranking { min-width: 0; padding: 12px; border: 1px solid var(--category-border, #ddd3e7); border-left: 4px solid var(--category-accent, #795699); border-radius: 12px; background: var(--category-bg, #fff); }
+.tournament-category-ranking[data-category="presentation"] { --category-bg: #f5f0fa; --category-border: #ded0eb; --category-accent: #71418e; }
+.tournament-category-ranking[data-category="presence"] { --category-bg: #edf7ef; --category-border: #cfe0d2; --category-accent: #398258; }
+.tournament-category-ranking[data-category="punctuality"] { --category-bg: #eff5fb; --category-border: #cddded; --category-accent: #4377a3; }
+.tournament-category-ranking[data-category="loyalty"] { --category-bg: #fff8e7; --category-border: #ead9a6; --category-accent: #a57716; }
+.tournament-category-ranking[data-category="balooRules"] { --category-bg: #f3f1fa; --category-border: #d8d0ed; --category-accent: #6f62a4; }
+.tournament-category-ranking[data-category="huntNotebook"] { --category-bg: #fff3e9; --category-border: #ebd3bd; --category-accent: #a96532; }
+.tournament-category-ranking[data-category="style"] { --category-bg: #edf8f7; --category-border: #c9e2df; --category-accent: #2e7d77; }
+.tournament-category-ranking[data-category="behavior"] { --category-bg: #fff0ef; --category-border: #ecd0ce; --category-accent: #a24f59; }
 .tournament-category-heading { position: relative; display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 24px 6px 0; border: 0; border-bottom: 2px solid #e6dfed; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tournament-category-heading::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid #625269; border-bottom: 2px solid #625269; transform: translateY(-65%) rotate(45deg); }
 .tournament-category-heading[aria-expanded="false"] { display: grid; min-height: 48px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "title winner"; align-content: center; align-items: center; gap: 8px; padding: 4px 24px 4px 0; border-bottom: 0; text-align: center; }
@@ -577,13 +588,13 @@
   .tournament-mobile-scale { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
   .tournament-mobile-scale button {
     width: 100%; min-width: 0; min-height: 44px; padding: 4px;
-    border: 1px solid color-mix(in srgb, var(--unit-color) 55%, #d6ccdf); border-radius: 9px;
-    background: color-mix(in srgb, var(--unit-color) 12%, #fff); color: #30243b; font: inherit; font-weight: 700;
+    border: 1px solid color-mix(in srgb, var(--unit-color, #71418e) 55%, #d6ccdf); border-radius: 9px;
+    background: color-mix(in srgb, var(--unit-color, #71418e) 12%, #fff); color: #30243b; font: inherit; font-size: .9rem; font-weight: 800;
   }
   .tournament-mobile-scale button[aria-pressed="true"] {
-    border-color: color-mix(in srgb, var(--unit-color) 70%, #50336a);
-    background: color-mix(in srgb, var(--unit-color) 22%, #fff); color: #30243b;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--unit-color) 70%, #50336a);
+    border-color: color-mix(in srgb, var(--unit-color, #71418e) 70%, #50336a);
+    background: color-mix(in srgb, var(--unit-color, #71418e) 28%, #fff); color: #30243b;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--unit-color, #71418e) 70%, #50336a);
   }
   .tournament-mobile-members { display: grid; gap: 8px; min-width: 0; }
   .tournament-mobile-person { display: grid; width: 100%; min-width: 0; min-height: 44px; gap: 8px; padding: 10px; border: 1px solid #ddd3e7; border-radius: 12px; background: #fff; color: #30243b; font: inherit; text-align: left; }
@@ -601,9 +612,9 @@
   .members-dialog .tournament-mobile-attendance-link {
     justify-self: end; min-height: 36px; padding: 6px 10px; font-size: .75rem; line-height: 1.2;
   }
-  .tournament-score-sheet { width: min(600px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: min(88dvh, 760px); margin: auto; padding: 16px; overflow: auto; border: 1px solid #ddd3e7; border-radius: 16px 16px 0 0; background: #fff; color: #30243b; box-shadow: 0 -8px 32px #21163824; }
+  .tournament-score-sheet { width: min(600px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: min(88dvh, 760px); margin: auto; padding: 16px; overflow: auto; border: 1px solid #ddd3e7; border-top: 5px solid var(--unit-color, #71418e); border-radius: 16px 16px 0 0; background: #fff; color: #30243b; box-shadow: 0 -8px 32px #21163824; }
   .tournament-score-sheet::backdrop { background: rgb(33 22 56 / .55); }
-  .tournament-sheet-heading { position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; gap: 8px; margin: -16px -16px 12px; padding: 10px 12px; border-bottom: 1px solid #e6dfed; background: #fff; }
+  .tournament-sheet-heading { position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; gap: 8px; margin: -16px -16px 12px; padding: 10px 12px; border-bottom: 1px solid #e6dfed; background: color-mix(in srgb, var(--unit-color, #71418e) 12%, #fff); }
   .tournament-sheet-heading h3 { flex: 1; min-width: 0; margin: 0; color: #50336a; font-size: 1rem; overflow-wrap: anywhere; }
   .tournament-sheet-profile { display: inline-flex; min-height: 44px; align-items: center; color: #50336a; font-size: .78rem; font-weight: 700; }
   .tournament-sheet-close { flex: none; min-height: 44px; }
@@ -636,9 +647,7 @@
   #event-totals { max-width: 640px; }
   #event-totals p { font-size: .75rem; }
   #event-totals strong { font-size: .95rem; }
-  #event-form[data-view="quote"] .activity-payment[open]::details-content { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 0 16px; align-items: end; padding-bottom: 6px; }
-  #event-form[data-view="quote"] .activity-payment[open] > .members-note { display: none; }
-  #event-form[data-view="quote"] .activity-payment .activity-fee-balance { margin: 0 0 4px; }
+  #event-form[data-view="quote"] .activity-presence-options[open] .activity-fee-balance { margin: 0 0 4px; }
 }
 
 .activity-group-heading { grid-column: 1 / -1; margin: 10px 0 0; padding-bottom: 4px; border-bottom: 2px solid #d6ccdf; color: #46305a; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; }
@@ -737,7 +746,7 @@
   #events-list > .activity-group-heading + .activity-event-row:not(:has(+ .activity-event-row)) .activity-event-actions {
     grid-column: 2; grid-row: 1 / span 3; margin: 0; align-self: center; grid-auto-columns: minmax(88px, auto);
   }
-  #event-form .event-compact-text { grid-column: auto; width: 100%; }
+  #event-form .event-compact-text { grid-column: auto; width: min(100%, 20rem); }
 }
 @media (max-width: 760px) {
   .activities-page #activities-search-label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -865,9 +874,9 @@
 .event-live-material-item input { width: 22px; height: 22px; margin: 0; accent-color: #398258; }
 .event-live-material-quantity { color: #625269; font-size: .8rem; text-align: right; }
 .activity-quote-summary { display: none; }
-.activity-mark-paid { display: none; }
 #event-form[data-view="quote"] .activity-quote-summary { display: block; margin: 0 0 8px; color: #50336a; font-size: .82rem; font-weight: 650; }
-#event-form[data-view="quote"] .activity-mark-paid:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; }
+.activity-quote-hint { display: none; margin: 0 0 8px; padding: 6px 9px; border-left: 3px solid #d5a333; border-radius: 6px; background: #fff8e7; color: #5b4926; font-size: .75rem; line-height: 1.35; }
+#event-form[data-view="quote"] .activity-quote-hint { display: block; }
 
 @media (max-width: 760px) {
   #event-people-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
@@ -882,7 +891,6 @@
   }
   #event-form[data-view="quote"] #event-totals p { font-size: .78rem; }
   #event-form[data-view="quote"] #event-totals strong { font-size: 1rem; color: #50336a; }
-  #event-form[data-view="quote"] .activity-mark-paid:not([hidden]) { width: 100%; min-height: 48px; }
   .event-live { margin: 8px 0; padding: 12px; }
   .event-live h4 { font-size: 1.05rem; }
   .event-live-material-item { grid-template-columns: minmax(0, 1fr) auto 24px; }

@@ -168,8 +168,11 @@ test("NAS gateway serves pages, config, QR and PDFs only under the site prefix",
       assert.equal((await fetch(root + resource)).status, 200, resource);
     const manifest = await (await fetch(root + "/documents/index.json")).json();
     const entries = Array.isArray(manifest) ? manifest : manifest.documents;
-    if (entries?.length)
-      assert.equal((await fetch(root + "/documents/pdf/" + encodeURIComponent(entries[0].file))).status, 200);
+    assert.ok(entries.some(item => item.title === "Patto associativo AGESCI" && item.url?.startsWith("https://www.agesci.it/")));
+    assert.ok(entries.some(item => item.title === "Regolamento metodologico AGESCI" && item.url?.endsWith("Regolamento-metodologico-2026.pdf")));
+    const localPdf = entries.find(item => !item.url);
+    if (localPdf)
+      assert.equal((await fetch(root + "/documents/pdf/" + encodeURIComponent(localPdf.file))).status, 200);
   } finally {
     await app.stop();
   }
@@ -225,13 +228,24 @@ test("NAS atomically persists document metadata, PDFs and optimistic content rev
     app = await start(directory);
     assert.equal(await (await app.request("/documents/pdf/nas-test.pdf")).text(), "%PDF-1.7\nNAS");
     assert.equal(await (await app.request("/area-riservata/assemblea/dati.js")).text(), source);
-    assert.ok((await (await app.request("/documents/index.json")).json()).some((item) => item.file === document.file));
+    const persistedDocuments = await (await app.request("/documents/index.json")).json();
+    assert.ok(persistedDocuments.some((item) => item.file === document.file));
+    const patto = persistedDocuments.find(item => item.title === "Patto associativo AGESCI");
+    assert.ok(patto?.url);
     await app.login();
     assert.equal(
       (await app.request("/api/documents", "POST", { operation: "delete", previous: document })).status,
       200,
     );
     assert.equal((await app.request("/documents/pdf/nas-test.pdf")).status, 404);
+    assert.equal((await app.request("/api/documents", "POST", { operation: "delete", previous: patto })).status, 200);
+    await app.close();
+    app = await start(directory);
+    const restartedIndex = await app.request("/documents/index.json");
+    assert.equal(restartedIndex.status, 200);
+    const afterRestart = await restartedIndex.json();
+    assert.equal(afterRestart.some(item => item.title === "Patto associativo AGESCI"), false,
+      "the one-time official-link seed does not restore an item intentionally removed by an administrator");
   } finally {
     if (app) await app.close();
     await fs.rm(directory, { recursive: true, force: true });

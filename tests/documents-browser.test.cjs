@@ -175,7 +175,8 @@ test("public documents and management work in a browser at all required widths",
               markerStyle.backgroundColor === "rgb(237, 247, 239)" &&
               Number.parseFloat(markerStyle.borderLeftWidth) >= 2,
             documentsBrandTitleStacked: brandTitleStyle.display === "flex" &&
-              brandTitleStyle.flexDirection === "column" && brandTitleStyle.alignItems === "flex-start",
+              brandTitleStyle.flexDirection === "column" &&
+              ["flex-start", "flow-start"].includes(brandTitleStyle.alignItems),
             documentsBranchMarkerAligned: Math.abs(markerBounds.left - titleBounds.left) <= 1,
           });
           results.push({
@@ -462,11 +463,20 @@ test("public documents and management work in a browser at all required widths",
             { file: 'undated.pdf', title: 'Senza data' },
             { file: 'four.pdf', title: 'Quarto', year: 2026, publishedAt: '2026-01-01' },
             { file: 'second.pdf', title: 'Secondo', year: 2026, publishedAt: '2026-12-01' },
-            { file: 'third.pdf', title: 'Terzo', year: 2026, publishedAt: '2026-06-01' }
+            { file: 'third.pdf', title: 'Terzo', year: 2026, publishedAt: '2026-06-01' },
+            { file: 'Patto-associativo-1999.pdf', title: 'Patto associativo AGESCI',
+              description: 'Valori e impegni associativi.', url: 'https://www.agesci.it/download/statuto_patto_associativo_e_regolamenti/Patto-associativo-1999.pdf',
+              publishedAt: '2027-02-01' }
           ];
           frame.contentWindow.fetch = async () => ({ ok: true, json: async () => recent.map(item => ({ description: 'Documenti di prova', ...item })) });
           await doc.querySelector('#documents-retry').onclick();
-          results.push({ latestTitles: [...doc.querySelectorAll('#documents-list .document-card h3')].map(node => node.textContent) });
+          const officialCard = [...doc.querySelectorAll('#documents-list .document-card')]
+            .find(card => card.querySelector('h3').textContent === 'Patto associativo AGESCI');
+          results.push({
+            latestTitles: [...doc.querySelectorAll('#documents-list .document-card h3')].map(node => node.textContent),
+            officialLink: officialCard?.querySelector('.document-primary').getAttribute('href'),
+            officialDownloadHidden: !officialCard?.querySelector('a[download]'),
+          });
         } else if (page === 1) {
           const win = frame.contentWindow;
           const originalFetch = win.fetch;
@@ -719,15 +729,18 @@ test("public documents and management work in a browser at all required widths",
     assert.equal(results.find((item) => "lcCategoryDefault" in item).lcCategoryDefault, true);
     assert.equal(results.find((item) => "lcAllCategoriesAvailable" in item).lcAllCategoriesAvailable, true);
     assert.deepEqual(results.find((item) => "latestTitles" in item).latestTitles, [
+      "Patto associativo AGESCI",
       "Nuovissimo",
       "Secondo",
       "Terzo",
-      "Quarto",
     ]);
+    assert.equal(results.find((item) => "officialLink" in item).officialLink,
+      "https://www.agesci.it/download/statuto_patto_associativo_e_regolamenti/Patto-associativo-1999.pdf");
+    assert.equal(results.find((item) => "officialLink" in item).officialDownloadHidden, true);
     assert.equal(results.find((item) => "editedYear" in item).editedYear, "2027");
     assert.equal(results.find((item) => "editedDate" in item).editedDate, "2027-02-03");
-    assert.equal(results.find((item) => "archiveCards" in item).archiveCards, 4);
-    assert.deepEqual(results.find((item) => "archiveYear" in item).archiveYear, ["", "2026"]);
+    assert.equal(results.find((item) => "archiveCards" in item).archiveCards, 8);
+    assert.deepEqual(results.find((item) => "archiveYear" in item).archiveYear, ["", "2026", "undated"]);
     assert.deepEqual(results.find((item) => "archiveYears" in item).archiveYears, ["", "2027", "2026", "undated"]);
     assert.deepEqual(results.find((item) => "archiveAll" in item).archiveAll, [
       "Nuovo bilancio",
@@ -778,7 +791,7 @@ test("public documents and management work in a browser at all required widths",
       .map((slot) => (slot.document ? "ok" : "missing"));
     assert.deepEqual(manage.initialSlots, ["Convocazione", "Regolamento", "PEG", "Bilancio", "Deliberazione", "Verbale"]);
     assert.deepEqual(manage.initialStates, expectedStates);
-    assert.equal(manage.initialCount, 4);
+    assert.equal(manage.initialCount, 8);
     assert.match(manage.source, /NAS del gruppo/);
     assert.equal(manage.legacyCredentialsAbsent, true);
     assert.match(manage.publicWarning, /Documenti pubblici[\s\S]*Archivio condiviso/);
@@ -789,11 +802,11 @@ test("public documents and management work in a browser at all required widths",
     assert.equal(manage.assemblyHiddenForGeneral, true);
     assert.equal(manage.assemblyShown, true);
     assert.equal(manage.typeWithoutYearBlocked, true, "a preparatory type without year must not be ignored");
-    assert.equal(manage.pendingCount, 4, "no optimistic success-shaped list before the save completes");
+    assert.equal(manage.pendingCount, 8, "no optimistic success-shaped list before the save completes");
     assert.match(manage.pendingMessage, /in corso/);
     assert.equal(manage.pendingLocked, true);
     assert.match(manage.failedMessage, /^Non salvato: Server non disponibile/);
-    assert.equal(manage.failedCount, 4);
+    assert.equal(manage.failedCount, 8);
     assert.equal(manage.draftKept, true, "a failed save keeps the draft");
     assert.equal(manage.uploaded, 5, JSON.stringify(results));
     assert.equal(manage.posts, 1);
@@ -888,7 +901,8 @@ test("public documents and management work in a browser at all required widths",
     assert.equal(dashboard.unassignedCapo, true);
     assert.equal(dashboard.pdfLinks, true);
     assert.equal(results.find(item => "dashboardRecovered" in item).dashboardRecovered, true);
-    assert.deepEqual(dashboard.toolLinks, ["assemblea/setup.html", "assemblea/regia.html", "assemblea/guida.html"]);
+    assert.deepEqual(dashboard.toolLinks, ["assemblea/setup.html", "assemblea/regia.html", "assemblea/guida.html",
+      "../attesa.html?tema=giorno&amp;anteprima", "../attesa.html?tema=notte&amp;anteprima"]);
     assert.equal(results.find((item) => "dashboardError" in item).dashboardError, true);
     assert.equal(results.find((item) => "assemblyError" in item).assemblyError, true);
     assert.match(results.find((item) => "assemblyErrorText" in item).assemblyErrorText, /Impossibile/);
