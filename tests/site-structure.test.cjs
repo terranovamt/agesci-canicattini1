@@ -125,6 +125,14 @@ test("Messa is a standalone page, not an Attività section", () => {
   const home = read("index.html");
   assert.match(home, /id="messa-home-link"[^>]*data-messa-link hidden/);
   assert.match(home, /assets\/js\/messa-home\.js/);
+  for (const [file, href] of [
+    ["index.html", 'href="messa"'],
+    ["documenti/index.html", 'href="../messa"'],
+    ["canzoniere/index.html", 'href="../messa"'],
+    ["canzoniere/canzone.html", 'href="../messa"'],
+    ["peg/edizioni/2026-2028.html", 'href="../../messa"'],
+  ])
+    assert.ok(read(file).includes(href), file + " includes Messa in the public navigation");
 });
 
 test("public assembly contains only its document page, not legacy tools", () => {

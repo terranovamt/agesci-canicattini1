@@ -2,6 +2,9 @@
   'use strict';
   const $ = id => document.getElementById(id), AM = window.ACTIVITIES_MODEL;
   const panel = $('member-activities'), list = $('member-activities-list'), feedback = $('member-activities-status');
+  const summary = $('member-attendance-summary');
+  const overview = $('member-attendance'), grid = $('member-attendance-grid'), detail = $('member-attendance-detail');
+  const toolbar = $('member-history-toolbar'), showAll = $('member-activities-all'), dues = $('member-activities-dues');
   const defaultDetail = 'Tocca un quadratino per vedere data e dettagli.';
   let generation = 0, events = [], currentMember = null, selectedDay = null;
   function node(tag, text) {
@@ -36,23 +39,14 @@
     const start = parseDate(event.date), end = parseDate(event.endDate || event.date);
     if (!start || !end || end < start) return [];
     const days = [];
-    for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+    for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1))
       days.push({ event, date: new Date(date), day: days.length + 1, total: 0 });
-    }
     for (const day of days) day.total = days.length;
     return days;
   }
-  function formatDate(date, options) {
-    return date.toLocaleDateString('it-IT', options);
-  }
-  function dayKey(date) {
-    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
-      String(date.getDate()).padStart(2, '0');
-  }
-  function isOutstanding(event) {
-    return event.due === true || event.due === undefined &&
-      event.status === 'presente' && (event.feeCents || 0) > (event.paidCents || 0);
-  }
+  const formatDate = (date, options) => date.toLocaleDateString('it-IT', options);
+  const dayKey = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
   function historyDate(event) {
     const days = eventRange(event);
     if (days.length < 2) return parseDate(event.date)?.toLocaleDateString('it-IT') || event.date;
@@ -64,22 +58,22 @@
     });
     return startLabel + ' – ' + endLabel + ' · ' + days.length + ' giorni';
   }
-  function renderOverview() {
-    const counts = $('member-activities-counts');
+  function isOutstanding(event) {
+    return event.due === true || event.due === undefined &&
+      event.status === 'presente' && (event.feeCents || 0) > (event.paidCents || 0);
+  }
+  function renderSummary() {
     const present = events.filter(event => event.status === 'presente').length;
     const absent = events.filter(event => ['assente', 'giustificato'].includes(event.status)).length;
     const pending = events.filter(event => !['presente', 'assente', 'giustificato'].includes(event.status)).length;
-    counts.replaceChildren(...[
-      ['Presenze', present],
-      ['Assenze', absent],
-      ['Da registrare', pending],
+    summary.replaceChildren(...[
+      ['Presenze', present], ['Assenze', absent], ['Da registrare', pending],
     ].map(([label, count]) => {
-      const item = document.createElement('li');
-      const value = node('strong', String(count));
-      item.append(value, node('span', label));
+      const item = node('li', label);
+      item.prepend(node('strong', count));
       return item;
     }));
-
+    summary.hidden = !events.length;
     const legend = $('member-activities-kind-legend');
     legend.replaceChildren(...['riunione', 'messa', 'uscita'].map(kind => {
       const item = document.createElement('li');
@@ -92,7 +86,6 @@
     }));
   }
   function renderDetail(day) {
-    const detail = $('member-activities-detail');
     if (!day) {
       detail.textContent = defaultDetail;
       return;
@@ -102,24 +95,27 @@
     dot.className = 'member-activities-kind-dot';
     dot.dataset.kind = eventKind(event);
     dot.setAttribute('aria-hidden', 'true');
-    const title = node('strong', event.title);
+    const link = node('a', event.title);
+    link.href = 'attivita.html?event=' + event.id;
+    const title = document.createElement('strong');
+    title.append(link);
     const badge = node('span', statusLabel(event.status));
     badge.className = 'member-activities-status-badge';
     badge.dataset.status = visualStatus(event.status);
-    const summary = node('p', kindLabel(event) + ' · ' +
+    const summaryLine = node('p', kindLabel(event) + ' · ' +
       formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
-    const content = [dot, title, badge, summary];
+    const content = [dot, title, badge, summaryLine];
     if (total > 1) content.push(node('p', 'giorno ' + dayNumber + ' di ' + total));
     const feeCents = Math.max(0, event.feeCents || 0);
     const paidCents = Math.max(0, event.paidCents || 0);
     const amounts = [];
     if (feeCents) amounts.push('Quota ' + AM.money(feeCents));
     if (feeCents || paidCents) amounts.push('Versato ' + AM.money(paidCents));
+    if (isOutstanding(event)) amounts.push('Da ricevere ' + AM.money(Math.max(0, feeCents - paidCents)));
     if (amounts.length) content.push(node('p', amounts.join(' · ')));
     detail.replaceChildren(...content);
   }
   function renderGrid() {
-    const grid = $('member-activities-grid');
     const days = events.flatMap(event => eventRange(event)).sort((a, b) =>
       dayKey(b.date).localeCompare(dayKey(a.date)) ||
       b.event.date.localeCompare(a.event.date) || Number(b.event.id) - Number(a.event.id));
@@ -153,86 +149,102 @@
     }));
     $('member-activities-grid-empty').hidden = days.length > 0;
   }
-  function render() {
-    const showAll = $('member-activities-all').checked;
-    const onlyOutstanding = $('member-activities-dues').checked;
-    const visible = events.filter(event => (showAll || event.status === 'presente') &&
-      (!onlyOutstanding || isOutstanding(event)));
+  function renderHistory() {
+    const visible = events.filter(event => (showAll.checked ||
+      ['presente', 'assente', 'giustificato'].includes(event.status)) &&
+      (!dues.checked || isOutstanding(event)));
+    $('member-history-count').textContent = dues.checked ? `${visible.length} di ${events.length} attività`
+      : `${events.length} ${events.length === 1 ? 'attività registrata' : 'attività registrate'}`;
     list.replaceChildren(...visible.map(event => {
       const card = document.createElement('li');
       card.className = 'member-history-row';
-      const marker = node('i', '');
-      marker.className = 'member-activities-kind-dot';
-      marker.dataset.kind = eventKind(event);
-      marker.setAttribute('aria-hidden', 'true');
+      const marker = node('span', '');
+      marker.className = 'member-history-marker';
+      marker.dataset.status = event.status || 'da registrare';
       const content = document.createElement('div');
       content.className = 'member-history-content';
+      const heading = document.createElement('div');
+      heading.className = 'member-history-heading';
+      const kind = node('span', kindLabel(event));
+      kind.className = 'member-history-kind';
       const link = node('a', event.title);
       link.href = 'attivita.html?event=' + event.id;
       const title = document.createElement('h4'); title.append(link);
-      const summary = node('p', kindLabel(event) + (event.branch ? ' · ' + event.branch : '') +
-        ' · ' + historyDate(event) +
-        (event.status === 'presente' ? '' : ' · ' + statusLabel(event.status)));
-      summary.className = 'member-history-meta';
-      content.append(title, summary);
+      const time = node('time', historyDate(event)); time.dateTime = event.date;
+      const status = node('span', statusLabel(event.status));
+      status.className = 'member-history-status'; status.dataset.status = visualStatus(event.status);
+      const meta = document.createElement('p');
+      meta.className = 'member-history-meta';
+      if (event.branch) meta.append(node('span', event.branch));
+      meta.append(kind, status);
+      heading.append(title, time);
+      content.append(heading, meta);
       const expected = Math.max(0, event.feeCents || 0);
       const paid = Math.max(0, event.paidCents || 0);
-      const outstanding = Math.max(0, expected - paid);
-      if (expected || paid) {
-        const fee = document.createElement('p');
+      const feeDetails = [];
+      if (expected) feeDetails.push('Quota ' + AM.money(expected));
+      if (expected || paid) feeDetails.push('Versato ' + AM.money(paid));
+      if (isOutstanding(event)) feeDetails.push('Da ricevere ' + AM.money(Math.max(0, expected - paid)));
+      if (paid > expected) feeDetails.push('In più ' + AM.money(paid - expected));
+      if (feeDetails.length) {
+        const fee = node('p', feeDetails.join(' · '));
         fee.className = 'member-history-fee';
         if (isOutstanding(event)) fee.classList.add('has-outstanding');
-        const feeDetails = [];
-        if (expected) feeDetails.push('Quota ' + AM.money(expected));
-        if (expected || paid) feeDetails.push('Versato ' + AM.money(paid));
-        if (isOutstanding(event)) feeDetails.push('Da ricevere ' + AM.money(outstanding));
-        if (paid > expected) feeDetails.push('In più ' + AM.money(paid - expected));
-        fee.textContent = feeDetails.join(' · ');
         content.append(fee);
       }
       card.append(marker, content);
       return card;
     }));
-    if (!visible.length) list.append(node('li', onlyOutstanding
+    if (!visible.length) list.append(node('li', dues.checked
       ? 'Nessuna quota da ricevere.'
-      : showAll ? 'Nessuna attività registrata per questo socio nelle branche accessibili.'
-        : 'Nessuna presenza confermata. Attiva «Anche assenze e da registrare» per vedere tutto.'));
+      : showAll.checked ? 'Nessuna attività registrata per questo socio nelle branche accessibili.'
+        : 'Nessuna attività registrata.'));
+  }
+  function render() {
+    renderHistory();
   }
   window.MEMBER_ACTIVITIES = {
     async load(member) {
       const token = ++generation;
       panel.hidden = !member || window.SOCI_MODEL.isAdult(member);
-      panel.open = true; list.replaceChildren(); feedback.textContent = ''; events = [];
+      list.replaceChildren(); feedback.textContent = ''; events = [];
       selectedDay = null;
       renderDetail(null);
-      $('member-activities-grid').replaceChildren();
+      grid.replaceChildren();
       $('member-activities-grid-empty').hidden = true;
-      $('member-activities-counts').replaceChildren();
+      summary.replaceChildren(); summary.hidden = true;
       $('member-activities-kind-legend').replaceChildren();
       const balance = $('member-outstanding');
-      balance.hidden = panel.hidden; balance.textContent = panel.hidden ? '' : 'Saldo attività · caricamento…';
-      balance.dataset.outstanding = '';
-      $('member-activities-all').checked = false;
-      $('member-activities-dues').checked = false;
-      $('member-activities-summary').textContent = 'Attività e quote';
+      $('member-dues').hidden = true;
+      balance.hidden = panel.hidden;
+      balance.textContent = panel.hidden ? '' : 'Saldo attività · caricamento…';
+      showAll.checked = false;
+      dues.checked = false;
+      $('member-activities-summary').textContent = 'Storico attività';
       $('member-activities-retry').hidden = true;
-      if (panel.hidden) return;
+      toolbar.hidden = true;
+      if (panel.hidden) {
+        overview.hidden = true;
+        return;
+      }
       feedback.textContent = 'Caricamento partecipazioni…';
       try {
         const result = await window.ACCESSO.request('activities/members/' + member.id);
         if (token !== generation) return;
         if (!Array.isArray(result.events)) throw new Error('Storico attività non valido');
-        currentMember = member;
-        events = [...result.events].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-        const remaining = events.reduce((sum, event) => sum +
-          (isOutstanding(event) ? Math.max(0, event.feeCents - event.paidCents) : 0), 0);
-        balance.textContent = 'Da ricevere · ' + AM.money(remaining);
-        balance.dataset.outstanding = remaining ? 'yes' : 'no';
-        const count = events.filter(event => event.status === 'presente').length;
-        $('member-activities-summary').textContent = 'Storico attività · ' +
-          count + (count === 1 ? ' partecipazione' : ' partecipazioni');
+        const now = AM.clock();
+        events = result.events.filter(event => event.date &&
+          (event.date < now.date || event.date === now.date && (!event.startTime || event.startTime <= now.time)))
+          .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+        const remaining = events.reduce((sum, event) => sum + (isOutstanding(event)
+          ? Math.max(0, (event.feeCents || 0) - (event.paidCents || 0)) : 0), 0);
+        balance.hidden = true;
+        $('member-dues-amount').textContent = AM.money(remaining);
+        $('member-dues').hidden = remaining === 0;
         feedback.textContent = '';
-        renderOverview();
+        toolbar.hidden = events.length === 0;
+        overview.hidden = events.length === 0;
+        renderSummary();
         renderGrid();
         render();
       } catch (error) {
@@ -241,10 +253,15 @@
         balance.textContent = 'Saldo attività non disponibile';
         feedback.textContent = 'Storico non disponibile: ' + error.message;
         $('member-activities-retry').hidden = false;
-        $('member-activities-retry').onclick = () => { window.MEMBER_ACTIVITIES.load(member).then(() => { panel.open = true; }); };
+        $('member-activities-retry').onclick = () => { window.MEMBER_ACTIVITIES.load(member); };
       }
     },
+    showDues() {
+      dues.checked = true;
+      render();
+      dues.focus();
+    },
   };
-  $('member-activities-all').onchange = render;
-  $('member-activities-dues').onchange = render;
+  showAll.onchange = render;
+  dues.onchange = render;
 })();

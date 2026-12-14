@@ -20,8 +20,8 @@
     <main id="documents-app" hidden>
       <div class="top-bar">
         <p id="publish-destination" class="public-warning">
-          <strong>Documenti pubblici.</strong> I PDF caricati qui sono accessibili a chiunque.
-          I documenti riservati ai capi vanno nell’Archivio condiviso.
+          <strong>Documenti pubblici.</strong> Chiunque può vedere i PDF caricati qui.
+          Per i file riservati ai capi usa l’Archivio condiviso.
         </p>
         <section class="source-bar" aria-label="Sorgente dei documenti">
           <div class="source-status">
@@ -34,25 +34,25 @@
       <div class="documents-workspace">
         <nav
           id="documents-section-nav"
-          class="section-nav"
+          class="section-nav section-nav--dock"
           data-section-nav
           data-section-mobile
           aria-label="Gestione documenti"
           hidden
         >
-          <button type="button" data-section-target="documents-library-panel">Documenti</button>
-          <button type="button" data-section-target="documents-edit-panel">Carica / modifica</button>
-          <button type="button" data-section-target="shared-archive-panel" hidden>Archivio condiviso</button>
+          <button type="button" data-section-target="documents-library-panel"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg>Documenti</button>
+          <button type="button" data-section-target="documents-edit-panel"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#upload"/></svg>Carica / modifica</button>
+          <button type="button" data-section-target="shared-archive-panel" hidden><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#folder"/></svg>Archivio condiviso</button>
         </nav>
         <section id="documents-library-panel" class="panel" data-section-panel aria-labelledby="library-heading">
+          <div class="panel-head">
+            <h2 id="library-heading">Documenti pubblici</h2>
+            <button id="new-document" class="new-public-document" type="button"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#add"/></svg>Nuovo PDF</button>
+          </div>
           <div class="category-filter">
             <label for="documents-category-filter">Categoria</label>
             <select id="documents-category-filter" aria-describedby="documents-category-hint"></select>
             <p id="documents-category-hint" class="hint">La categoria iniziale è quella della tua branca; scegli “Tutte le categorie” per ampliare la ricerca.</p>
-          </div>
-          <div class="panel-head">
-            <h2 id="library-heading">Documenti pubblici</h2>
-            <button id="new-document" type="button" data-document-icon="add">Nuovo documento pubblico</button>
           </div>
           <section id="preparatory-section" class="preparatory" aria-labelledby="preparatory-heading">
             <h3 id="preparatory-heading">Documenti dell’assemblea <span id="preparatory-year"></span></h3>

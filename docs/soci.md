@@ -77,7 +77,7 @@ automaticamente in base a eta o nome.
 
 ### Responsabili genitoriali
 
-Nella scheda, **Genitori** separa i responsabili del campo AGESCI
+Nella scheda, **Famiglia e salute → Responsabili genitoriali** separa i responsabili del campo AGESCI
 `RESP.GENITORIALE DATI`: nome completo originale, CF, comune e data di
 nascita, email e cellulare. Il nome completo non permette di distinguere con
 certezza nomi e cognomi composti: si modifica solo **Nome completo**, senza
@@ -108,7 +108,7 @@ attività della branca. La scheda e lo storico soci restano consultabili; il fla
 non modifica né cancella i censimenti AGESCI, quindi il ragazzo resta incluso
 nei conteggi ufficiali dei censiti per l'assemblea.
 
-La scheda contiene anche la tab **Scheda Medica**, con un campo libero fino a
+La sezione **Scheda medica** contiene un campo libero fino a
 4000 caratteri per le sole informazioni sanitarie necessarie durante le
 attivita. Il dato resta nel profilo SQLite, e' visibile ai responsabili
 autorizzati della branca e non viene incluso negli export CSV o sovrascritto
@@ -126,13 +126,17 @@ Aprire il nome di un socio per consultare lo storico e modificare i dati
 consentiti. Le modifiche manuali non riscrivono lo storico ufficiale. Gli
 account preesistenti senza scheda devono essere completati prima di applicare macro.
 
-Le schede socio aprono su **Attività**, con partecipazioni e quote; seguono
-**Percorso**, **Anagrafica**, **Contatti**, **Genitori** e **Censimenti**,
-ognuna con i propri dati, senza duplicazioni. Percorso mostra prima le prede,
-le specialita e i brevetti di quel socio, poi i dati educativi. Il collegamento
-alla gestione apre solo i suoi percorsi, con ritorno alla stessa scheda.
-Le schede conservano la bozza passando da una sezione all'altra e offrono
-un unico **Salva scheda**; **Torna all'elenco** chiude la scheda.
+Le schede socio aprono su **Attività**, con partecipazioni e quote. **Percorso**
+mostra il riepilogo di branca prima dei percorsi individuali e dei dati
+educativi. **Dati** raggruppa anagrafica, contatti e censimenti; **Famiglia e
+salute** tiene separate le informazioni dei genitori da quelle mediche. I
+contatti validi offrono azioni rapide di chiamata o email.
+Su desktop la scheda si adatta al contenuto; riepilogo e storico attività
+sono affiancati, come responsabili e scheda medica. Su telefono i pannelli
+sono in colonna e le sezioni sono raggiungibili dalla barra con icone in basso.
+Le schede conservano la bozza nel passaggio tra le sezioni. **Salva scheda**
+e **Annulla** appaiono solo quando ci sono modifiche da salvare o scartare;
+**Torna all'elenco** chiude la scheda.
 Le schede Co.Ca. e quelle con tipologia account **capo**, anche se registrate
 in L/C, E/G o R/S, non mostrano Percorso e Genitori; i dati già salvati restano
 conservati. Promessa e anno in branca sono affiancati sugli schermi ampi e su
@@ -276,18 +280,21 @@ Ogni scheda attivita offre Presenze e Programma; Quote compare solo quando
 prevista o con versamenti da conservare. Non ci sono riepiloghi duplicati
 delle presenze nell'elenco attivita. La ricerca compare
 negli elenchi con piu di 12 soci; i filtri rimangono ripiegati finche non servono.
-Nella scheda socio il saldo, quando presente, e sotto il nome.
-Lo **Storico attività** mostra una griglia di quadratini, uno per ogni giorno
-con attivita', senza celle per i giorni vuoti. Le uscite di piu giorni restano
-un solo evento nello storico e compaiono nella griglia in ogni giorno del loro
-intervallo; due eventi nello stesso giorno hanno quadratini distinti. I colori
-identificano riunioni, messe e uscite; il riempimento distingue presenti,
-assenti e presenze da registrare. Il dettaglio del giorno selezionato compare
-sopra la griglia, con data, stato e importi se presenti. I contatori contano
-gli eventi, non i giorni. I filtri dello storico restano sotto la griglia:
-uno include assenze e presenze da registrare, l'altro mostra solo le quote
-effettivamente da ricevere. Le voci mantengono un solo riepilogo per evento,
-con date iniziale/finale per le uscite lunghe, branca, tipo e link all'attivita'.
+Nella scheda socio **Quote da ricevere**, sotto il nome, apre lo storico già
+filtrato sulle quote non saldate delle partecipazioni confermate. Il riepilogo
+distingue presenze, assenze e attività da registrare. La griglia mostra un
+quadratino per ogni giorno con attività, senza celle per i giorni vuoti; le
+uscite di più giorni restano un solo evento nello storico e compaiono nella
+griglia in ogni giorno del loro intervallo. Due eventi nello stesso giorno
+hanno quadratini distinti. I colori identificano riunioni, messe e uscite; il
+riempimento distingue presenti, assenti e attività da registrare. Selezionando
+un quadratino si vedono tipo, data, stato, importi pertinenti e link
+all'attività. I contatori contano gli eventi, non i giorni.
+Lo **Storico attività** mostra gli eventi iniziati dalla data più recente;
+assenze e giustificazioni sono visibili, mentre **Anche attività da
+registrare** include anche le attività senza stato registrato. **Solo quote da
+ricevere** filtra le quote effettivamente residue. Ogni voce riporta intervallo
+di date, branca, tipo e stato; gli importi compaiono solo quando pertinenti.
 I capi vedono solo eventi della propria branca e soci attualmente accessibili;
 l'amministratore puo consultare lo storico anche delle branche precedenti.
 

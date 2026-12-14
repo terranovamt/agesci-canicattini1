@@ -462,6 +462,8 @@ test("branch activities persist dates, attendance and tasks; scoped paths enforc
     let history = await r("activities/members/" + ids["L/C"]);
     assert.equal(history.events.length, 1);
     assert.equal(history.events[0].status, "presente");
+    assert.equal(history.events[0].endDate, event.endDate);
+    assert.equal(history.events[0].startTime, event.startTime);
     assert.equal(history.events[0].paidCents, 500);
     assert.equal(Object.hasOwn(history.events[0], "attendance"), false, "member history must not expose other participants");
     event = await r("activities/events/" + event.id, "PATCH", { ...event,

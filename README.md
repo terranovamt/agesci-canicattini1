@@ -251,10 +251,12 @@ deliberazioni possono essere più di una: ognuna ha la propria scheda, ordinata
 per titolo. Gli altri tipi mostrano solo il PDF più recente.
 Il PEG si legge anche nella pagina dedicata; tutte le schede permettono di
 scaricare il PDF. Le altre aprono il PDF in una nuova scheda.
-I PDF pubblicati e il loro indice vivono soltanto nel database SQLite del NAS:
-il repository non contiene più `documents/`. Il NAS li serve agli stessi URL
-`documents/index.json` e `documents/pdf/…`; un database nuovo parte vuoto e si
-popola dalla gestione documenti. L'archivio `documenti/index.html` mostra tutti i
+I PDF pubblicati e il loro indice vivono nel database SQLite del NAS. Al primo
+avvio un database nuovo riceve i collegamenti ai PDF ufficiali elencati in
+`server/official-documents.json`; il seeding è una tantum e non ripristina le
+voci rimosse da un amministratore. Gli altri PDF vengono caricati dalla gestione
+documenti. Il NAS li serve agli URL `documents/index.json` e `documents/pdf/…`;
+l'archivio `documenti/index.html` mostra tutti i
 PDF, con filtro per anno di riferimento e ricerca in titolo e descrizione.
 La sezione «Gli ultimi documenti» della home mostra soltanto quattro PDF, ordinati per
 `publishedAt` (data ISO `YYYY-MM-DD`, decrescente). A parità di data rimane

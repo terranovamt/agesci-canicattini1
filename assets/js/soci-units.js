@@ -356,7 +356,7 @@
       if (!data || !branch()) return;
       select(null);
       const lc = branch() === 'L/C', roles = M.unitRoles(branch(), environment());
-      $('units-tab').textContent = lc ? 'Sestiglie' : 'Squadriglie';
+      $('units-tab').querySelector('span').textContent = lc ? 'Sestiglie' : 'Squadriglie';
       $('members-units-panel').dataset.environment = lc ? environment() : 'Reparto';
       $('units-title').textContent = lc ? 'Sestiglie del ' + environment().toLocaleLowerCase('it') : 'Squadriglie del reparto';
       $('units-environment-label').textContent = lc ? environment() + (environment() === 'Branco' ? ' · Lupetti' : ' · Coccinelle') : 'Reparto · Esploratori e guide';

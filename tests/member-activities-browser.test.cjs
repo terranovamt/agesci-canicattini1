@@ -30,27 +30,36 @@ test("member activity grid shows event days, states and multi-day history access
         <style>${read("assets/css/theme.css")}\n${read("assets/css/soci.css")}</style></head>
         <body><div id="member-dialog" class="members-dialog">
           <p id="member-outstanding"></p>
-          <details id="member-activities" class="member-activities" open>
-            <summary id="member-activities-summary">Attività e quote</summary>
-            <p id="member-activities-status"></p><button id="member-activities-retry" hidden></button>
-            <ul id="member-activities-counts"></ul><ul id="member-activities-kind-legend"></ul>
+          <button id="member-dues" hidden><strong id="member-dues-amount"></strong></button>
+          <section id="member-attendance" class="member-content-card member-attendance-card">
+            <h3>Attività recenti</h3>
+            <ul id="member-attendance-summary" class="member-attendance-summary"></ul>
+            <ul id="member-activities-kind-legend" class="member-activities-legend"></ul>
             <div class="member-activities-status-legend">
               <span><i class="member-activities-state member-activities-state-present"></i>Presente</span>
               <span><i class="member-activities-state member-activities-state-absent"></i>Assente</span>
               <span><i class="member-activities-state member-activities-state-pending"></i>Da registrare</span>
             </div>
-            <div id="member-activities-detail" class="member-activities-detail" aria-live="polite">
+            <div id="member-attendance-detail" class="member-activities-detail" aria-live="polite">
               Tocca un quadratino per vedere data e dettagli.
             </div>
             <p id="member-activities-grid-empty" hidden></p>
-            <div id="member-activities-grid" class="member-activities-grid"></div>
-            <label><input id="member-activities-all" type="checkbox">Anche assenze e da registrare</label>
-            <label><input id="member-activities-dues" type="checkbox">Solo quote da ricevere</label>
+            <div id="member-attendance-grid" class="member-activities-grid"></div>
+          </section>
+          <section id="member-activities" class="member-content-card">
+            <h3 id="member-activities-summary">Storico attività</h3>
+            <p id="member-activities-status"></p><button id="member-activities-retry" hidden></button>
+            <div id="member-history-toolbar" hidden>
+              <p id="member-history-count"></p>
+              <label><input id="member-activities-all" type="checkbox">Anche attività da registrare</label>
+              <label><input id="member-activities-dues" type="checkbox">Solo quote da ricevere</label>
+            </div>
             <ol id="member-activities-list"></ol>
-          </details></div>
+          </section></div>
           <script>
             window.SOCI_MODEL = { isAdult: () => false };
-            window.ACTIVITIES_MODEL = { money: cents => (cents / 100).toFixed(2) };
+            window.ACTIVITIES_MODEL = { money: cents => (cents / 100).toFixed(2),
+              clock: () => ({ date: "2026-10-13", time: "12:00" }) };
             window.ACCESSO = { request: async () => ({ events: ${JSON.stringify(events)} }) };
           </script>
           <script>${read("assets/js/member-activities.js")}</script>
@@ -60,7 +69,7 @@ test("member activity grid shows event days, states and multi-day history access
               const check = (condition, message) => { if (!condition) throw new Error(message); };
               await window.MEMBER_ACTIVITIES.load({ id: 7, branch: "E/G" });
               document.documentElement.dataset.theme = "light";
-              const days = [...$("member-activities-grid").children];
+              const days = [...$("member-attendance-grid").children];
               check(days.length === 7, "each event day renders separately");
               check(days.every(day => day.tagName === "BUTTON" && day.type === "button" && !day.textContent.trim()),
                 "grid buttons have no visible text");
@@ -71,14 +80,14 @@ test("member activity grid shows event days, states and multi-day history access
               check(days.some(day => day.getAttribute("aria-label").includes(": Caccia, da registrare")) &&
                 days.some(day => day.getAttribute("aria-label").includes(": Route, giustificato")),
                 "legacy activity kinds map to branch-specific labels");
-              check($("member-activities-counts").textContent === "2Presenze2Assenze1Da registrare",
+              check($("member-attendance-summary").textContent === "2Presenze2Assenze1Da registrare",
                 "summary counts events rather than expanded days");
-              const gridStyle = getComputedStyle($("member-activities-grid"));
+              const gridStyle = getComputedStyle($("member-attendance-grid"));
               const dayStyle = getComputedStyle(days[0]);
               const absentStyle = getComputedStyle(days.find(day => day.dataset.status === "assente"));
               const pendingStyle = getComputedStyle(days.find(day => day.dataset.status === "da registrare"));
               const absentRule = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules])
-                .find(rule => rule.selectorText === '#member-dialog .member-activities-day[data-status="assente"]');
+                .find(rule => rule.selectorText === '.member-activities-day[data-status="assente"]');
               const markerStyles = { presentColor: dayStyle.backgroundColor,
                 absentBorder: absentRule?.style.border, absentFill: absentStyle.backgroundColor,
                 pendingBorder: pendingStyle.borderWidth, pendingStyle: pendingStyle.borderStyle };
@@ -92,13 +101,13 @@ test("member activity grid shows event days, states and multi-day history access
                 "kind color and attendance status determine the marker fill: " + JSON.stringify(markerStyles));
               days[0].click();
               check(days[0].getAttribute("aria-pressed") === "true" &&
-                $("member-activities-detail").textContent.includes("giorno 3 di 3") &&
-                $("member-activities-detail").textContent.includes("Quota 10.00") &&
-                $("member-activities-detail").textContent.includes("Versato 4.00"),
+                $("member-attendance-detail").textContent.includes("giorno 3 di 3") &&
+                $("member-attendance-detail").textContent.includes("Quota 10.00") &&
+                $("member-attendance-detail").textContent.includes("Versato 4.00"),
                 "selected multi-day marker announces date, day number and amounts");
               days[0].click();
               check(days[0].getAttribute("aria-pressed") === "false" &&
-                $("member-activities-detail").textContent.trim() === "Tocca un quadratino per vedere data e dettagli.",
+                $("member-attendance-detail").textContent.trim() === "Tocca un quadratino per vedere data e dettagli.",
                 "second click deselects the marker");
               check([...$("member-activities-list").children].some(row =>
                 row.textContent.includes("10/10 – 12/10 · 3 giorni")),
