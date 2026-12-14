@@ -15,7 +15,8 @@
   const createMemberForm = $('member-create-form');
   let data, busy = false, editing = null, drafts = {}, educationBranch = '', preview = null, formSnapshot = '';
   let memberSection = 0;
-  const allMemberSections = ['activities', 'education', 'profile', 'contacts', 'medical', 'guardians', 'censuses'];
+  const allMemberSections = ['activities', 'education', 'data', 'family'];
+  const memberGroups = { profile: 'data', contacts: 'data', censuses: 'data', guardians: 'family', medical: 'family' };
   let memberSections = allMemberSections;
   let pathLoadToken = 0;
   let memberPaths = [], memberPathSaving = false;
@@ -23,6 +24,10 @@
   const selected = new Set();
   let sortKey = '', sortDirection = 0;
   const sortButtons = [...document.querySelectorAll('[data-sort]')];
+  const sortToggle = $('members-sort-toggle');
+  sortToggle.onclick = () => {
+    sortToggle.setAttribute('aria-expanded', String(sortToggle.getAttribute('aria-expanded') !== 'true'));
+  };
   for (const button of sortButtons) {
     const label = button.textContent;
     button.dataset.label = label;
@@ -78,7 +83,8 @@
           remove.type = 'button'; remove.setAttribute('aria-label', 'Rimuovi ' + value);
           remove.onclick = () => {
             const checkbox = [...choices.querySelectorAll('input')].find(input => input.value === value);
-            checkbox.checked = false; updateCount();
+            checkbox.checked = false;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
             (selectedList.querySelectorAll('button')[values.indexOf(value)] || summary).focus();
           };
           item.append(node('span', value), remove); return item;
@@ -268,6 +274,8 @@
         cell.append(button); row.append(cell); rows.push(row);
       }
       const row = node('tr'), checkCell = node('td'), checkbox = node('input');
+      row.classList.add('member-record');
+      if (M.branchColors[member.branch]) row.style.setProperty('--member-accent', M.branchColors[member.branch]);
       checkbox.type = 'checkbox'; checkbox.checked = selected.has(member.id);
       checkbox.disabled = M.isNonFrequentante(member);
       checkbox.setAttribute('aria-label', checkbox.disabled ? member.name + ': non frequentante, non selezionabile' : 'Seleziona ' + member.name);
@@ -284,7 +292,8 @@
       branchCell.append(branchBadge);
       const current = census(member);
       const censusCell = node('td', current ? `${current.year} · ${current.status || 'Status non indicato'}` : 'Nessun censimento');
-      if (current) censusCell.append(node('span', M.branchLabel(current.branch), 'member-code'));
+      if (current) censusCell.append(node('span', M.branchLabel(current.branch),
+        current.branch === member.branch ? 'member-code member-census-same-branch' : 'member-code'));
       row.append(checkCell, nameCell, branchCell, node('td', `${age(member) ?? '—'}${birthYear ? ' · ' + birthYear : ''}`), censusCell,
         node('td', [member.profile.email, member.profile.phone].filter(Boolean).join(' · ') || 'Non indicati'));
       if (member.kind === 'ragazzo' && !(member.profile.guardianContacts || M.parseGuardians(member.profile.guardians).contacts).some(guardian => guardian.phone || guardian.email))
@@ -327,6 +336,7 @@
       container.append(button);
     }
     $('members-filter-count').textContent = `${activeCount} attiv${activeCount === 1 ? 'o' : 'i'}`;
+    $('members-filter-count').hidden = activeCount === 0;
     container.hidden = !container.children.length;
     $('members-active-filters').hidden = container.hidden;
   }
@@ -338,7 +348,7 @@
         new CustomEvent('section-select', { detail: 'members-search-panel' }));
     }
     transfersTab.hidden = !data.transfers.length;
-    $('transfers-tab').textContent = 'Passaggi' + (data.transfers.length ? ` · ${data.transfers.length}` : '');
+    transfersTab.querySelector('span').textContent = 'Passaggi' + (data.transfers.length ? ` · ${data.transfers.length}` : '');
     $('members-incoming').hidden = !reviewable;
     $('members-incoming').textContent = `${reviewable} passaggi da accettare o rifiutare →`;
     $('members-incoming').onclick = () => $('transfers-tab').click();
@@ -412,7 +422,7 @@
     }
   }
   const excludedProfileKeys = ['guardianType', 'guardians', 'foca', 'coca', ...M.ignoredProfileFields];
-  const contactKeys = ['address', 'streetNumber', 'town', 'province', 'postalCode', 'email', 'phone'];
+  const contactKeys = ['address', 'streetNumber', 'town', 'province', 'postalCode', 'phone', 'email'];
   const assignmentField = field => ['L/C', 'E/G'].includes(field.branch) && [M.unitField(field.branch), 'ruolo'].includes(field.key);
   const legacyPista = field => field.branch === 'L/C' && field.key === 'pista' && field.type === 'text' &&
     ['Pista / sentiero', 'Pista', 'Sentiero'].includes(field.label);
@@ -424,18 +434,39 @@
         .map(field => [field.key, field.type === 'multiselect' ? formData.getAll('extra:' + field.key) : formData.get('extra:' + field.key) || ''])) };
     }
   }
+  function contactActions(contact) {
+    const actions = node('div', undefined, 'member-contact-actions');
+    const phone = String(contact.phone || '').replace(/[\s().-]/g, '');
+    const email = String(contact.email || '').trim();
+    const links = [];
+    if (/^\+?\d{5,15}$/.test(phone)) links.push(['Chiama', 'tel:' + phone]);
+    if (/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) {
+      const [local, domain] = email.split('@');
+      links.push(['Scrivi email', 'mailto:' + encodeURIComponent(local) + '@' + domain]);
+    }
+    for (const [label, href] of links) {
+      const link = node('a', label, 'button button-secondary');
+      link.href = href; actions.append(link);
+    }
+    return actions;
+  }
   function appendGuardian(contact = {}) {
     const index = guardianNextIndex++;
-    const card = node('section', undefined, 'guardian-card');
+    const card = node('details', undefined, 'guardian-card');
     card.dataset.guardianIndex = index;
-    card.append(node('h4', 'Responsabile ' + ($('member-guardians').children.length + 1)));
+    const name = [contact.givenName, contact.surname].filter(Boolean).join(' ') || contact.fullName;
+    const heading = node('summary', name || 'Nuovo responsabile');
+    card.append(heading);
     const grid = node('div', undefined, 'members-form-grid');
     for (const key of ['fullName', 'taxCode', 'phone', 'birthTown', 'birthDate', 'email']) {
       const label = M.guardianFields[key];
-      const value = key === 'fullName' ? [contact.givenName, contact.surname].filter(Boolean).join(' ') || contact.fullName : contact[key];
+      const value = key === 'fullName' ? name : contact[key];
       const field = input(label, 'guardian:' + index + ':' + key, value, key === 'birthDate' ? { type: 'date' } : {});
       const control = field.querySelector('input');
-      if (key === 'fullName') { control.required = true; field.classList.add('members-wide'); }
+      if (key === 'fullName') {
+        control.required = true; field.classList.add('members-wide');
+        control.addEventListener('input', () => { heading.textContent = control.value.trim() || 'Nuovo responsabile'; });
+      }
       if (key === 'taxCode') { control.maxLength = 16; control.pattern = '[A-Za-z0-9]{16}'; }
       if (key === 'phone') control.type = 'tel';
       if (key === 'email') { control.type = 'email'; field.classList.add('members-wide'); }
@@ -443,8 +474,13 @@
     }
     const remove = node('button', 'Rimuovi responsabile', 'button button-secondary');
     remove.type = 'button';
-    remove.onclick = () => { if (confirm('Rimuovere questo responsabile dalla scheda? Il testo originale AGESCI resta conservato.')) card.remove(); };
-    card.append(grid, remove); $('member-guardians').append(card);
+    remove.onclick = () => {
+      if (!confirm('Rimuovere questo responsabile dalla scheda? Il testo originale AGESCI resta conservato.')) return;
+      card.remove();
+      refreshMemberSave();
+    };
+    card.append(contactActions(contact), grid, remove); $('member-guardians').append(card);
+    return card;
   }
   function guardianPayload() {
     const formData = new FormData(profileForm);
@@ -456,8 +492,10 @@
       $('member-guardian-warning').textContent = 'Massimo 20 responsabili per scheda.';
       return;
     }
-    appendGuardian();
-    $('member-guardians').lastElementChild.querySelector('input:not([readonly])').focus();
+    const card = appendGuardian();
+    card.open = true;
+    refreshMemberSave();
+    card.querySelector('input:not([readonly])').focus();
   };
   function renderEducation() {
     educationBranch = profileForm.elements.branch.value;
@@ -472,13 +510,12 @@
       if (!['promessa', 'anno'].includes(field.key)) control.classList.add('members-wide');
       return control;
     });
-    const assignmentIndex = fields.findIndex(field => !['promessa', 'anno', 'tappa', 'progressione'].includes(field.key));
-    controls.splice(assignmentIndex < 0 ? controls.length : assignmentIndex, 0, assignment);
     $('member-education').replaceChildren(...controls);
     assignment.replaceChildren();
+    const values = drafts[educationBranch] || {};
     if (['L/C', 'E/G'].includes(educationBranch)) {
-      const lc = educationBranch === 'L/C', values = drafts[educationBranch] || {};
-      const card = node('section', undefined, 'member-assignment-summary');
+      const lc = educationBranch === 'L/C';
+        const card = node('section', undefined, 'member-assignment-summary member-content-card');
       card.append(node('h4', lc ? 'Sestiglia e ruolo' : 'Squadriglia e ruolo'),
         node('p', [values[M.unitField(educationBranch)] || 'Non assegnata', values.ruolo || 'Ruolo non assegnato'].join(' · ')));
       const previous = values.pista;
@@ -492,6 +529,17 @@
         list.append(node('p', `${item.year} · ${item.unit || (lc ? 'Senza sestiglia' : 'Senza squadriglia')} · ${item.role || 'Nessun ruolo'}`));
       if (!list.children.length) list.append(node('p', 'Nessuno storico registrato. Le assegnazioni precedenti all’attivazione dello storico non sono ricostruibili.'));
       history.append(list); card.append(history); assignment.append(card);
+    } else if (educationBranch === 'R/S') {
+      const card = node('section', undefined, 'member-assignment-summary member-content-card');
+      const progress = node('p');
+      const progression = ['comunita', 'passi'].map(key => profileForm.elements['extra:' + key]).filter(Boolean);
+      const update = () => {
+        progress.textContent = progression.map(control => control.value).filter(Boolean).join(' · ') || 'Progressione non indicata';
+      };
+      progression.forEach(control => control.addEventListener('change', update));
+      update();
+      card.append(node('h4', 'Progressione personale'), progress);
+      assignment.append(card);
     }
   }
   function educationDefinition(field) {
@@ -618,6 +666,7 @@
       drafts[member.branch] = { ...drafts[member.branch], [key]: [...new Set([...draftValues, option])] };
       if (educationBranch === member.branch) renderEducation();
       if (!wasDirty) formSnapshot = JSON.stringify([...new FormData(profileForm)]);
+      refreshMemberSave();
       feedback = path.kind === 'specialty' ? 'Specialità assegnata.' : 'Brevetto assegnato.';
     } catch (error) {
       feedback = 'Assegnazione non salvata: ' + error.message;
@@ -658,7 +707,7 @@
   function configureMemberSections() {
     const current = memberSections[memberSection];
     const adult = M.isAdult({ ...editing, branch: profileForm.elements.branch.value });
-    memberSections = allMemberSections.filter(section => !adult || !['guardians', 'education'].includes(section));
+    memberSections = allMemberSections.filter(section => !adult || section !== 'education');
     for (const section of allMemberSections) {
       const omitted = !memberSections.includes(section);
       const tab = $('member-tab-' + section), panel = $('member-panel-' + section);
@@ -668,10 +717,14 @@
         tab.tabIndex = -1;
         tab.setAttribute('aria-selected', 'false');
       }
-      if (['guardians', 'education'].includes(section))
+      if (section === 'education')
         panel.querySelectorAll('input,select,textarea,button').forEach(control => { control.disabled = omitted; });
     }
-    $('member-education-context').hidden = !adult;
+    const guardians = $('member-panel-guardians');
+    guardians.hidden = adult;
+    guardians.querySelectorAll('input,select,textarea,button').forEach(control => { control.disabled = adult; });
+    $('member-tab-family').querySelector('span').textContent = adult ? 'Salute' : 'Famiglia e salute';
+    if (adult) $('member-panel-medical').open = true;
     $('member-activities-context').hidden = !!editing && !adult;
     $('member-activities-context').textContent = adult
       ? 'Lo storico delle partecipazioni dei ragazzi non si applica ai soci adulti.'
@@ -690,6 +743,21 @@
     $('member-panel-' + memberSections[memberSection]).scrollTop = 0;
     $('member-tab-' + memberSections[memberSection]).scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  function showMemberGroup(section, focus = false) {
+    const group = memberGroups[section] || section;
+    const index = memberSections.indexOf(group);
+    if (index < 0) return;
+    showMemberSection(index, focus);
+    if (!memberGroups[section]) return;
+    const details = $('member-panel-' + section);
+    if (details.hidden) return;
+    details.open = true;
+    if ($('member-dialog').open) details.scrollIntoView({ block: 'nearest' });
+  }
+  $('member-dues').onclick = () => {
+    showMemberGroup('activities');
+    window.MEMBER_ACTIVITIES.showDues();
+  };
   function renderGlance(member) {
     const list = $('member-glance');
     list.replaceChildren();
@@ -698,14 +766,14 @@
     const add = (text, section, warn) => {
       const item = node('li'), chip = node(section ? 'button' : 'span', text, 'member-chip');
       if (warn) chip.dataset.warn = 'yes';
-      if (section) { chip.type = 'button'; chip.onclick = () => showMemberSection(memberSections.indexOf(section), true); }
+      if (section) { chip.type = 'button'; chip.onclick = () => showMemberGroup(section, true); }
       item.append(chip); list.append(item);
     };
-    add(M.branchLabel(member.branch) || 'Da assegnare');
+    const years = age(member), unit = member.values?.[member.branch]?.[M.unitField(member.branch)];
+    $('member-identity').textContent = [M.branchLabel(member.branch) || 'Branca da assegnare',
+      years == null ? '' : years + ' anni', unit].filter(Boolean).join(' · ');
     if (!member.code) add('Codice da assegnare', 'profile', true);
     if (M.isNonFrequentante(member)) add('Non frequentante');
-    const years = age(member);
-    if (years !== null && years !== undefined) add(years + ' anni');
     const current = census(member);
     add(current ? `Censimento ${current.year} · ${current.status || 'status n.i.'}` : 'Nessun censimento', 'censuses', !current);
     if (adult) {
@@ -720,9 +788,12 @@
   }
   function openMember(member, initialSection = 'activities') {
     editing = member;
+    $('member-dialog').style.setProperty('--member-accent', M.branchColors[member?.branch] || '#795699');
     window.MEMBER_ACTIVITIES?.load(member);
     memberSections = allMemberSections;
-    memberSection = Math.max(0, allMemberSections.indexOf(initialSection));
+    memberSection = Math.max(0, allMemberSections.indexOf(memberGroups[initialSection] || initialSection));
+    for (const section of Object.keys(memberGroups))
+      $('member-panel-' + section).open = ['profile', 'guardians'].includes(section);
     renderMemberPaths(member);
     drafts = structuredClone(member?.values || {});
     educationBranch = '';
@@ -734,6 +805,7 @@
     profileForm.elements.branch.value = member?.branch || 'L/C';
     profileForm.elements.branch.disabled = !!member && (!window.NAS.user.admin || member.revision > 0);
     const profile = { ...member?.profile };
+    $('member-contact-actions').replaceChildren(...contactActions(profile).children);
     if (member && !Object.keys(profile).length) profile.givenName = member.name;
     for (const [target, keys] of [
       [$('member-profile'), Object.keys(M.profileFields).filter(key => !excludedProfileKeys.includes(key) && !contactKeys.includes(key))],
@@ -755,6 +827,8 @@
     $('member-medical').replaceChildren(input('Informazioni sanitarie necessarie durante le attività',
       'profile:medicalNotes', profile.medicalNotes, { long: true, max: 4000 }));
     $('member-guardian-source').querySelector('input,textarea').readOnly = true;
+    $('member-guardian-original').hidden = !String(profile.guardians || '').trim();
+    $('member-guardian-original').open = false;
     guardianNextIndex = 0;
     $('member-guardians').replaceChildren();
     const parsedGuardians = M.parseGuardians(profile.guardians);
@@ -777,7 +851,9 @@
     configureMemberSections();
     renderGlance(member);
     formSnapshot = JSON.stringify([...new FormData(profileForm)]);
-    $('member-dialog').showModal();
+    if (!$('member-dialog').open) $('member-dialog').showModal();
+    showMemberGroup(initialSection);
+    refreshMemberSave();
   }
   profileForm.elements.branch.onchange = () => {
     const nonFrequentante = profileForm.elements['profile:nonFrequentante'];
@@ -818,13 +894,15 @@
     queueMicrotask(() => { revealingInvalid = false; });
     const index = memberSections.findIndex(section => $('member-panel-' + section).contains(event.target));
     if (index >= 0) showMemberSection(index);
+    for (let target = event.target.parentElement; target && target !== profileForm; target = target.parentElement)
+      if (target.tagName === 'DETAILS') target.open = true;
   }, true);
   profileForm.onsubmit = event => {
     event.preventDefault();
     educationDraft();
     const branch = profileForm.elements.branch.value;
     const profileTargets = ['member-profile', 'member-contacts', 'member-medical'];
-    const hasGuardianSection = memberSections.includes('guardians');
+    const hasGuardianSection = !$('member-panel-guardians').hidden;
     if (hasGuardianSection) profileTargets.push('member-guardian-type', 'member-guardian-source');
     const profile = { ...editing?.profile, ...Object.fromEntries(profileTargets
       .flatMap(id => [...$(id).querySelectorAll('input,select,textarea')])
@@ -1009,6 +1087,15 @@
   };
   $('reload-members').onclick = () => run(load, undefined, '');
   const dirty = () => $('member-dialog').open && formSnapshot !== JSON.stringify([...new FormData(profileForm)]);
+  const refreshMemberSave = () => { $('member-save-bar').hidden = !dirty(); };
+  profileForm.addEventListener('input', refreshMemberSave);
+  profileForm.addEventListener('change', refreshMemberSave);
+  $('member-discard').onclick = () => {
+    if (!busy && dirty() && confirm('Annullare le modifiche non salvate?')) {
+      openMember(editing, memberSections[memberSection]);
+      $('member-tab-' + memberSections[memberSection]).focus();
+    }
+  };
   const canClose = dialog => !busy && (dialog.id !== 'member-dialog' || !dirty() || confirm('Chiudere senza salvare le modifiche alla scheda?'));
   document.querySelectorAll('[data-close]').forEach(button => {
     button.onclick = () => { const dialog = $(button.dataset.close); if (canClose(dialog)) dialog.close(); };
@@ -1041,7 +1128,8 @@
     if (memberId) {
       const member = data.members.find(member => String(member.id) === memberId);
       if (!member) throw new Error('Socio non disponibile o fuori dalla tua branca.');
-      openMember(member, params.get('section') === 'education' ? 'education' : 'activities');
+      const section = params.get('section');
+      openMember(member, allMemberSections.includes(section) || Object.hasOwn(memberGroups, section) ? section : 'activities');
     }
   }, undefined, '');
 })();

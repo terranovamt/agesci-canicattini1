@@ -25,24 +25,21 @@
     <p id="members-status" role="status" aria-live="polite"></p>
     <section id="members-app" hidden>
       <div id="members-section-nav-row" class="members-section-nav-row">
-        <nav class="section-nav" data-section-nav aria-label="Attività del Libro soci" hidden>
-          <button type="button" data-section-target="members-search-panel">Soci e ricerca</button>
-          <button id="units-tab" type="button" data-section-target="members-units-panel">Sestiglie</button>
-          <button id="transfers-tab" type="button" data-section-target="members-transfer-panel" hidden>Passaggi</button>
-          <button type="button" data-section-target="members-settings-panel">Campi e modelli</button>
+        <nav class="section-nav section-nav--dock" data-section-nav aria-label="Sezioni del Libro soci" hidden>
+          <button type="button" data-section-target="members-search-panel"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg>Soci e ricerca</button>
+          <button id="units-tab" type="button" data-section-target="members-units-panel"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#flag"/></svg><span>Sestiglie</span></button>
+          <button id="transfers-tab" type="button" data-section-target="members-transfer-panel" hidden><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#transfer"/></svg><span>Passaggi</span></button>
+          <button type="button" data-section-target="members-settings-panel"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg>Campi e modelli</button>
         </nav>
         <div id="members-summary" class="members-summary" role="group" aria-label="Filtra soci per branca"></div>
       </div>
       <div id="members-search-panel" data-section-panel>
       <button id="members-incoming" class="button button-secondary" type="button" hidden></button>
       <div class="members-controls">
-      <div id="members-primary-actions" class="members-toolbar members-primary-actions" hidden>
-        <button id="new-member" class="button button-primary" type="button">+ Nuovo socio</button>
-      </div>
       <form id="members-filters" class="members-filters" role="search" aria-label="Ricerca soci">
-        <label class="members-search members-main-search">Cerca un socio<input name="search" type="search" placeholder="Nome, cognome, codice, contatti..." autocomplete="off"></label>
+        <label class="members-search members-main-search"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#search"/></svg><span class="members-sr-only">Cerca un socio</span><input name="search" type="search" placeholder="Nome, codice o contatto" autocomplete="off"></label>
         <details id="members-filter-disclosure" class="members-filter-disclosure">
-          <summary>Filtri e azioni <span id="members-filter-count" class="members-filter-count">0 attivi</span></summary>
+          <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#filter"/></svg>Filtri <span id="members-filter-count" class="members-filter-count">0 attivi</span></summary>
           <div class="members-filter-disclosure-body">
             <div id="members-quick-quality" class="members-quick-quality" role="group" aria-labelledby="members-quick-quality-heading">
               <span id="members-quick-quality-heading" class="members-filter-group-label">Verifiche rapide</span>
@@ -103,8 +100,12 @@
       </div>
       <div class="members-result-bar">
         <p id="members-count" role="status"></p>
-        <div class="members-toolbar">
-          <button id="select-results" class="button button-secondary" type="button">Seleziona risultati</button>
+        <div class="members-list-actions">
+          <button id="members-sort-toggle" class="button button-secondary" type="button" aria-expanded="false" aria-controls="members-sort-options"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#sort"/></svg>Ordina</button>
+          <button id="select-results" class="button button-secondary" type="button" aria-label="Seleziona tutti i risultati"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#select"/></svg><span>Seleziona<span class="members-select-suffix"> risultati</span></span></button>
+          <div id="members-primary-actions" hidden>
+            <button id="new-member" class="button button-primary" type="button"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#add"/></svg>Nuovo socio</button>
+          </div>
         </div>
         <div id="members-selection" class="members-toolbar" role="group" aria-label="Azioni sui soci selezionati" hidden>
           <button id="clear-selection" class="button button-secondary" type="button">Deseleziona</button>
@@ -114,7 +115,7 @@
         <p id="macro-error" class="members-note" role="alert" hidden></p>
       </div>
       <div class="members-table-wrap"><table class="members-table">
-        <thead><tr><th scope="col">Seleziona</th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="name">Socio</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="branch">Branca</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="age">Età</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="census">Censimento AGESCI</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="contacts">Contatti</button></th></tr></thead>
+        <thead id="members-sort-options"><tr><th scope="col">Seleziona</th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="name">Socio</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="branch">Branca</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="age">Età</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="census">Censimento AGESCI</button></th><th scope="col" aria-sort="none"><button type="button" class="members-sort" data-sort="contacts">Contatti</button></th></tr></thead>
         <tbody id="members-list"></tbody>
       </table></div>
       <p class="members-note">Lo status AGESCI e la branca del censimento sono dati importati, distinti dalla branca locale e dall'accesso al sito. Un socio sospeso non viene reso attivo automaticamente.</p>
@@ -143,7 +144,10 @@
           <p>La scelta vale per tutti i capi L/C. I momenti corrispondenti e i ruoli Cucciolo/Cocci vengono aggiornati senza spostare i soci.</p>
         </form>
         </details>
-        <p class="members-note" id="units-legend">Tocca la maniglia ⋮⋮ di un socio e poi la riga di destinazione, oppure trascinalo. Da tastiera: Invio sulla maniglia, Tab fino alla riga, Invio; Esc annulla.</p>
+        <details id="units-legend">
+          <summary>Come spostare i soci</summary>
+          <p class="members-note">Tocca la maniglia ⋮⋮ di un socio e poi la riga di destinazione, oppure trascinalo. Da tastiera: Invio sulla maniglia, Tab fino alla riga, Invio; Esc annulla.</p>
+        </details>
         <div class="units-layout">
         <div class="units-side">
         <div id="unit-selection" class="unit-selection" hidden>
@@ -230,71 +234,105 @@
   </dialog>
   <dialog id="member-dialog" class="members-dialog" aria-labelledby="member-title">
     <form id="member-form">
-      <div class="members-dialog-heading"><div><p class="eyebrow">Scheda personale</p><h2 id="member-title"></h2><p id="member-outstanding" role="status" aria-live="polite" hidden></p></div><button class="button button-secondary" type="button" data-close="member-dialog">Torna all’elenco</button></div>
+      <div class="member-header">
+      <div class="members-dialog-heading">
+        <button class="member-back" type="button" data-close="member-dialog" aria-label="Torna all’elenco"><span aria-hidden="true">←</span></button>
+        <div><h2 id="member-title"></h2><p id="member-identity"></p></div>
+      </div>
+      <p id="member-outstanding" role="status" aria-live="polite" hidden></p>
+      <button id="member-dues" class="member-dues" type="button" hidden>
+        <svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#coins"/></svg>
+        <span>Quote da ricevere</span><strong id="member-dues-amount"></strong><span aria-hidden="true">›</span>
+      </button>
+      </div>
       <p id="member-error" role="alert"></p>
       <ul id="member-glance" class="member-glance" aria-label="Riepilogo scheda"></ul>
-      <nav id="member-section-nav" class="member-section-nav" role="tablist" aria-label="Sezioni della scheda">
-        <button type="button" role="tab" id="member-tab-activities" aria-controls="member-panel-activities" aria-selected="true">Attività</button>
-        <button type="button" role="tab" id="member-tab-education" aria-controls="member-panel-education" aria-selected="false" tabindex="-1">Percorso</button>
-        <button type="button" role="tab" id="member-tab-profile" aria-controls="member-panel-profile" aria-selected="false" tabindex="-1">Anagrafica</button>
-        <button type="button" role="tab" id="member-tab-contacts" aria-controls="member-panel-contacts" aria-selected="false" tabindex="-1">Contatti</button>
-        <button type="button" role="tab" id="member-tab-medical" aria-controls="member-panel-medical" aria-selected="false" tabindex="-1">Scheda Medica</button>
-        <button type="button" role="tab" id="member-tab-guardians" aria-controls="member-panel-guardians" aria-selected="false" tabindex="-1">Genitori</button>
-        <button type="button" role="tab" id="member-tab-censuses" aria-controls="member-panel-censuses" aria-selected="false" tabindex="-1">Censimenti</button>
+      <nav id="member-section-nav" class="member-section-nav section-nav section-nav--compact" role="tablist" aria-label="Sezioni della scheda">
+        <button type="button" role="tab" id="member-tab-activities" aria-controls="member-panel-activities" aria-selected="true"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>Attività</button>
+        <button type="button" role="tab" id="member-tab-education" aria-controls="member-panel-education" aria-selected="false" tabindex="-1"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#map"/></svg>Percorso</button>
+        <button type="button" role="tab" id="member-tab-data" aria-controls="member-panel-data" aria-selected="false" tabindex="-1"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#card"/></svg>Dati</button>
+        <button type="button" role="tab" id="member-tab-family" aria-controls="member-panel-family" aria-selected="false" tabindex="-1"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#medical"/></svg><span>Famiglia e salute</span></button>
       </nav>
       <section id="member-panel-activities" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-activities">
         <p id="member-activities-context" hidden></p>
-        <details id="member-activities" class="member-activities" open hidden>
+        <div class="member-activity-grid">
+        <div class="member-activity-overview">
+        <ul id="member-attendance-summary" class="member-attendance-summary" aria-label="Riepilogo presenze" hidden></ul>
+        <details id="member-attendance" class="member-disclosure" hidden>
+          <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>Attività recenti</summary>
+          <div id="member-attendance-grid" class="member-attendance-grid"></div>
+          <p id="member-attendance-detail" class="member-attendance-detail" aria-live="polite"></p>
+        </details>
+        </div>
+        <details id="member-activities" class="member-activities member-disclosure" open hidden>
           <summary id="member-activities-summary">Attività e quote</summary>
           <p id="member-activities-status" role="status" aria-live="polite"></p>
           <button id="member-activities-retry" type="button" class="button button-secondary" hidden>Riprova storico</button>
-          <div class="member-activity-filters">
-            <label class="members-check"><input id="member-activities-all" type="checkbox">Anche assenze e da registrare</label>
-            <label class="members-check"><input id="member-activities-dues" type="checkbox">Solo quote da ricevere</label>
+          <div id="member-history-toolbar" class="member-history-toolbar" hidden>
+            <p id="member-history-count" role="status"></p>
+            <label class="members-check member-history-dues">
+              <input id="member-activities-dues" type="checkbox">
+              Solo quote da ricevere
+            </label>
           </div>
           <ol id="member-activities-list" aria-label="Storico attività, più recenti prima"></ol>
         </details>
+        </div>
       </section>
       <section id="member-panel-education" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-education" hidden>
-        <section id="member-paths" aria-labelledby="member-paths-heading">
+        <div class="member-education-grid">
+        <div id="member-assignment"></div>
+        <section id="member-paths" class="member-content-card" aria-labelledby="member-paths-heading">
           <h3 id="member-paths-heading">Specialità e caccia</h3>
           <p id="member-paths-status" class="members-note" role="status" aria-live="polite"></p>
           <div id="member-paths-list"></div>
           <a id="member-paths-link" class="button button-secondary" href="attivita.html#paths-panel" hidden>Aggiungi percorso</a>
         </section>
-        <h3>Dati educativi</h3>
-        <p id="member-education-context" hidden>Il percorso educativo dei ragazzi non si applica ai soci adulti. I dati precedenti restano conservati.</p>
-        <div id="member-education" class="members-form-grid"><div id="member-assignment" class="members-wide"></div></div>
+        <section class="member-content-card member-education-fields" aria-labelledby="member-education-heading">
+        <h3 id="member-education-heading">Dati educativi</h3>
+        <div id="member-education" class="members-form-grid"></div>
+        </section>
+        </div>
       </section>
-      <section id="member-panel-profile" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-profile" hidden>
-        <h3>Dati personali</h3>
+      <section id="member-panel-data" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-data" hidden>
+      <details id="member-panel-profile" class="member-disclosure" name="member-data" open>
+        <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#card"/></svg>Dati personali</summary>
         <div class="members-form-grid">
           <label>Codice socio (facoltativo)<input name="code" pattern="[0-9]{5,9}" minlength="5" maxlength="9" inputmode="numeric"></label>
           <label>Branca<select name="branch" required></select></label>
         </div>
         <p class="members-note">Se il codice non è ancora disponibile, puoi assegnarlo in seguito da questa scheda.</p>
         <div id="member-profile" class="members-form-grid"></div>
+      </details>
+      <details id="member-panel-contacts" class="member-disclosure" name="member-data">
+        <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#contacts"/></svg>Indirizzo e contatti</summary>
+        <div id="member-contact-actions" class="member-contact-actions"></div>
+        <div id="member-contacts" class="members-form-grid"></div>
+      </details>
+      <details id="member-panel-censuses" class="member-disclosure" name="member-data">
+        <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg>Censimenti AGESCI</summary><div id="member-censuses"></div>
+      </details>
       </section>
-      <section id="member-panel-contacts" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-contacts" aria-label="Indirizzo e contatti" hidden>
-        <h3>Indirizzo e contatti</h3><div id="member-contacts" class="members-form-grid"></div>
-      </section>
-      <section id="member-panel-medical" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-medical" aria-label="Scheda Medica" hidden>
-        <h3>Scheda Medica</h3>
-        <p class="members-note">Inserisci solo le informazioni sanitarie necessarie alla sicurezza durante le attività. La scheda è visibile ai responsabili autorizzati della branca.</p>
-        <div id="member-medical" class="members-form-grid"></div>
-      </section>
-      <section id="member-panel-guardians" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-guardians" aria-label="Responsabili genitoriali" hidden>
-        <h3>Responsabili genitoriali</h3>
+      <section id="member-panel-family" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-family" hidden>
+      <div class="member-family-grid">
+      <details id="member-panel-guardians" class="member-disclosure" open>
+        <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg>Responsabili genitoriali</summary>
         <div id="member-guardian-type"></div>
         <p id="member-guardian-warning" role="status"></p>
         <div id="member-guardians"></div>
         <button id="add-guardian" class="button button-secondary" type="button">Aggiungi responsabile</button>
-        <details class="guardian-source"><summary>Testo originale AGESCI</summary><div id="member-guardian-source"></div></details>
+        <details id="member-guardian-original" class="guardian-source"><summary>Testo originale AGESCI</summary><div id="member-guardian-source"></div></details>
+      </details>
+      <details id="member-panel-medical" class="member-disclosure">
+        <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#medical"/></svg>Scheda medica</summary>
+        <p class="members-note">Inserisci solo le informazioni sanitarie necessarie alla sicurezza durante le attività. La scheda è visibile ai responsabili autorizzati della branca.</p>
+        <div id="member-medical" class="members-form-grid"></div>
+      </details>
+      </div>
       </section>
-      <section id="member-panel-censuses" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-censuses" aria-label="Storico censimenti AGESCI" hidden>
-        <h3>Storico censimenti AGESCI</h3><div id="member-censuses"></div>
-      </section>
-      <div class="members-dialog-actions">
+      <div id="member-save-bar" class="members-dialog-actions" hidden>
+        <p role="status">Modifiche non salvate</p>
+        <button id="member-discard" class="button button-secondary" type="button">Annulla</button>
         <button id="member-save" class="button button-primary" type="submit">Salva scheda</button>
       </div>
     </form>

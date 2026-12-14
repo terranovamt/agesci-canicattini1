@@ -295,6 +295,17 @@
     const element = node('button', label, 'button button-secondary');
     element.type = 'button'; element.onclick = action; return element;
   }
+  function eventCardAction(label, icon, action) {
+    const element = button(label, action);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+    svg.setAttribute('class', 'area-icon');
+    svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', `../assets/img/area-icons.svg#${icon}`);
+    svg.append(use);
+    element.prepend(svg);
+    return element;
+  }
   function time24(input, value) {
     input.type = 'text'; input.inputMode = 'numeric'; input.maxLength = 5; input.placeholder = 'HH:MM';
     input.pattern = '([01][0-9]|2[0-3]):[0-5][0-9]'; input.title = 'Orario in formato 24 ore, es. 15:30';
@@ -502,7 +513,6 @@
       [...document.querySelectorAll('.activities-context > label')].every(label => label.hidden);
     $('paths-tab').hidden = rs;
     $('tournament-tab').hidden = !lc;
-    $('activities-app').classList.toggle('activities-no-section-nav', rs);
     document.querySelector('#activities-app > .section-nav').hidden = rs;
     $('activity-models').hidden = branch() !== 'E/G';
     $('new-winter-camp').hidden = branch() !== 'E/G';
@@ -511,7 +521,7 @@
         (rs && document.querySelector('[data-section-target="paths-panel"]').getAttribute('aria-pressed') === 'true'))
       document.querySelector('[data-section-target="events-panel"]').click();
     const selectedMember = pathMember();
-    $('paths-heading').textContent = selectedMember ? 'Percorso di ' + selectedMember.name : 'Percorso';
+    $('paths-heading').textContent = selectedMember ? 'Percorso di ' + selectedMember.name : 'Percorsi individuali';
     $('paths-member-back').hidden = !selectedMember;
     document.querySelector('.path-member-nav').hidden = !selectedMember;
     $('paths-member-back').href = selectedMember
@@ -550,7 +560,8 @@
       const days = dayCount(item);
       const badge = group === 'now' ? 'In corso oggi' : group === 'next'
         ? (days === 1 ? 'Domani' : days <= 7 ? `Tra ${days} giorni` : '') : '';
-      const eyebrow = node('p', dateRange(item), 'eyebrow');
+      const eyebrow = node('p', undefined, 'eyebrow activity-event-meta');
+      eyebrow.append(node('span', dateRange(item), 'activity-event-date'));
       if (badge) eyebrow.append(node('b', badge, 'activity-when'));
       card.append(eyebrow, node('h3', item.title));
       const present = item.attendance.filter(person => person.status === 'presente').length;
@@ -561,11 +572,11 @@
       }
       card.append(summary);
       const actions = node('div', undefined, 'activity-event-actions');
-      actions.append(button('Presenze', () => openEvent(item, true)));
+      actions.append(eventCardAction('Presenze', 'people', () => openEvent(item, true)));
       if (item.kind !== 'messa')
-        actions.append(button('Programma', async () => { await openEvent(item); setEventView('programma'); }));
+        actions.append(eventCardAction('Programma', 'calendar', async () => { await openEvent(item); setEventView('programma'); }));
       if (item.feeCents > 0 && item.kind !== 'messa')
-        actions.append(button('Quote', async () => { await openEvent(item); setEventView('quote'); }));
+        actions.append(eventCardAction('Quote', 'coins', async () => { await openEvent(item); setEventView('quote'); }));
       card.append(actions);
       eventNodes.push(card);
     });

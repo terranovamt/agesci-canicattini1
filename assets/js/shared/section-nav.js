@@ -15,7 +15,12 @@
       if (focus) buttons[selected].focus();
     }
     buttons.forEach((button, index) => {
-      button.onclick = () => select(index);
+      button.onclick = () => {
+        select(index);
+        if (nav.classList.contains('section-nav--dock') &&
+            getComputedStyle(nav).position === 'fixed' && panels[index].getBoundingClientRect().top < 0)
+          window.scrollTo(0, 0);
+      };
     });
     let revealingInvalid = false;
     panels.forEach((panel, index) => {

@@ -137,7 +137,10 @@ test("demo screens expose navigation, individual paths, clear attendance and com
           }))()`), { status: 'assente', paid: 0 },
           "the attendance card only changes presence and does not create a payment");
           await click('#event-attendance .activity-person');
-          await fill('#event-attendance [data-paid]', "1");
+          await page.evaluate(`{
+            const paid = document.querySelector('#event-attendance [data-paid]');
+            paid.value = '1'; paid.dispatchEvent(new Event('input', { bubbles: true }));
+          }`);
           await page.evaluate("window.confirm = () => false");
           await click('#event-attendance .activity-person');
           assert.deepEqual(await page.evaluate(`(() => ({
@@ -189,12 +192,13 @@ test("demo screens expose navigation, individual paths, clear attendance and com
         await wait("document.getElementById('member-paths')?.textContent.includes('Stagione di caccia')");
         assert.equal(await page.evaluate("document.getElementById('member-paths').textContent.includes('Percorso di un altro socio')"), false);
         assert.deepEqual(await page.evaluate("[...document.querySelectorAll('#member-section-nav [role=tab]')].map(tab=>tab.textContent.trim())"),
-          ["Attività","Percorso","Anagrafica","Contatti","Scheda Medica","Genitori","Censimenti"]);
-        await click("#member-tab-profile");
+          ["Attività","Percorso","Dati","Famiglia e salute"]);
+        await click("#member-tab-data");
         const originalGivenName = await page.evaluate("document.querySelector('#member-form [name=\"profile:givenName\"]').value");
         await page.evaluate(`document.querySelector('#member-form [name="profile:givenName"]').value='Bozza personale'`);
-        for (const id of ["contacts","medical","guardians","censuses","education"]) {
-          await click("#member-tab-" + id);
+        for (const [tab, panel] of [["data","contacts"],["family","medical"],["family","guardians"],["data","censuses"],["education"]]) {
+          await click("#member-tab-" + tab);
+          if (panel) await page.evaluate(`document.getElementById('member-panel-${panel}').open=true`);
           assert.equal(await page.evaluate("document.querySelector('#member-form [name=\"profile:givenName\"]').value"), "Bozza personale");
         }
         if (label === "telefono") {
@@ -203,7 +207,8 @@ test("demo screens expose navigation, individual paths, clear attendance and com
             field.value = ${JSON.stringify(originalGivenName)};
             field.dispatchEvent(new Event('input', {bubbles:true}));
           }`);
-          await click("#member-tab-medical");
+          await click("#member-tab-family");
+          await page.evaluate("document.getElementById('member-panel-medical').open=true");
           await page.evaluate(`{
             const field = document.querySelector('#member-medical textarea');
             field.value = "Nota sanitaria demo";
@@ -721,14 +726,14 @@ test("R/S activity view hides the redundant section navigation",
         branch.value = 'R/S';
         branch.dispatchEvent(new Event('change', {bubbles:true}));
       }`);
-      await wait("document.getElementById('activities-app').classList.contains('activities-no-section-nav')");
+      await wait("document.querySelector('#activities-app > .section-nav').hidden");
       assert.deepEqual(await page.evaluate(`(() => ({
         branch: document.getElementById('activities-branch').value,
         navHidden: document.querySelector('#activities-app > .section-nav').hidden,
         pathsHidden: document.getElementById('paths-tab').hidden,
         tournamentHidden: document.getElementById('tournament-tab').hidden,
         eventsVisible: !document.getElementById('events-panel').hidden,
-        bottomPadding: getComputedStyle(document.getElementById('activities-app')).paddingBottom,
+        bottomPadding: getComputedStyle(document.body).paddingBottom,
       }))()`), {
         branch: "R/S", navHidden: true, pathsHidden: true, tournamentHidden: true,
         eventsVisible: true, bottomPadding: "0px",

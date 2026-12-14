@@ -326,7 +326,7 @@
       );
       list.append(box);
     } else if (!visibleItems.length) {
-      list.append(node("p", "state-empty", "Nessun PDF pubblicato. Usa l'icona + per caricare il primo."));
+      list.append(node("p", "state-empty", "Nessun PDF pubblicato. Scegli «Nuovo PDF» per caricare il primo."));
     } else visibleItems.forEach((item) => list.append(renderItem(item)));
     renderSlots();
     const files = loadState === "ready" ? items.map((item) => ({ file: item.file, removable: canManage(item) })) : [];

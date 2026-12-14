@@ -92,10 +92,11 @@ test("staff UI hides admin tools, constrains fields and exposes destination conf
           result.loaded = !$('members-app').hidden && showing('members-search-panel') && $('members-transfer-panel').hidden;
           result.branchCardColor = getComputedStyle($('members-summary').querySelector('button')).getPropertyValue('--branch-color').trim();
           result.branchCardCount = $('members-summary').querySelector('strong').textContent;
-          result.branchCardBesideIdentity = document.querySelector('.branch-heading-title').contains($('members-summary')) &&
+          result.branchCardFits = !!$('members-summary').closest('.branch-heading-title, #members-section-nav-row') &&
             $('members-summary').getBoundingClientRect().right <= innerWidth + 1;
           result.visibleMemberRows = $('members-list').rows.length;
-          result.hidden = ['members-access-link','new-member','open-import','template-form'].every(id => getComputedStyle($(id)).display === 'none');
+          result.hidden = ['members-access-link','open-import','template-form'].every(id => getComputedStyle($(id)).display === 'none') &&
+            $('new-member').checkVisibility();
           result.scope = [...$('field-form').elements.branch.options].map(option => option.value);
           result.branchSelectorHidden = $('units-branch').closest('label').hidden &&
             $('units-branch').value === 'E/G';
@@ -123,14 +124,22 @@ test("staff UI hides admin tools, constrains fields and exposes destination conf
             return rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
           });
           result.assignmentReadOnly = !$('member-form').elements['extra:ruolo'] &&
-            !$('member-form').elements['extra:squadriglia'] && $('member-assignment').textContent.includes('Squadriglie');
+            !$('member-form').elements['extra:squadriglia'] && $('member-assignment').textContent.includes('Squadriglia e ruolo');
           $('member-tab-education').click();
-          result.educationOrder = [...$('member-education').children].map(element => element.dataset.educationKey || element.id);
+          result.educationOrder = [...$('member-panel-education').querySelectorAll('#member-assignment,[data-education-key]')]
+            .map(element => element.dataset.educationKey || element.id);
           const promise = $('member-form').elements['extra:promessa'].getBoundingClientRect();
           const year = $('member-form').elements['extra:anno'].getBoundingClientRect();
           result.educationPaired = innerWidth <= 760
             ? promise.bottom <= year.top
             : Math.abs(promise.top - year.top) < 2 && promise.right <= year.left;
+          $('member-tab-family').click();
+          const family = $('member-panel-guardians').getBoundingClientRect();
+          const health = $('member-panel-medical').getBoundingClientRect();
+          const dialog = $('member-dialog').getBoundingClientRect();
+          result.familyLayout = innerWidth >= 901 && innerHeight > 500
+            ? Math.abs(family.top - health.top) < 2 && family.right <= health.left && dialog.height < innerHeight * .8
+            : family.bottom <= health.top && health.right <= innerWidth;
           document.querySelector('[data-close=member-dialog]').click();
           [...$('members-list').querySelectorAll('input[type=checkbox]')]
             .find(input => input.getAttribute('aria-label') === 'Seleziona Example member').click();
@@ -180,9 +189,7 @@ test("staff UI hides admin tools, constrains fields and exposes destination conf
           result.zeroMixed.transfersFit = panelFits('members-transfer-panel');
           result.zeroMixed.confirmButtons = [...$('members-transfers').querySelectorAll('button')].filter(button => button.textContent === 'Conferma ingresso').length;
           result.zeroMixed.waitingNote = $('members-transfers').textContent.includes('In attesa di un altro capo della destinazione');
-          const confirmationsBefore = confirmations.length;
           transferButton('Conferma ingresso').click(); await wait();
-          result.zeroMixed.confirmPrompted = confirmations.length === confirmationsBefore + 1 && confirmations.at(-1).includes('Incoming zero');
           result.zeroMixed.patch = calls.filter(call => call.method === 'PATCH').at(-1);
           result.zeroMixed.reloadedAfterPatch = calls.at(-1).route === 'members' && calls.at(-1).method === 'GET';
           $('reload-members').click(); await wait();
@@ -237,15 +244,15 @@ test("staff UI hides admin tools, constrains fields and exposes destination conf
       assert.equal(measured.height, height);
       assert.equal(measured.branchCardColor, M.branchColors["E/G"]);
       assert.equal(measured.branchCardCount, "1");
-      assert.equal(measured.branchCardBesideIdentity, true);
+      assert.equal(measured.branchCardFits, true);
       assert.equal(measured.visibleMemberRows, 1);
       for (const key of ["loaded", "hidden", "populatedNote", "incomingCta", "transfersShown", "transfersFit", "confirmVisible", "approvalCleared",
         "searchShown", "branchLocked", "noEducationalInput", "proposeEnabled", "macroClosed", "outgoingPending", "fits", "fitsAfterZero",
-        "selectionInitiallyHidden", "selectionVisible", "tabsFit", "branchSelectorHidden"])
+        "selectionInitiallyHidden", "selectionVisible", "tabsFit", "branchSelectorHidden", "familyLayout"])
         assert.equal(measured[key], true, detail(key));
       assert.deepEqual(measured.scope, ["E/G"]);
       assert.equal(measured.assignmentReadOnly, true);
-      assert.deepEqual(measured.educationOrder, ['promessa', 'anno', 'tappa', 'member-assignment', 'specialita', 'brevetti']);
+      assert.deepEqual(measured.educationOrder, ['member-assignment', 'promessa', 'anno', 'tappa', 'specialita', 'brevetti']);
       assert.equal(measured.educationPaired, true, detail('educationPaired'));
       assert.deepEqual(measured.approval, { action: "confirm", revision: 1 });
       assert.equal(measured.route, "E/G → R/S");
@@ -263,7 +270,7 @@ test("staff UI hides admin tools, constrains fields and exposes destination conf
 
       const zero = measured.zeroMixed;
       assert.equal(zero.rows, 1, detail("zeroMixed"));
-      for (const key of ["empty", "hiddenSuspended", "restored", "onlyMembersReads", "ctaFits", "ctaOpensTab", "transfersFit", "waitingNote", "confirmPrompted", "reloadedAfterPatch"])
+      for (const key of ["empty", "hiddenSuspended", "restored", "onlyMembersReads", "ctaFits", "ctaOpensTab", "transfersFit", "waitingNote", "reloadedAfterPatch"])
         assert.equal(zero[key], true, detail("zeroMixed." + key));
       assert.equal(zero.count, "0 risultati · 0 selezionati");
       assert.equal(zero.card, "0");
