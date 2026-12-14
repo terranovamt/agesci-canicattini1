@@ -103,9 +103,9 @@
     async load(member) {
       const token = ++generation;
       panel.hidden = !member || window.SOCI_MODEL.isAdult(member);
-      panel.open = true; list.replaceChildren(); feedback.textContent = ''; events = [];
+      list.replaceChildren(); feedback.textContent = ''; events = [];
       summary.hidden = true;
-      overview.hidden = true; overview.open = window.matchMedia('(min-width: 901px) and (min-height: 501px)').matches;
+      overview.hidden = true;
       const balance = $('member-outstanding');
       $('member-dues').hidden = true;
       balance.hidden = panel.hidden; balance.textContent = panel.hidden ? '' : 'Saldo attività · caricamento…';
@@ -139,11 +139,10 @@
         balance.textContent = 'Saldo attività non disponibile';
         feedback.textContent = 'Storico non disponibile: ' + error.message;
         $('member-activities-retry').hidden = false;
-        $('member-activities-retry').onclick = () => { window.MEMBER_ACTIVITIES.load(member).then(() => { panel.open = true; }); };
+        $('member-activities-retry').onclick = () => { window.MEMBER_ACTIVITIES.load(member); };
       }
     },
     showDues() {
-      panel.open = true;
       dues.checked = true;
       render();
       dues.focus();

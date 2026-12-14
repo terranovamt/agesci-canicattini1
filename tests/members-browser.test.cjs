@@ -299,6 +299,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
             memberTabs[0].getAttribute('aria-selected') === 'true' && !$('member-panel-activities').hidden &&
             document.querySelectorAll('#member-dialog [role=tabpanel]').length === 4 &&
             $('member-panel-activities').contains($('member-activities')) &&
+            $('member-attendance').tagName === 'SECTION' && $('member-activities').tagName === 'SECTION' &&
             !$('member-panel-profile').contains($('member-activities')) &&
             ['profile', 'contacts', 'censuses'].every(section => $('member-panel-data').contains($('member-panel-' + section))) &&
             $('member-panel-family').contains($('member-panel-guardians'));

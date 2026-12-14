@@ -61,7 +61,10 @@
   #activities-app #paths-save-bar { bottom: var(--section-dock-height); }
 }
 .activities-dialog h3 { font-size: 1rem; margin-top: 24px; }
-.event-settings > summary { min-height: 44px; box-sizing: border-box; }
+.event-settings { min-width: 0; padding: 12px; border: 1px solid #e6dfed; border-radius: 12px; background: #fff; }
+.event-settings-heading { display: grid; gap: 3px; margin: 0 0 12px; padding: 0 0 8px; border-bottom: 1px solid #e6dfed; }
+.activities-dialog .event-settings-heading h3 { min-width: 0; min-height: 44px; margin: 0; align-content: center; font-size: 1rem; }
+.event-settings-summary { display: block; min-width: 0; color: #625269; font-size: .78rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .activities-dialog .members-dialog-actions { bottom: -1.5rem; padding-bottom: 16px; }
 #event-dialog { width: min(1320px, calc(100% - 32px)); max-width: calc(100% - 32px); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 16px 24px; overflow: hidden; }
 #event-form { display: flex; flex-direction: column; height: 100%; min-height: 0; }
@@ -100,10 +103,10 @@
 .activities-page [data-tone="error"] { color: #7c2949; }
 #activities-status:empty { display: none; }
 #event-confirm-dialog { width: min(760px, calc(100% - 24px)); }
-#event-confirm-summary { display: grid; gap: 7px; max-height: 48dvh; overflow: auto; margin: 12px 0; padding: 0; list-style: none; }
-.event-confirm-item { display: grid; gap: 3px; min-width: 0; padding: 9px 11px; border: 1px solid #e6dfed; border-left: 3px solid #8a6ca3; border-radius: 9px; background: #faf8fc; overflow-wrap: anywhere; }
-.event-confirm-label { color: #50336a; font-size: .78rem; }
-.event-confirm-detail { color: #3e3547; font-size: .88rem; line-height: 1.4; }
+#event-confirm-summary { display: grid; gap: 10px; max-height: 52dvh; overflow: auto; margin: 14px 0; padding: 0; list-style: none; }
+.event-confirm-item { display: grid; gap: 6px; min-width: 0; padding: 13px 14px; border: 1px solid #e6dfed; border-left: 3px solid #8a6ca3; border-radius: 9px; background: #faf8fc; overflow-wrap: anywhere; }
+.event-confirm-label { color: #50336a; font-size: .84rem; font-weight: 800; }
+.event-confirm-detail { color: #3e3547; font-size: .94rem; line-height: 1.5; }
 .event-confirm-dialog .members-dialog-actions { justify-content: flex-end; flex-wrap: wrap; }
 .activity-watch-dialog { width: min(820px, calc(100% - 24px)); max-width: calc(100% - 24px); max-height: min(85dvh, 900px); overflow: auto; }
 .activity-watch-dialog .members-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -170,7 +173,6 @@
 .event-view-nav button[aria-pressed="true"] { background: #50336a; color: #fff; box-shadow: 0 2px 6px #39234c20; }
 .event-view-nav button:focus-visible { outline: 3px solid #926bb5; outline-offset: 2px; }
 #event-form .event-settings { margin: 8px 0; font-size: .85rem; }
-#event-form .event-settings > summary { padding: 10px 0; }
 #event-form .event-schedule-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; grid-column: 1 / -1; min-width: 0; }
 #event-form .event-schedule-fields > label { display: grid; flex: 0 0 auto; gap: 4px; width: max-content; max-width: 100%; min-width: 0; }
 #event-form .event-schedule-fields select { width: 9rem; }
@@ -623,6 +625,19 @@
   .tournament-sheet-choices, .tournament-sheet-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tournament-sheet-choices button, .tournament-sheet-navigation button { min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid #d6ccdf; border-radius: 9px; background: #f5f1f8; color: #50336a; font: inherit; font-weight: 700; }
   .tournament-sheet-choices button[aria-pressed="true"] { border-color: #50336a; background: #50336a; color: #fff; }
+  .tournament-mobile-scale button.button.button-secondary,
+  .tournament-sheet-choices button.button.button-secondary {
+    border-color: color-mix(in srgb, var(--unit-color, #71418e) 45%, #50336a);
+    background: color-mix(in srgb, var(--unit-color, #71418e) 14%, #f0eaf5);
+    color: #30243b;
+  }
+  .tournament-mobile-scale button.button.button-secondary[aria-pressed="true"],
+  .tournament-sheet-choices button.button.button-secondary[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--unit-color, #71418e) 18%, #50336a);
+    background: color-mix(in srgb, var(--unit-color, #71418e) 18%, #50336a);
+    color: #fff;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--unit-color, #71418e) 45%, #fff);
+  }
   .tournament-sheet-navigation { margin-top: 16px; }
   .tournament-sheet-navigation button:disabled { opacity: .55; cursor: not-allowed; }
 }
@@ -771,7 +786,7 @@
 #tournament-panel .tournament-progress i { display: block; height: 100%; background: #2f8f4e; }
 #tournament-panel .tournament-detail { margin: 0; font-size: .82rem; }
 @media (min-width: 900px) { #tournament-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0 12px; } }
-.event-mobile-meta, .event-mobile-draft, .event-settings-summary, .event-tab-icon { display: none; }
+.event-mobile-meta, .event-mobile-draft, .event-tab-icon { display: none; }
 @media (max-width: 760px) {
   .tournament-category-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .tournament-category-ranking { padding: 10px 12px; }
@@ -821,11 +836,8 @@
   #event-draft-banner, #event-context { display: none !important; }
   .event-mobile-meta, .event-tab-icon { display: block; }
   .event-mobile-draft:not([hidden]) { display: block; }
-  .event-settings-summary {
-    display: inline; min-width: 0; overflow: hidden; color: #625269;
-    font-size: .76rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap;
-  }
-  #event-form .event-settings > summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .event-settings { padding: 10px; }
+  .event-settings-summary { font-size: .74rem; }
   .event-view-nav {
     position: fixed; right: 0; bottom: 0; left: 0; z-index: 30;
     display: flex; flex-wrap: nowrap; gap: 2px; box-sizing: border-box;

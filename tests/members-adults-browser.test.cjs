@@ -178,7 +178,8 @@ test("member sections navigate accessibly while adult sheets skip youth controls
           assert($('member-attendance-summary').textContent.includes('2Presenze') &&
             !$('member-attendance-summary').textContent.includes('Da registrare') &&
             $('member-attendance-grid').children.length === 4, 'summary and recent activities exclude scheduled and unrecorded entries');
-          $('member-attendance').open = true;
+          assert($('member-attendance').tagName === 'SECTION' && $('member-activities').tagName === 'SECTION',
+            'attendance and history remain fixed, non-collapsible blocks');
           $('member-attendance-grid').querySelector('button').click();
           assert($('member-attendance-detail').querySelector('a') && $('member-save-bar').hidden, 'activity detail is not a draft edit');
           $('member-dues').click();

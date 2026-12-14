@@ -2196,7 +2196,6 @@
     $('event-heading').textContent = item ? item.title : 'Nuova attività';
     $('event-draft-banner').hidden = !!item;
     $('event-mobile-draft').hidden = !!item;
-    $('event-settings').open = !matchMedia('(max-width: 760px)').matches;
     memberFilter = '';
     $('event-member-search').value = '';
     setAttendanceFiltersOpen(false);
@@ -2518,7 +2517,6 @@
       items.push(item);
     };
     if (existing) {
-      add('Attività', `Modifiche a «${existing.title}»`);
       const changed = (before, after) => JSON.stringify(before) !== JSON.stringify(after);
       const scalarFields = [
         ['Titolo', 'title', value => value || '—'],
@@ -2561,16 +2559,33 @@
         if (payload.kind === 'messa' || !changed(before, after)) continue;
         if (label === 'Torneo') {
           const previousMembers = new Map((before?.members || []).map(person => [person.personId, person]));
-          const changedMembers = (after?.members || []).filter(person => {
+          const fieldLabels = new Map([['punctuality', 'Puntualità'], ...tournamentFields]);
+          const formatValue = (field, value) => {
+            if (value == null) return '—';
+            if (field === 'punctuality') return value ? 'Puntuale' : 'In ritardo';
+            if (field === 'huntNotebook') return Number(value) === 5 ? 'Portato' : 'Non portato';
+            return String(value);
+          };
+          for (const person of after?.members || []) {
             const previous = previousMembers.get(person.personId);
-            return !previous || ['punctuality', ...tournamentFields.map(([field]) => field)]
-              .some(field => previous[field] !== person[field]);
-          }).length;
+            const changes = ['punctuality', ...tournamentFields.map(([field]) => field)]
+              .filter(field => (previous?.[field] ?? null) !== (person[field] ?? null))
+              .map(field => `${fieldLabels.get(field)}: ${formatValue(field, previous?.[field])} → ${formatValue(field, person[field])}`);
+            if (!previous && !changes.length) changes.push('Scheda di valutazione aggiunta.');
+            if (changes.length) add(memberName(person.personId), changes.join(' · '));
+          }
+          const nextMemberIds = new Set((after?.members || []).map(person => person.personId));
+          for (const person of before?.members || [])
+            if (!nextMemberIds.has(person.personId)) add(memberName(person.personId), 'Scheda di valutazione rimossa.');
           const previousPresentations = new Map((before?.presentations || []).map(item => [item.unit, item.score]));
-          const changedPresentations = (after?.presentations || []).filter(item =>
-            previousPresentations.get(item.unit) !== item.score).length;
-          add('Valutazioni del torneo',
-            `${changedMembers} schede socio e ${changedPresentations} presentazioni di sestiglia aggiornate (${format(after)}).`);
+          const nextUnits = new Set((after?.presentations || []).map(item => item.unit));
+          for (const item of after?.presentations || []) {
+            const previous = previousPresentations.get(item.unit);
+            if ((previous ?? null) !== (item.score ?? null))
+              add(`Presentazione · ${item.unit}`, `${previous ?? '—'} → ${item.score ?? '—'}`);
+          }
+          for (const item of before?.presentations || [])
+            if (!nextUnits.has(item.unit)) add(`Presentazione · ${item.unit}`, `${item.score ?? '—'} → rimossa`);
           continue;
         }
         const differences = [];
@@ -2771,17 +2786,6 @@
   };
   pathForm.elements.personId.onchange = () => guidance();
   pathForm.elements.closed.onchange = closure;
-  const eventSettings = $('event-settings');
-  eventSettings.querySelector(':scope > summary').addEventListener('click', event => {
-    if (!matchMedia('(max-width: 760px)').matches) event.preventDefault();
-  });
-  function syncEventSettingsDisclosure() {
-    const mobile = matchMedia('(max-width: 760px)').matches;
-    eventSettings.classList.toggle('event-fixed-section', !mobile);
-    if (!mobile) eventSettings.open = true;
-  }
-  window.addEventListener('resize', syncEventSettingsDisclosure);
-  syncEventSettingsDisclosure();
   const eventTasks = $('event-tasks').closest('details');
   eventTasks.open = true; eventTasks.classList.add('event-fixed-section');
   eventTasks.querySelector(':scope > summary').addEventListener('click', event => event.preventDefault());

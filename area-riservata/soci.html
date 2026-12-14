@@ -144,10 +144,10 @@
           <p>La scelta vale per tutti i capi L/C. I momenti corrispondenti e i ruoli Cucciolo/Cocci vengono aggiornati senza spostare i soci.</p>
         </form>
         </details>
-        <details id="units-legend">
-          <summary>Come spostare i soci</summary>
+        <section id="units-legend" aria-labelledby="units-legend-heading">
+          <h3 id="units-legend-heading">Come spostare i soci</h3>
           <p class="members-note">Tocca la maniglia ⋮⋮ di un socio e poi la riga di destinazione, oppure trascinalo. Da tastiera: Invio sulla maniglia, Tab fino alla riga, Invio; Esc annulla.</p>
-        </details>
+        </section>
         <div class="units-layout">
         <div class="units-side">
         <div id="unit-selection" class="unit-selection" hidden>
@@ -258,14 +258,14 @@
         <div class="member-activity-grid">
         <div class="member-activity-overview">
         <ul id="member-attendance-summary" class="member-attendance-summary" aria-label="Riepilogo presenze" hidden></ul>
-        <details id="member-attendance" class="member-disclosure" hidden>
-          <summary><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>Attività recenti</summary>
+        <section id="member-attendance" class="member-content-card member-attendance-card" aria-labelledby="member-attendance-heading" hidden>
+          <h3 id="member-attendance-heading"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>Attività recenti</h3>
           <div id="member-attendance-grid" class="member-attendance-grid"></div>
           <p id="member-attendance-detail" class="member-attendance-detail" aria-live="polite"></p>
-        </details>
+        </section>
         </div>
-        <details id="member-activities" class="member-activities member-disclosure" open hidden>
-          <summary id="member-activities-summary">Attività e quote</summary>
+        <section id="member-activities" class="member-activities member-content-card" aria-labelledby="member-activities-summary" hidden>
+          <h3 id="member-activities-summary">Storico attività</h3>
           <p id="member-activities-status" role="status" aria-live="polite"></p>
           <button id="member-activities-retry" type="button" class="button button-secondary" hidden>Riprova storico</button>
           <div id="member-history-toolbar" class="member-history-toolbar" hidden>
@@ -276,7 +276,7 @@
             </label>
           </div>
           <ol id="member-activities-list" aria-label="Storico attività, più recenti prima"></ol>
-        </details>
+        </section>
         </div>
       </section>
       <section id="member-panel-education" class="member-section-panel" role="tabpanel" aria-labelledby="member-tab-education" hidden>
