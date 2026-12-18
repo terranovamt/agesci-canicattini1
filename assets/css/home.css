@@ -11,7 +11,7 @@ body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; bac
 .brand span { display: grid; gap: 4px }
 .brand b { color: var(--v); font-size: 13px; letter-spacing: .14em }
 .brand small { font-size: 14px; font-weight: 700 }
-.site-header nav { display: flex; align-items: center; justify-content: flex-end; gap: clamp(12px, 2.2vw, 30px) }
+.site-header nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; min-width: 0; gap: 0 clamp(12px, 2.2vw, 30px) }
 .site-header nav a { min-height: 44px; display: inline-flex; align-items: center; color: var(--vd); text-decoration: none; font-size: 14px; font-weight: 650; white-space: nowrap }
 .site-header nav a:hover, .text-link:hover, .document-actions a:hover { color: var(--v2) }
 .site-header nav .nav-access { padding: 0 17px; border: 1px solid var(--v); border-radius: 999px; color: var(--v) }
@@ -65,6 +65,7 @@ h1, h2, h3, p { overflow-wrap: anywhere }
 .hero-index { position: absolute; right: 28px; top: 24px; color: color-mix(in srgb, var(--w) 78%, transparent); font-size: 11px; font-weight: 700; letter-spacing: .12em }
 .hero-index span { margin: 0 5px; color: var(--y) }
 .text-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--v); font-size: 13px; font-weight: 800; text-decoration: none; white-space: nowrap }
+@media (max-width: 480px) { .text-link { max-width: 100%; white-space: normal } }
 .content-section { margin: 64px 0 88px; scroll-margin-top: 28px }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 25px }
 .section-heading .eyebrow { margin-bottom: 8px }
