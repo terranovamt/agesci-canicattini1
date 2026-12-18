@@ -5,6 +5,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const vm = require("node:vm");
+const { renderHtml } = require("../tools/site-layout.cjs");
 
 const root = path.join(__dirname, "..");
 const currentPegPath = "peg/edizioni/2026-2028.html";
@@ -72,7 +73,11 @@ test("home introduces the dedicated PEG page and the original PDF stays availabl
   }
   for (const link of read(currentPegPath).matchAll(/(?:href|src)="(\.\.\/[^"#]+)"/g))
     if (!link[1].startsWith("../../documents/"))
-      assert.ok(fs.existsSync(path.resolve(root, currentPegPath, "..", link[1])), link[1]);
+    {
+      const target = path.resolve(root, currentPegPath, "..", link[1]);
+      // Clean URLs such as /messa are served from the matching .html file.
+      assert.ok(fs.existsSync(target) || fs.existsSync(target + ".html"), link[1]);
+    }
   assert.ok(fs.existsSync(path.join(root, "assets/fonts/caveat.ttf")));
   assert.match(read("assets/fonts/OFL-Caveat.txt"), /SIL OPEN FONT LICENSE/);
 });
@@ -165,7 +170,7 @@ test("reading index follows all sections on scroll, resize, load and return to t
 test("PEG and home fit mobile, tablet, laptop and desktop, with usable navigation", { skip: !chrome }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "peg-layout-"));
   const pages = [currentPegPath, "index.html"].map((file) =>
-    read(file)
+    renderHtml(read(file), file)
       .replace(/<link\b[^>]*>/g, "")
       .replace(/<script\b[^>]*src="[^"]+"[^>]*><\/script>/g, "")
       .replace(
