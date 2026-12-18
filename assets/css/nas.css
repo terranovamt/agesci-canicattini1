@@ -148,6 +148,9 @@ body:has(> :is(#reserved-content, #documents-app, #statistics-content)) > :is(.s
   body > :is(#reserved-content, #documents-app, #statistics-content):not(:has(#login:not([hidden]))) { width: calc(100% - 24px) !important }
   body > :is(#reserved-content, #documents-app, #statistics-content):not(:has(#login:not([hidden]))) { margin-block: 16px !important }
 }
+@media (max-height: 500px) {
+  body > :is(#reserved-content, #documents-app, #statistics-content):not(:has(#login:not([hidden]))) { margin-block: 8px !important }
+}
 
 /* Almeno il 10% di margine a destra e a sinistra su schermi larghi */
 @media (min-width: 900px) {

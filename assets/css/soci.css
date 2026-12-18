@@ -204,7 +204,7 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
 #member-form .members-dialog-heading > div { flex: 1 1 auto; }
 #member-form > #member-error { flex: none; margin: 0; }
 #member-form > #member-error:empty { display: none; }
-#member-form > .member-section-panel { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; scroll-padding: 12px; }
+#member-form > .member-section-panel { flex: 1; min-height: min(180px, 36dvh); overflow-y: auto; padding: 8px; scroll-padding: 12px; }
 #member-form > .members-dialog-actions { position: static; justify-content: flex-end; margin-top: 8px; }
 #member-form > .members-dialog-actions #member-save { flex: none; width: auto; min-width: 150px; }
 #member-form .member-section-nav button { font-size: .85rem; }
@@ -712,4 +712,18 @@ body.reserved-page .branch-heading-title.members-heading-title--summary .members
   #member-form { height: 100%; }
   #member-dialog #member-section-nav { display: flex; overflow-x: auto; }
   #member-dialog #member-section-nav [role="tab"] { flex: 1 0 auto; flex-direction: row; gap: 5px; width: auto; min-height: 44px; padding-inline: 10px; }
+}
+/* Telefono in orizzontale: intestazione, sezioni e ricerca stanno nella prima schermata. */
+@media (max-height: 500px) and (min-width: 761px) {
+  body.reserved-page:has(.members-page) > .reserved-header { padding-block: 6px; }
+  body.reserved-page:has(.members-page) > .reserved-header .brand { padding: 4px 8px; }
+  body.reserved-page:has(.members-page) > .reserved-header .brand img { width: 34px; height: 34px; }
+  .members-page > .members-heading { margin-block: 0 4px; }
+  #members-section-nav-row > .section-nav { padding-block: 2px; }
+  #members-section-nav-row > .section-nav [data-section-target] { min-height: 44px; padding-block: 4px; }
+  #members-section-nav-row { row-gap: 4px; }
+  #members-section-nav-row > .members-summary { margin: 0; }
+  .members-controls { margin: 4px 0; row-gap: 4px; }
+  .members-controls .members-filters { gap: 4px; }
+  .members-result-bar { margin-top: 4px; }
 }
