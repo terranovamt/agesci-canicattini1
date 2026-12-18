@@ -290,7 +290,8 @@ test("admin view-as applies the chief's server permissions, keeps the admin iden
     // Every admin-only endpoint now enforces the chief's permissions on the server.
     for (const [route, method, data] of [["people", "GET"], ["people/" + eg.id, "PATCH", { serviceBranch: "R/S" }],
       ["people/" + eg.id + "/password", "DELETE"], ["metrics", "GET"], ["metrics?view=summary", "GET"],
-      ["members/overview", "GET"], ["members/import", "POST", {}], ["members", "POST", {}]])
+      ["members/overview", "GET"], ["members/import", "POST", {}],
+      ["members", "POST", { branch: "E/G", profile: { givenName: "Altro", surname: "Reparto" } }]])
       assert.equal((await app.request(route, method, data, admin)).status, 403, route);
     assert.equal((await app.request("metrics?view=live", "GET", undefined, admin)).status, 200);
     assert.equal((await app.request("members", "GET", undefined, admin)).status, 200);
