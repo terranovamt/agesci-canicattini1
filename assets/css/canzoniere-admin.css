@@ -470,3 +470,16 @@ body.canzoniere-admin-page > .reserved-header.reserved-navbar {
     flex: 1 1 auto;
   }
 }
+
+/* Su telefono le sezioni vanno a capo: tutte restano visibili senza scorrere di lato. */
+@media (max-width: 760px) {
+  .admin-section-nav.section-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .admin-section-nav.section-nav [data-section-target] {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
