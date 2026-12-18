@@ -106,7 +106,13 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
     await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321', ${JSON.stringify(app.password)}, 'Canicattini1')`);
     await page.send("Page.navigate", { url: base + "documenti.html" });
     await wait("document.readyState === 'complete' && !!document.querySelector('#archive-list .archive-item')");
-    await click('[data-section-target="shared-archive-panel"]');
+    // The section tabs only appear on phones; on wider screens every panel is already visible.
+    const showArchive = () => page.evaluate(`{
+      const tab = document.querySelector('[data-section-target="shared-archive-panel"]');
+      if (tab?.checkVisibility() && tab.getAttribute('aria-pressed') !== 'true') tab.click();
+    }`);
+    await showArchive();
+    await wait("document.getElementById('shared-archive-panel').checkVisibility()");
     await ready();
     assert.equal(await page.evaluate("!!document.querySelector('#archive-list button.danger')"), true, "chiefs can delete");
     await page.evaluate(`{
@@ -120,10 +126,11 @@ test("shared archive lets chiefs download, upload, move, rename and delete with 
       await page.evaluate("document.activeElement.tagName + '#' + document.activeElement.id"));
     for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+      await showArchive();
       assert.equal(await page.evaluate(`${rows}.every(row => {
         const visible = [...row.querySelectorAll('button,a')].filter(control => control.checkVisibility());
         return visible.length === 2 && visible[1].classList.contains('document-menu-toggle') && !visible[1].textContent.trim();
-      })`), true, "only the name and dots are visible");
+      })`), true, "only the name and dots are visible " + width);
       await openActions(filename);
       assert.deepEqual(await page.evaluate(`(() => {
         const menu = document.querySelector('.document-action-menu:not([hidden])'), rect = menu.getBoundingClientRect();
