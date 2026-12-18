@@ -75,6 +75,14 @@ di servizio assegnata gestiscono solo le schede di quella branca. I passaggi
 L/C → E/G → R/S sono proposte: richiedono conferma di un altro capo della
 destinazione. Raggruppamento per anno di nascita e progressioni sono manuali.
 
+**Attività:** in `area-riservata/attivita.html` capi e amministratori gestiscono
+presenze, programmi e valutazioni. Per E/G i singoli momenti possono essere
+marcati come giochi con classifica: i punti assegnati alle squadriglie
+producono la graduatoria del gioco e si sommano nella classifica generale
+della stagione scout selezionata, dal 1° ottobre al 30 settembre. Il torneo
+L/C applica lo stesso intervallo ai punteggi delle sestiglie: al cambio stagione
+si azzerano i conteggi, non i soci né le loro assegnazioni.
+
 > 📘 [Guida illustrata](area-riservata/assemblea/guida.html) (stesso stile della presentazione).
 
 ## Documentazione
@@ -106,6 +114,7 @@ restituisce 404; non viene creato un portfolio da questo repository.
 | Gestione PDF                 | `.../area-riservata/documenti.html`                            |
 | Gestione Canzoniere | `.../area-riservata/canzoniere.html` (amministratore e capi con branca di servizio) |
 | Libro soci                   | `.../area-riservata/soci.html` (amministratore e capi assegnati) |
+| Attività                     | `.../area-riservata/attivita.html` (presenze, programmi, valutazioni e classifiche) |
 | Documenti pubblici assemblea | `.../assemblea/` (nessun login)                                |
 | Archivio documenti           | `.../documenti/` (pubblico, ricerca per anno e testo)          |
 | PEG corrente                 | `.../peg/` (edizione attuale in `peg/edizioni/2026-2028.html`) |
@@ -180,9 +189,13 @@ il comando sul server di produzione.
 
 ### Altre anteprime
 
-Per collaudare backend NAS e monitor con database temporaneo, usare Node 24:
-`node tools/nas-dev.cjs`. Il comando stampa URL e password di solo test;
-nessun dato reale del NAS viene modificato. CPU/RAM host richiedono Linux/NAS.
+Per collaudare backend NAS e monitor con Node 24, usare `node tools/nas-dev.cjs`.
+Al primo avvio crea `.local/nas-dev/site.sqlite` con il dataset demo fittizio
+(82 soci, tre capi, attivita' e percorsi); lo riusa e conserva le modifiche
+anche dopo la chiusura. URL e password di test vengono stampati dal comando.
+Il database resta escluso da Git e non contiene dati reali del NAS. Per
+ricrearlo, arresta il server e rimuovi solo `.local/nas-dev`. CPU/RAM host
+richiedono Linux/NAS.
 Per confrontare le pagine dell'area riservata sui sette schermi, apri
 `<URL stampato>/design-system/area-riservata-responsive.html`: il selettore e i link
 nelle anteprime sincronizzano la navigazione. La pagina e' solo uno strumento
@@ -194,9 +207,9 @@ L/C, E/G o R/S e premi **Ricarica** nel confronto per applicare la sessione a
 tutti e sette gli schermi. La demo contiene un account per branca e solo dati
 inventati; al riavvio il database temporaneo viene ricreato.
 
-Per provare il backend in locale con database temporaneo usa
-`node tools/nas-dev.cjs`; per le viste dimostrative con dati fittizi usa
-`node tools/nas-demo.cjs`. Entrambi sono isolati dai dati del NAS.
+`node tools/nas-dev.cjs` avvia il backend locale con dataset demo persistente;
+`node tools/nas-demo.cjs` resta la demo temporanea che viene eliminata all'uscita.
+Entrambi sono isolati dai dati del NAS.
 
 ## Prestazioni e build statica
 

@@ -1,5 +1,6 @@
 .venv-calendar/
 dist/
+.local/
 __pycache__/
 *.pyc
 deploy/synology/tunnel-token.txt

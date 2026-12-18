@@ -401,10 +401,16 @@ function createActivities(db, people, audit) {
         const program = value.program ?? existing?.program ?? [];
         if (!Array.isArray(program) || program.length > 300) fail(400, "Programma non valido");
         const emptyList = list => list === undefined || Array.isArray(list) && list.length === 0;
+        const eligible = roster().filter(person => person.branch === branch);
         if (messa && !existing && (!emptyList(program) || !emptyList(value.tasks) ||
             !emptyList(value.materials) || !emptyList(value.shopping) ||
             value.feeCents !== undefined && value.feeCents !== 0 || value.tournament))
           fail(400, "Una Messa non prevede quote, programma, materiali o cose da fare");
+        const olympiadUnits = new Set([
+          ...eligible.map(person => person.unit),
+          ...(existing?.program || []).flatMap(moment =>
+            (moment.olympiad?.scores || []).map(score => score.unit)),
+        ].filter(Boolean));
         const schedule = program.map(item => {
           if (!object(item)) fail(400, "Momento del programma non valido");
           let day;
@@ -432,9 +438,26 @@ function createActivities(db, people, audit) {
                 unit: optionalText(material.unit, 32) };
             });
           }
+          let olympiad;
+          if (item.olympiad !== undefined) {
+            if (branch !== "E/G") fail(400, "Le classifiche delle Olimpiadi sono disponibili solo per E/G");
+            if (!object(item.olympiad) || !Array.isArray(item.olympiad.scores) || item.olympiad.scores.length > 200)
+              fail(400, "Classifica Olimpiadi non valida");
+            const seenUnits = new Set();
+            const scores = item.olympiad.scores.map(score => {
+              if (!object(score) || !olympiadUnits.has(score.unit) || seenUnits.has(score.unit))
+                fail(400, "Squadriglia non valida o duplicata nella classifica Olimpiadi");
+              if (!Number.isSafeInteger(score.points) || score.points < 0 || score.points > 1000000)
+                fail(400, "I punti Olimpiadi devono essere un intero tra 0 e 1000000");
+              seenUnits.add(score.unit);
+              return { unit: score.unit, points: score.points };
+            });
+            olympiad = { scores };
+          }
           return { date: day, time, title: text(item.title, 200),
             place: optionalText(item.place, 200), description: optionalText(item.description, 2000),
-            materials, materialNote: optionalText(item.materialNote, 1000) };
+            materials, materialNote: optionalText(item.materialNote, 1000),
+            ...(olympiad ? { olympiad } : {}) };
         }).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
         if (!Array.isArray(value.attendance) || value.attendance.length > 1000)
           fail(400, "Presenze non valide");
@@ -442,7 +465,6 @@ function createActivities(db, people, audit) {
         const feeCents = messa
           ? legacyMessa ? existing.feeCents || 0 : 0
           : amount(Object.hasOwn(value, "feeCents") ? value.feeCents : existing?.feeCents ?? 0);
-        const eligible = roster().filter(person => person.branch === branch);
         const seen = new Set();
         const attendance = value.attendance.map(item => {
           if (!object(item) || !["", "presente", "assente", "giustificato"].includes(item.status) || seen.has(item.personId))

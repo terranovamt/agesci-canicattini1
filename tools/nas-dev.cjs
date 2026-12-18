@@ -27,8 +27,18 @@ const mime = {
   ".woff2": "font/woff2",
 };
 
-async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", liturgyFetch } = {}) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "agesci-nas-dev-"));
+async function startNasDev({
+  basePath = "",
+  censusCodes = "",
+  filesDir = "",
+  liturgyFetch,
+  host = "127.0.0.1",
+  dataDir: requestedDataDir,
+} = {}) {
+  const removeDataDir = !requestedDataDir;
+  const dataDir = requestedDataDir
+    ? path.resolve(requestedDataDir)
+    : fs.mkdtempSync(path.join(os.tmpdir(), "agesci-nas-dev-"));
   let backend;
   const gateway = http.createServer(async (request, response) => {
     try {
@@ -152,9 +162,9 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", lit
       response.end();
     }
   });
-  gateway.listen(0, "127.0.0.1");
+  gateway.listen(0, host);
   await once(gateway, "listening");
-  const origin = `http://127.0.0.1:${gateway.address().port}`;
+  const origin = `http://${host}:${gateway.address().port}`;
   try {
     backend = await createNasServer({
       dataDir,
@@ -172,7 +182,7 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", lit
     await once(backend, "listening");
   } catch (error) {
     gateway.close();
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    if (removeDataDir) fs.rmSync(dataDir, { recursive: true, force: true });
     throw error;
   }
   return {
@@ -183,18 +193,40 @@ async function startNasDev({ basePath = "", censusCodes = "", filesDir = "", lit
       gateway.close();
       gateway.closeAllConnections();
       await once(backend, "close");
-      fs.rmSync(dataDir, { recursive: true, force: true });
+      if (removeDataDir) fs.rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }
 
 module.exports = { startNasDev };
-if (require.main === module)
-  startNasDev({ basePath: "/agesci-canicattini1", filesDir: process.env.NAS_FILES_DIR || "" })
+if (require.main === module) {
+  const { startNasDemo } = require("./nas-demo.cjs");
+  const dataDir = path.resolve(process.env.NAS_DEV_DATA_DIR || path.join(root, ".local", "nas-dev"));
+  const marker = path.join(dataDir, ".demo-seeded");
+  const database = path.join(dataDir, "site.sqlite");
+  const options = {
+    basePath: "/agesci-canicattini1",
+    censusCodes: "7654321,7654322,7654323",
+    dataDir,
+    filesDir: process.env.NAS_FILES_DIR || "",
+    host: process.env.NAS_DEV_HOST || "127.0.0.1",
+  };
+  const start = () => {
+    const databaseExists = fs.existsSync(database);
+    const isSeeded = fs.existsSync(marker);
+    if (databaseExists !== isSeeded)
+      throw new Error(
+        `Database locale incompleto o senza marker in ${dataDir}. Verifica e fai il backup prima di ripristinare la cartella.`,
+      );
+    return isSeeded ? startNasDev(options) : startNasDemo(options);
+  };
+  start()
     .then((app) => {
+      if (!fs.existsSync(marker)) fs.writeFileSync(marker, "Database demo inizializzato\n");
       console.log("Anteprima NAS locale: " + app.origin + "/agesci-canicattini1/");
-      console.log("Password di test (solo locale): " + app.password);
-      console.log("Database temporaneo; nessun servizio reale modificato.");
+      console.log("Password demo (solo locale): " + app.password);
+      console.log("Database demo persistente: " + dataDir);
+      console.log("82 soci fittizi, 3 capi, attivita, percorsi e contenuti demo. Nessun dato del NAS.");
       const stop = () => app.stop().then(() => process.exit(0));
       process.on("SIGINT", stop);
       process.on("SIGTERM", stop);
@@ -203,3 +235,4 @@ if (require.main === module)
       console.error(error.message);
       process.exitCode = 1;
     });
+}
