@@ -206,35 +206,6 @@ test("statistics page is guarded and renders tracking separately from the live r
     return elements.get(id);
   };
   get("statistics-data").hidden = true;
-  const rangeButtons = [7, 30, 90, 365].map((days) => ({
-    attributes: { "data-history-days": String(days) },
-    dataset: { historyDays: String(days) },
-    disabled: false,
-    setAttribute(name, value) {
-      this.attributes[name] = value;
-    },
-    getAttribute(name) {
-      return this.attributes[name];
-    },
-    addEventListener(_name, listener) {
-      this.listener = listener;
-    },
-  }));
-  const zoomButtons = ["in", "out"].map((direction) => ({
-    dataset: { historyZoom: direction },
-    disabled: false,
-    addEventListener(_name, listener) {
-      this.listener = listener;
-    },
-  }));
-  const shiftButtons = [-1, 1].map((direction) => ({
-    dataset: { historyShift: String(direction) },
-    disabled: false,
-    addEventListener(_name, listener) {
-      this.listener = listener;
-    },
-  }));
-  const historyControls = [...rangeButtons, ...zoomButtons, ...shiftButtons];
   const hourly = Array.from({ length: 60 }, (_, index) => ({
     sampledAt: Date.now() - (59 - index) * 60000,
     online: index === 59 ? 4 : 2,
@@ -245,17 +216,25 @@ test("statistics page is guarded and renders tracking separately from the live r
   let subscriber, resize;
   let historyWidth = 720;
   get("stats-history-chart").getBoundingClientRect = () => ({ width: historyWidth });
-  vm.runInNewContext(statistics, {
+  const auditNow = Date.now();
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/js/audit-model.js"), "utf8") + "\n" + statistics, {
     window: {
       ACCESSO: {
         verificata: () => true,
         request: async () => ({ entries: [{
+          action: "page.view", actorName: "Capo demo", effectiveName: "Capo demo",
+          target: "/area-riservata/", createdAt: auditNow - 2000, details: {},
+        }, {
           action: "activity.update",
           actorName: "Capo demo",
           effectiveName: "Capo demo",
-          target: "Attività",
-          createdAt: Date.now(),
-          details: { title: "Uscita sintetica", changedFields: ["date", "feeCents"] },
+          target: "events/7",
+          createdAt: auditNow,
+          details: { title: "Uscita sintetica", changedFields: ["date", "feeCents"],
+            changes: [{ field: "feeCents", before: "5.00 €", after: "8.00 €" }] },
+        }, {
+          action: "page.view", actorName: "Capo demo", effectiveName: "Capo demo",
+          target: "/area-riservata/statistiche.html", createdAt: auditNow - 1000, details: {},
         }] }),
       },
       LIVE: { nas: true },
@@ -273,11 +252,7 @@ test("statistics page is guarded and renders tracking separately from the live r
       getElementById: get,
       createElement: () => get(Symbol()),
       createElementNS: (_namespace, tagName) => Object.assign(get(Symbol()), { tagName }),
-      querySelectorAll: (selector) => selector === "[data-history-days]" ? rangeButtons
-        : selector === "[data-history-zoom]" ? zoomButtons
-          : selector === "[data-history-shift]" ? shiftButtons : [],
-      querySelector: (selector) => historyControls.find((button) =>
-        Object.entries(button.dataset).some(([key, value]) => `[data-${key.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase())}="${value}"]` === selector)),
+      querySelectorAll: () => [],
     },
     fetch: async () => ({
       ok: true,
@@ -329,9 +304,28 @@ test("statistics page is guarded and renders tracking separately from the live r
   assert.equal(get("stats-days").children[0].children.length, 5);
   assert.equal(get("stats-days").children[0].children[0].textContent, "06/11/2026");
   assert.equal(get("stats-days").children[0].children[1].textContent, "5");
-  assert.match(get("stats-audit-status").textContent, /1 operazioni degli ultimi 30 giorni/);
-  assert.match(get("stats-audit-list").children[0].children[0].children[0].children[1].textContent,
-    /Capo demo · Attività · «Uscita sintetica»/);
+  assert.match(get("stats-audit-status").textContent, /^3 operazioni degli ultimi 30 giorni/);
+  assert.equal(get("stats-audit-changes").textContent, "1");
+  assert.equal(get("stats-audit-people").textContent, "1");
+  assert.equal(get("stats-audit-top-area").textContent, "Attività");
+  const feedText = (row) => row.children[1].children[0].children.map((child) => child.textContent).join("");
+  const feed = get("stats-audit-list").children;
+  assert.equal(feed[0].textContent, "Oggi");
+  assert.equal(feedText(feed[1]), "Capo demo ha modificato Uscita sintetica");
+  assert.equal(feed[1].children[1].children[2].children[0].textContent, "1 modifica nel dettaglio");
+  assert.equal(feedText(feed[2]), "Capo demo ha aperto 2 pagine: Statistiche, Dashboard", "page views collapse");
+  const typeButton = (tone) => get("stats-audit-types").children.find((button) => button.dataset.tone === tone);
+  assert.equal(typeButton("view").children[2].textContent, "2");
+  typeButton("update").listeners.click();
+  assert.match(get("stats-audit-status").textContent, /^1 operazioni su 3 corrispondono ai filtri/);
+  assert.equal(get("stats-audit-list").children.length, 2);
+  assert.equal(get("stats-audit-clear").hidden, false);
+  get("stats-audit-clear").listeners.click();
+  get("stats-audit-views").listeners.change({ target: { checked: false } });
+  assert.equal(get("stats-audit-total").textContent, "1");
+  get("stats-audit-views").listeners.change({ target: { checked: true } });
+  get("stats-audit-by-person").children[0].listeners.click();
+  assert.equal(get("stats-audit-person").value, "Capo demo");
   assert.equal(get("stats-totals").textContent, "Dal 06/11/2026 · 5 visite al sito · 6 pagine viste.");
   assert.match(get("statistics-status").textContent, /^Dati attuali delle \d{2}:\d{2} \(ora italiana\)/);
   assert.equal(get("stats-distribution-title").textContent, "Home e Presentazione raccolgono il 71% delle pagine viste.");
@@ -416,17 +410,27 @@ test("statistics page is guarded and renders tracking separately from the live r
   });
   statisticsData.traffic.daily = controlRows;
   subscriber.render(statisticsData);
-  const newestWindow = get("stats-history-window").textContent;
-  assert.equal(shiftButtons[1].disabled, false);
-  shiftButtons[1].listener();
-  assert.notEqual(get("stats-history-window").textContent, newestWindow);
-  zoomButtons[0].listener();
-  assert.match(get("stats-history-description").textContent, /ultimi 7 giorni/);
-  assert.equal(rangeButtons[0].attributes["aria-pressed"], "true");
-  zoomButtons[1].listener();
-  assert.match(get("stats-history-description").textContent, /ultimi 30 giorni/);
-  shiftButtons[0].listener();
-  assert.equal(shiftButtons[0].disabled, true);
+  const historyWindow = () => get("stats-history-window").textContent;
+  const listeners = get("stats-history-chart").listeners;
+  const key = (value) => listeners.keydown({ key: value, target: {}, preventDefault() {} });
+  assert.match(historyWindow(), /^Dal 11\/10\/2026 al 09\/11\/2026 · 30 giorni$/);
+  listeners.wheel({ deltaX: 0, deltaY: -400, deltaMode: 0, clientX: historyWidth, preventDefault() {} });
+  assert.match(historyWindow(), /al 09\/11\/2026 · 16 giorni$/, "wheel zoom keeps the newest day under the pointer");
+  for (let index = 0; index < 10; index++) key("-");
+  assert.match(historyWindow(), /^Dal 01\/10\/2026 al 09\/11\/2026 · 40 giorni$/);
+  assert.equal(get("stats-history-thumb").style.width, "100%");
+  for (let index = 0; index < 20; index++) key("+");
+  assert.match(historyWindow(), /· 3 giorni · 15 giorni più recenti fuori vista$/, "keyboard zoom keeps the centre");
+  assert.ok(get("stats-history-chart").children.some((child) => child.attributes.class === "chart-value-label"),
+    "zooming in reveals the daily values");
+  listeners.pointerdown({ pointerId: 1, button: 0, clientX: 40, clientY: 50 });
+  listeners.pointermove({ pointerId: 1, clientX: 300, clientY: 50 });
+  listeners.pointerup({ pointerId: 1 });
+  assert.match(historyWindow(), /· 3 giorni · 17 giorni più recenti fuori vista$/, "dragging right shows older days");
+  key("ArrowRight");
+  assert.match(historyWindow(), /· 16 giorni più recenti fuori vista$/);
+  listeners.dblclick({ preventDefault() {} });
+  assert.match(historyWindow(), /^Dal 11\/10\/2026 al 09\/11\/2026 · 30 giorni$/);
   statisticsData.traffic.daily = originalDaily;
   subscriber.render(statisticsData);
   for (const [id, color, expectedY] of [["online", "online", 14], ["latency", "latency", 24.72], ["cpu", "cpu", 37.45], ["ram", "ram", 22.933333333333337]]) {
@@ -485,9 +489,6 @@ test("statistics page is guarded and renders tracking separately from the live r
   subscriber.render(statisticsData);
   assert.equal(get("stats-release-revision").textContent, "non comunicato dal server");
   assert.equal(get("stats-release-check").disabled, true);
-  rangeButtons[0].listener();
-  assert.equal(rangeButtons[0].attributes["aria-pressed"], "true");
-  assert.match(get("stats-history-description").textContent, /ultimi 7 giorni/);
   subscriber.error("Offline");
   assert.equal(get("statistics-data").dataset.state, "stale");
   assert.match(get("statistics-status").textContent, /^Offline\. .*non indica di per sé un guasto del NAS/);
@@ -625,7 +626,16 @@ test("statistics page adapts to six viewports keeping every section visible, rea
         window.LIVE = { nas: true, basePath: "" };
         window.NAS = { user: { admin: true } };
         window.NAS_METRICS = { watch: (options) => options.render(${JSON.stringify(data)}) };
-        window.fetch = () => Promise.reject(new Error("offline"));
+        window.ACCESSO.request = async () => ({ entries: ${JSON.stringify(Array.from({ length: 40 }, (_, index) => ({
+          action: ["page.view", "activity.update", "activity.create", "data.change", "content.change"][index % 5],
+          actorName: ["Mario Rossi", "Giulia Bianchi con un nome molto lungo", "Admin"][index % 3],
+          effectiveName: ["Mario Rossi", "Giulia Bianchi con un nome molto lungo", "Admin"][index % 3],
+          target: ["/area-riservata/attivita.html", "events/3", "paths/4", "/api/files/upload", "documents"][index % 5],
+          createdAt: now - index * 5 * 3600000,
+          details: { method: "POST", title: "Uscita di reparto " + index, changedFields: ["title"],
+            changes: [{ field: "title", before: "Uscita", after: "Uscita di reparto " + index }] },
+        })))} });
+        ${read("assets/js/audit-model.js")}
         ${read("assets/js/statistiche.js")}
       </script></body>`,
     );

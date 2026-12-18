@@ -54,7 +54,7 @@ function createAudit(database, people) {
         actor.name AS actor_name,effective.name AS effective_name
         FROM audit_log a JOIN people actor ON actor.id=a.actor_person_id
         JOIN people effective ON effective.id=a.effective_person_id
-        WHERE a.created_at>=? ORDER BY a.id DESC LIMIT 300`).all(Date.now() - RETENTION_MS).map(row => ({
+        WHERE a.created_at>=? ORDER BY a.id DESC LIMIT 1500`).all(Date.now() - RETENTION_MS).map(row => ({
           id: row.id, action: row.action, target: row.target, details: JSON.parse(row.details),
           createdAt: row.created_at, actorName: row.actor_name, effectiveName: row.effective_name,
         }));

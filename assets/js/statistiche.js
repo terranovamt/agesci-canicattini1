@@ -97,8 +97,11 @@
     { key: "views", name: "Pagine viste", color: "views", kind: "count", axis: "right" },
     { key: "people", name: "Persone uniche", color: "connections", kind: "count" },
   ];
-  let historyDays = 30;
-  let historyOffset = 0;
+  const DEFAULT_HISTORY_SPAN = 30;
+  const MIN_HISTORY_SPAN = 3;
+  // span = days shown, end = newest days skipped; both change freely with wheel, pinch, drag and keys.
+  let historyView = { span: DEFAULT_HISTORY_SPAN, end: 0 };
+  let historyPlot = null;
   let checkedRelease = "";
   let checkingRelease = false;
   let dailySignature = null;
@@ -155,6 +158,9 @@
       });
       empty.textContent = options.empty;
       target.append(empty);
+      // Long messages would be cut by narrow charts: fall back to a shorter wording that fits.
+      const measured = empty.getComputedTextLength?.() || options.empty.length * 7.5;
+      if (measured > width - 24 && options.emptyShort) empty.textContent = options.emptyShort;
       return null;
     }
     const kind = seriesList[0].kind;
@@ -196,7 +202,16 @@
         target.append(label);
       }
     }
-    const positions = [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])];
+    options.onLayout?.({ xStart, xEnd, width });
+    let positions = [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])];
+    if (options.xTicks === "auto" && rows.length > 2) {
+      const count = Math.max(2, Math.floor((xEnd - xStart) / 80) + 1);
+      const step = Math.max(1, Math.ceil((rows.length - 1) / (count - 1)));
+      positions = [];
+      for (let index = 0; index < rows.length - 1; index += step) positions.push(index);
+      if (positions.length > 1 && rows.length - 1 - positions.at(-1) < step * 0.85) positions.pop();
+      positions.push(rows.length - 1);
+    }
     let previous = "";
     for (const position of positions) {
       const text = options.xLabel(rows[position]);
@@ -211,6 +226,8 @@
       label.textContent = text;
       target.append(label);
     }
+    const showValues = Boolean(options.valueLabel) && rows.length <= 21 &&
+      (xEnd - xStart) / Math.max(1, rows.length - 1) >= 34;
     const summaries = [];
     for (const series of seriesList) {
       const seriesY = (value) => y(value, series.axis === "right" && rightScale ? rightScale : scale);
@@ -252,6 +269,13 @@
           tooltip.textContent = text;
           circle.append(tooltip);
           target.append(circle);
+          if (showValues && series.key === options.valueLabel) {
+            const value = chartElement("text", {
+              x: x(point.index), y: seriesY(point.value) - 9, "text-anchor": "middle", class: "chart-value-label",
+            });
+            value.textContent = format(point.value, series.kind);
+            target.append(value);
+          }
         }
       }
       const available = segments.flat();
@@ -289,12 +313,16 @@
     }
     return single;
   }
+  const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
+  const historySpan = (length = dailyHistory.length) =>
+    length ? clamp(historyView.span, Math.min(MIN_HISTORY_SPAN, length), length) : 0;
   function renderHistory(data) {
-    historyOffset = Math.min(historyOffset, Math.max(0, data.length - historyDays));
-    const selected = data.slice(historyOffset, historyOffset + historyDays).reverse();
+    const span = historySpan(data.length);
+    historyView.end = clamp(historyView.end, 0, Math.max(0, data.length - span));
+    const selected = data.slice(historyView.end, historyView.end + span).reverse();
     $("stats-history-description").textContent =
       "Persone uniche, visite e pagine viste sull’intero sito · " +
-      (historyDays === 365 ? "ultimi 12 mesi" : "ultimi " + historyDays + " giorni") +
+      (selected.length ? plural(selected.length, "giorno visualizzato", "giorni visualizzati") : "nessun giorno") +
       ", un valore al giorno (ora italiana). Asse sinistro: visite e persone uniche; asse destro: pagine viste (scala separata).";
     drawChart(chart, selected, historySeries, {
       width: 720,
@@ -303,24 +331,25 @@
       axes: { left: "Visite / persone uniche", right: "Pagine viste" },
       maxPoints: 31,
       interactive: true,
+      xTicks: "auto",
+      valueLabel: "visits",
+      onLayout: (layout) => (historyPlot = layout),
       title: "Andamento giornaliero: visite, pagine viste e persone uniche sull’intero sito",
       empty: lastSuccess !== null ? "Nessun dato giornaliero" : unavailable(),
       xLabel: (day) => isoDay(day?.day),
       pointLabel: (day) => isoDay(day?.day, true),
-      description: "Intervallo di " + historyDays + " giorni; i giorni non raccolti restano vuoti e non valgono zero.",
+      description: "Intervallo di " + selected.length + " giorni; i giorni non raccolti restano vuoti e non valgono zero.",
     });
     $("stats-history-note").textContent = selected.some((day) => day.people === null)
       ? "Il conteggio delle persone uniche parte dall’attivazione; i giorni precedenti sono indicati come non raccolti."
       : "Ogni browser conta una volta al giorno: più schede o pagine dello stesso browser non aumentano le persone uniche.";
     $("stats-history-window").textContent = selected.length
-      ? `Dal ${isoDay(selected[0].day, true)} al ${isoDay(selected.at(-1).day, true)} · ${selected.length} giorni`
+      ? `Dal ${isoDay(selected[0].day, true)} al ${isoDay(selected.at(-1).day, true)} · ${plural(selected.length, "giorno", "giorni")}` +
+        (historyView.end ? ` · ${plural(historyView.end, "giorno più recente", "giorni più recenti")} fuori vista` : "")
       : "Nessun giorno disponibile.";
-    document.querySelector('[data-history-shift="-1"]').disabled = historyOffset === 0;
-    document.querySelector('[data-history-shift="1"]').disabled = historyOffset + historyDays >= data.length;
-    const zoomRanges = [7, 30, 90, 365];
-    const zoomIndex = zoomRanges.indexOf(historyDays);
-    document.querySelector('[data-history-zoom="in"]').disabled = zoomIndex <= 0;
-    document.querySelector('[data-history-zoom="out"]').disabled = zoomIndex < 0 || zoomIndex >= zoomRanges.length - 1;
+    const thumb = $("stats-history-thumb");
+    thumb.style.left = data.length ? ((data.length - historyView.end - span) / data.length) * 100 + "%" : "0%";
+    thumb.style.width = data.length ? Math.max(2, (span / data.length) * 100) + "%" : "100%";
     const body = $("stats-days");
     body.replaceChildren();
     for (const day of selected.slice().reverse()) {
@@ -418,6 +447,7 @@
         maxPoints: 60,
         title: series.name + " nell’ultima ora",
         empty: data.length ? "Nessun campione in questa finestra" : unavailable(),
+        emptyShort: data.length ? "Nessun campione" : unavailable(),
         xLabel: (sample) => (Number.isFinite(sample?.sampledAt) ? time(sample.sampledAt) : ""),
         pointLabel: (sample) => (Number.isFinite(sample?.sampledAt) ? dateTime(sample.sampledAt) : "orario non disponibile"),
         description: "Un campione al minuto; i minuti senza campione restano vuoti e non valgono zero.",
@@ -498,66 +528,291 @@
       list.append(item);
     }
   }
-  async function loadAudit() {
-      const status = $("stats-audit-status");
-      const button = $("stats-audit-reload");
-      button.disabled = true;
-      status.textContent = "Caricamento delle operazioni…";
-      try {
-        const result = await window.ACCESSO.request("audit");
-        if (!Array.isArray(result.entries)) throw new Error("Risposta del registro non valida.");
-        const actionLabels = {
-          "page.view": "Ha aperto",
-          "activity.create": "Ha creato",
-          "activity.update": "Ha modificato",
-          "activity.delete": "Ha eliminato",
-          "content.change": "Ha aggiornato",
-          "data.change": "Ha eseguito",
-        };
-        const fieldLabels = {
-          title: "titolo", kind: "tipo", date: "data", endDate: "data finale", feeCents: "quota",
-          attendance: "presenze e quote", program: "programma", tasks: "cose da fare", materials: "materiali",
-          shopping: "lista della spesa", tournament: "valutazioni", steps: "tappe", closed: "stato",
-          branch: "branca", memberName: "socio",
-        };
-        const entries = result.entries.map(entry => {
-          const item = document.createElement("li");
-          const details = document.createElement("details");
-          const summary = document.createElement("summary");
-          const badge = document.createElement("span");
-          badge.className = "metrics-event-badge";
-          badge.textContent = actionLabels[entry.action] || entry.action;
-          const title = document.createElement("span");
-          title.className = "metrics-event-title";
-          const actor = entry.actorName === entry.effectiveName
-            ? entry.actorName : `${entry.actorName} (visualizza come ${entry.effectiveName})`;
-          const extraTitle = entry.details?.title ? ` · «${entry.details.title}»` : "";
-          title.textContent = `${actor} · ${entry.target}${extraTitle}`;
-          const timestamp = document.createElement("time");
-          timestamp.dateTime = new Date(entry.createdAt).toISOString();
-          timestamp.textContent = dateTime(entry.createdAt);
-          summary.append(badge, title, timestamp);
-          const description = document.createElement("p");
-          description.className = "metrics-event-detail";
-          const changedFields = entry.details?.changedFields;
-          description.textContent = Array.isArray(changedFields) && changedFields.length
-            ? "Campi modificati: " + changedFields.map(field => fieldLabels[field] || field).join(", ")
-            : entry.details?.operation ? "Operazione: " + entry.details.operation
-              : "Operazione completata.";
-          details.append(summary, description);
-          item.append(details);
-          return item;
-        });
-        $("stats-audit-list").replaceChildren(...entries);
-        status.textContent = entries.length
-          ? `${entries.length} operazioni degli ultimi 30 giorni · più recenti in alto.`
-          : "Nessuna operazione registrata negli ultimi 30 giorni.";
-      } catch (error) {
-        status.textContent = "Registro non disponibile: " + error.message;
-      } finally {
-        button.disabled = false;
-      }
+  const audit = window.AUDIT_MODEL;
+  const auditFilter = { query: "", person: "", area: "", day: "", types: [], hideViews: false };
+  const AUDIT_PAGE = 60;
+  const auditIcons = { create: "+", update: "✎", delete: "−", view: "◉" };
+  let auditItems = [];
+  let auditLimit = AUDIT_PAGE;
+  const node = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  };
+  const without = (key) => auditItems.filter((item) => audit.matches(item, { ...auditFilter, [key]: key === "types" ? [] : "" }));
+  function weekdayLabel(day) {
+    const today = audit.romeDay(Date.now());
+    if (day === today) return "Oggi";
+    if (day === audit.romeDay(Date.now() - 86400000)) return "Ieri";
+    const [year, month, number] = day.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, number, 12)).toLocaleDateString("it-IT", {
+      weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
+    });
   }
+  function stackedBar(counts, total, maximum) {
+    const track = node("div", "audit-stack");
+    track.style.width = Math.max(4, (total / Math.max(1, maximum)) * 100) + "%";
+    for (const type of audit.TYPE_ORDER) {
+      if (!counts[type]) continue;
+      const segment = node("span");
+      segment.dataset.tone = type;
+      segment.style.flexGrow = String(counts[type]);
+      segment.setAttribute("title", `${audit.TYPES[type].label}: ${counts[type]}`);
+      track.append(segment);
+    }
+    return track;
+  }
+  function countsText(counts) {
+    return audit.TYPE_ORDER.filter((type) => counts[type])
+      .map((type) => `${format(counts[type])} ${audit.TYPES[type].label.toLocaleLowerCase("it-IT")}`).join(" · ");
+  }
+  function renderGroups(id, groups, key) {
+    const maximum = Math.max(1, ...groups.map((group) => group.total));
+    const rows = groups.slice(0, 8).map((group) => {
+      const button = node("button", "audit-group");
+      button.type = "button";
+      const selected = auditFilter[key] === group.key;
+      button.setAttribute("aria-pressed", String(selected));
+      const heading = node("span", "audit-group-heading");
+      const name = node("strong", "", key === "area" ? audit.AREAS[group.key] || group.key : group.key);
+      heading.append(name, node("span", "audit-group-total", format(group.total)));
+      const meta = node("span", "audit-group-meta", countsText(group.counts));
+      button.append(heading, stackedBar(group.counts, group.total, maximum), meta);
+      if (key === "person" && group.areas.size) {
+        const chips = node("span", "audit-chips");
+        [...group.areas.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+          .forEach(([area, count]) => chips.append(node("span", "audit-chip", `${audit.AREAS[area]} ${count}`)));
+        button.append(chips);
+      }
+      button.addEventListener("click", () => {
+        auditFilter[key] = selected ? "" : group.key;
+        auditLimit = AUDIT_PAGE;
+        renderAudit();
+      });
+      return button;
+    });
+    $(id).replaceChildren(...(rows.length ? rows : [node("p", "metrics-status", "Nessuna operazione con questi filtri.")]));
+  }
+  function renderTimeline() {
+    const target = $("stats-audit-timeline");
+    const width = chartWidth(target, 720);
+    const height = 120;
+    const days = audit.timeline(without("day"), 30);
+    const maximum = Math.max(1, ...days.map((day) => day.total));
+    target.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    const elements = [];
+    const left = 4, right = width - 4, top = 8, bottom = height - 24;
+    const slot = (right - left) / days.length;
+    days.forEach((day, index) => {
+      const x = left + index * slot;
+      const barWidth = Math.max(2, slot * 0.72);
+      let y = bottom;
+      for (const type of audit.TYPE_ORDER.slice().reverse()) {
+        if (!day.counts[type]) continue;
+        const h = ((bottom - top) * day.counts[type]) / maximum;
+        y -= h;
+        elements.push(chartElement("rect", {
+          x: x + (slot - barWidth) / 2, y, width: barWidth, height: Math.max(1, h), rx: 2,
+          class: "audit-bar", "data-tone": type,
+        }));
+      }
+      const description = `${isoDay(day.day, true)}: ${plural(day.total, "operazione", "operazioni")}` +
+        (day.total ? " · " + countsText(day.counts) : "");
+      const hit = chartElement("rect", {
+        x, y: top, width: slot, height: bottom - top + 4, class: "audit-bar-hit", tabindex: 0, role: "button",
+        "aria-pressed": String(auditFilter.day === day.day), "aria-label": description,
+      });
+      if (auditFilter.day === day.day) hit.setAttribute("data-selected", "true");
+      const tooltip = chartElement("title");
+      tooltip.textContent = description;
+      hit.append(tooltip);
+      const toggle = () => {
+        auditFilter.day = auditFilter.day === day.day ? "" : day.day;
+        auditLimit = AUDIT_PAGE;
+        renderAudit();
+      };
+      hit.addEventListener("click", toggle);
+      hit.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        toggle();
+      });
+      elements.push(hit);
+    });
+    for (const index of [...new Set([0, Math.floor(days.length / 2), days.length - 1])]) {
+      const label = chartElement("text", {
+        x: left + index * slot + slot / 2, y: height - 6,
+        "text-anchor": index === 0 ? "start" : index === days.length - 1 ? "end" : "middle", class: "audit-axis",
+      });
+      if (index === 0) label.setAttribute("x", left);
+      if (index === days.length - 1) label.setAttribute("x", right);
+      label.textContent = isoDay(days[index].day);
+      elements.push(label);
+    }
+    target.replaceChildren(...elements);
+    $("stats-audit-day").textContent = auditFilter.day
+      ? `Solo ${weekdayLabel(auditFilter.day).toLocaleLowerCase("it-IT")} · clicca di nuovo la barra per tornare ai 30 giorni.`
+      : "Clicca una barra per vedere un solo giorno.";
+  }
+  function changeList(entry) {
+    const details = entry.details || {};
+    const changes = Array.isArray(details.changes) ? details.changes : [];
+    const fields = Array.isArray(details.changedFields) ? details.changedFields : [];
+    if (!changes.length && !fields.length) return null;
+    const box = node("details", "audit-changes");
+    box.append(node("summary", "", changes.length ? `${plural(changes.length, "modifica", "modifiche")} nel dettaglio` :
+      "Campi: " + fields.map((field) => audit.FIELDS[field] || field).join(", ")));
+    if (changes.length) {
+      const list = node("ul");
+      for (const change of changes) {
+        const item = node("li");
+        item.append(node("strong", "", (audit.FIELDS[change.field] || change.field) + ": "),
+          node("span", "audit-before", String(change.before ?? "—")), node("span", "audit-arrow", " → "),
+          node("span", "audit-after", String(change.after ?? "—")));
+        list.append(item);
+      }
+      if (details.truncated) list.append(node("li", "metrics-status", "Altre modifiche non mostrate."));
+      box.append(list);
+    }
+    return box;
+  }
+  function feedRow(row) {
+    const first = row.items[0];
+    const item = node("li", "audit-entry");
+    item.dataset.tone = row.type;
+    item.append(node("span", "audit-icon", auditIcons[row.type]));
+    const body = node("div", "audit-entry-body");
+    const line = node("p", "audit-entry-line");
+    const verb = audit.TYPES[row.type].verb.toLocaleLowerCase("it-IT");
+    const what = row.items.length > 1
+      ? `${row.items.length} pagine: ` + [...new Set(row.items.map((entry) => entry.subject))].slice(0, 5).join(", ")
+      : first.subject;
+    line.append(node("strong", "", first.actor), document.createTextNode?.(` ${verb} `) || node("span", "", ` ${verb} `),
+      node("span", "audit-subject", what));
+    const meta = node("p", "audit-entry-meta");
+    const area = node("span", "audit-chip", audit.AREAS[first.area]);
+    area.dataset.area = first.area;
+    const stamp = node("time", "", row.items.length > 1 ? `${time(row.items.at(-1).time)}–${time(first.time)}` : time(first.time));
+    stamp.dateTime = new Date(first.time).toISOString();
+    meta.append(area, stamp);
+    body.append(line, meta);
+    const changes = changeList(first.entry);
+    if (changes) body.append(changes);
+    item.append(body);
+    return item;
+  }
+  function renderAudit() {
+    const filtered = auditItems.filter((item) => audit.matches(item, auditFilter));
+    const summary = audit.summary(filtered);
+    $("stats-audit-total").textContent = format(summary.total);
+    $("stats-audit-changes").textContent = format(summary.changes);
+    $("stats-audit-people").textContent = format(summary.people);
+    $("stats-audit-top-area").textContent = summary.topArea ? audit.AREAS[summary.topArea.key] : "—";
+    const active = Boolean(auditFilter.query || auditFilter.person || auditFilter.area || auditFilter.day ||
+      auditFilter.types.length || auditFilter.hideViews);
+    $("stats-audit-status").textContent = !auditItems.length
+      ? "Nessuna operazione registrata negli ultimi 30 giorni."
+      : active
+        ? `${format(filtered.length)} operazioni su ${format(auditItems.length)} corrispondono ai filtri.`
+        : `${format(auditItems.length)} operazioni degli ultimi 30 giorni · più recenti in alto.`;
+    $("stats-audit-clear").hidden = !active;
+    $("stats-audit-person").value = auditFilter.person;
+    $("stats-audit-area").value = auditFilter.area;
+    const typeBase = without("types");
+    $("stats-audit-types").replaceChildren(...audit.TYPE_ORDER.map((type) => {
+      const button = node("button", "audit-type");
+      button.type = "button";
+      button.dataset.tone = type;
+      button.setAttribute("aria-pressed", String(auditFilter.types.includes(type)));
+      button.append(node("span", "audit-icon", auditIcons[type]), node("span", "", audit.TYPES[type].label),
+        node("strong", "", format(typeBase.filter((item) => item.type === type).length)));
+      button.addEventListener("click", () => {
+        auditFilter.types = auditFilter.types.includes(type)
+          ? auditFilter.types.filter((value) => value !== type) : [...auditFilter.types, type];
+        auditLimit = AUDIT_PAGE;
+        renderAudit();
+      });
+      return button;
+    }));
+    renderTimeline();
+    renderGroups("stats-audit-by-person", audit.countBy(without("person"), "person"), "person");
+    renderGroups("stats-audit-by-area", audit.countBy(without("area"), "area"), "area");
+    const rows = audit.feed(filtered);
+    const elements = [];
+    let day = "";
+    for (const row of rows.slice(0, auditLimit)) {
+      if (row.day !== day) {
+        day = row.day;
+        elements.push(node("li", "audit-day", weekdayLabel(day)));
+      }
+      elements.push(feedRow(row));
+    }
+    if (!elements.length && auditItems.length) elements.push(node("li", "audit-empty", "Nessuna operazione con questi filtri."));
+    $("stats-audit-list").replaceChildren(...elements);
+    $("stats-audit-more").hidden = rows.length <= auditLimit;
+  }
+  function fillSelect(id, values, label, labels = {}) {
+    const select = $(id);
+    const current = select.value || "";
+    const options = [Object.assign(node("option", "", label), { value: "" }),
+      ...values.map((value) => Object.assign(node("option", "", labels[value] || value), { value }))];
+    select.replaceChildren(...options);
+    select.value = values.includes(current) ? current : "";
+  }
+  async function loadAudit() {
+    const status = $("stats-audit-status");
+    const button = $("stats-audit-reload");
+    button.disabled = true;
+    status.textContent = "Caricamento delle operazioni…";
+    try {
+      if (!audit) throw new Error("modello del registro non caricato");
+      const result = await window.ACCESSO.request("audit");
+      if (!Array.isArray(result?.entries)) throw new Error("Risposta del registro non valida.");
+      auditItems = audit.normalize(result.entries).sort((a, b) => b.time - a.time);
+      const people = [...new Set(auditItems.map((item) => item.person))].sort((a, b) => a.localeCompare(b, "it"));
+      const areas = Object.keys(audit.AREAS).filter((key) => auditItems.some((item) => item.area === key));
+      fillSelect("stats-audit-person", people, "Tutte le persone");
+      fillSelect("stats-audit-area", areas, "Tutte le aree", audit.AREAS);
+      if (!people.includes(auditFilter.person)) auditFilter.person = "";
+      if (!areas.includes(auditFilter.area)) auditFilter.area = "";
+      auditLimit = AUDIT_PAGE;
+      renderAudit();
+    } catch (error) {
+      status.textContent = "Registro non disponibile: " + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  $("stats-audit-search").addEventListener("input", (event) => {
+    auditFilter.query = String(event.target?.value || "").trim();
+    auditLimit = AUDIT_PAGE;
+    renderAudit();
+  });
+  $("stats-audit-person").addEventListener("change", (event) => {
+    auditFilter.person = event.target?.value || "";
+    renderAudit();
+  });
+  $("stats-audit-area").addEventListener("change", (event) => {
+    auditFilter.area = event.target?.value || "";
+    renderAudit();
+  });
+  $("stats-audit-views").addEventListener("change", (event) => {
+    auditFilter.hideViews = !event.target?.checked;
+    renderAudit();
+  });
+  $("stats-audit-more").addEventListener("click", () => {
+    auditLimit += AUDIT_PAGE;
+    renderAudit();
+  });
+  $("stats-audit-clear").addEventListener("click", () => {
+    Object.assign(auditFilter, { query: "", person: "", area: "", day: "", types: [], hideViews: false });
+    $("stats-audit-search").value = "";
+    $("stats-audit-person").value = "";
+    $("stats-audit-area").value = "";
+    $("stats-audit-views").checked = true;
+    renderAudit();
+  });
   function setReleaseCheck(enabled, reason) {
     const button = $("stats-release-check");
     const note = $("stats-release-check-reason");
@@ -641,38 +896,120 @@
   $("stats-release-check").addEventListener("click", () => {
     if (checkedRelease) checkRelease(checkedRelease);
   });
-  document.querySelectorAll("[data-history-days]").forEach((button) => {
-    button.addEventListener("click", () => {
-      historyDays = Number(button.getAttribute("data-history-days"));
-      historyOffset = 0;
-      document.querySelectorAll("[data-history-days]").forEach((item) => {
-        item.setAttribute("aria-pressed", String(item === button));
-      });
+  let historyFrame = false;
+  function scheduleHistory() {
+    if (historyFrame) return;
+    historyFrame = true;
+    const run = () => {
+      historyFrame = false;
       renderHistory(dailyHistory);
-    });
+    };
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(run);
+    else run();
+  }
+  function setHistoryWindow(span, start) {
+    const length = dailyHistory.length;
+    if (!length) return;
+    const nextSpan = clamp(Math.round(span), Math.min(MIN_HISTORY_SPAN, length), length);
+    const nextStart = clamp(Math.round(start), 0, length - nextSpan);
+    const end = length - nextSpan - nextStart;
+    if (nextSpan === historySpan() && end === historyView.end && historyView.span <= length) return;
+    historyView = { span: nextSpan, end };
+    scheduleHistory();
+  }
+  const historyStart = () => dailyHistory.length - historyView.end - historySpan();
+  // Keeps the day under the pointer (fraction of the plot width) still while the window grows or shrinks.
+  function zoomHistory(factor, fraction = 0.5, from = { span: historySpan(), start: historyStart() }) {
+    const length = dailyHistory.length;
+    if (length < 2) return;
+    let next = clamp(Math.round(from.span * factor), Math.min(MIN_HISTORY_SPAN, length), length);
+    if (next === from.span && factor !== 1) next = clamp(from.span + (factor > 1 ? 1 : -1), Math.min(MIN_HISTORY_SPAN, length), length);
+    const anchor = from.start + fraction * (from.span - 1);
+    setHistoryWindow(next, anchor - fraction * (next - 1));
+  }
+  const panHistory = (days) => setHistoryWindow(historySpan(), historyStart() + days);
+  const resetHistory = () => {
+    historyView = { span: DEFAULT_HISTORY_SPAN, end: 0 };
+    scheduleHistory();
+  };
+  const pointWidth = (span = historySpan()) =>
+    historyPlot ? (historyPlot.xEnd - historyPlot.xStart) / Math.max(1, span - 1) : 0;
+  function plotFraction(clientX) {
+    const box = chart.getBoundingClientRect?.();
+    if (!historyPlot || !box?.width) return 0.5;
+    const x = ((clientX - (box.left || 0)) * historyPlot.width) / box.width;
+    return clamp((x - historyPlot.xStart) / Math.max(1, historyPlot.xEnd - historyPlot.xStart), 0, 1);
+  }
+  let wheelPan = 0;
+  chart.addEventListener("wheel", (event) => {
+    if (!dailyHistory.length) return;
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+      wheelPan += (event.deltaX * unit) / Math.max(4, pointWidth());
+      const days = Math.trunc(wheelPan);
+      wheelPan -= days;
+      if (days) panHistory(days);
+      return;
+    }
+    zoomHistory(Math.exp(event.deltaY * unit * (event.ctrlKey ? 0.01 : 0.0015)), plotFraction(event.clientX));
+  }, { passive: false });
+  const pointers = new Map();
+  let gesture = null;
+  let suppressClick = false;
+  function beginGesture() {
+    const points = [...pointers.values()];
+    if (!points.length) return (gesture = null);
+    const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+    gesture = {
+      x, span: historySpan(), start: historyStart(), fraction: plotFraction(x), moved: gesture?.moved || false,
+      distance: points.length > 1 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0,
+    };
+  }
+  chart.addEventListener("pointerdown", (event) => {
+    if (event.button > 0 || !dailyHistory.length) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    beginGesture();
   });
-  document.querySelectorAll("[data-history-zoom]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const ranges = [7, 30, 90, 365];
-      const index = ranges.indexOf(historyDays);
-      const next = index + (button.dataset.historyZoom === "in" ? -1 : 1);
-      if (next < 0 || next >= ranges.length) return;
-      historyDays = ranges[next];
-      document.querySelectorAll("[data-history-days]").forEach(item =>
-        item.setAttribute("aria-pressed", String(Number(item.dataset.historyDays) === historyDays)));
-      renderHistory(dailyHistory);
-    });
+  chart.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId) || !gesture) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const points = [...pointers.values()];
+    const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+    if (points.length > 1 && gesture.distance > 10) {
+      const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      gesture.moved = true;
+      const length = dailyHistory.length;
+      const next = clamp(Math.round((gesture.span * gesture.distance) / Math.max(1, distance)), Math.min(MIN_HISTORY_SPAN, length), length);
+      const anchor = gesture.start + gesture.fraction * (gesture.span - 1);
+      setHistoryWindow(next, anchor - plotFraction(x) * (next - 1));
+      return;
+    }
+    const dx = x - gesture.x;
+    if (!gesture.moved && Math.abs(dx) < 5) return;
+    if (!gesture.moved) chart.setPointerCapture?.(event.pointerId);
+    gesture.moved = true;
+    chart.dataset.dragging = "true";
+    setHistoryWindow(gesture.span, gesture.start - dx / Math.max(4, pointWidth(gesture.span)));
   });
-  document.querySelectorAll("[data-history-shift]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const direction = Number(button.dataset.historyShift);
-      historyOffset = direction < 0
-        ? Math.max(0, historyOffset - historyDays)
-        : Math.min(Math.max(0, dailyHistory.length - historyDays), historyOffset + historyDays);
-      renderHistory(dailyHistory);
-    });
+  const endPointer = (event) => {
+    if (!pointers.delete(event.pointerId)) return;
+    if (gesture?.moved) suppressClick = true;
+    delete chart.dataset.dragging;
+    if (pointers.size) beginGesture();
+    else gesture = null;
+  };
+  chart.addEventListener("pointerup", endPointer);
+  chart.addEventListener("pointercancel", endPointer);
+  chart.addEventListener("dblclick", (event) => {
+    event.preventDefault?.();
+    resetHistory();
   });
-  chart.addEventListener("click", event => {
+  chart.addEventListener("click", (event) => {
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
     const point = event.target.closest?.(".chart-point[data-day]");
     if (!point || !chart.contains(point)) return;
     const day = dailyHistory.find(item => item.day === point.dataset.day);
@@ -680,22 +1017,48 @@
     $("stats-history-point").textContent = `${isoDay(day.day, true)} · ` +
       historySeries.map(series => `${series.name}: ${format(day[series.key])}`).join(" · ");
   });
-  chart.addEventListener("keydown", event => {
+  chart.addEventListener("keydown", (event) => {
+    const step = Math.max(1, Math.round(historySpan() / 10));
+    const actions = {
+      "+": () => zoomHistory(0.8), "=": () => zoomHistory(0.8), "-": () => zoomHistory(1.25), "_": () => zoomHistory(1.25),
+      ArrowLeft: () => panHistory(-step), ArrowRight: () => panHistory(step), "0": resetHistory, Home: resetHistory,
+    };
+    if (actions[event.key]) {
+      event.preventDefault();
+      return actions[event.key]();
+    }
     if (!["Enter", " "].includes(event.key) || !event.target.matches?.(".chart-point[data-day]")) return;
     event.preventDefault();
     event.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
+  const navigator = $("stats-history-navigator");
+  let navigating = false;
+  const navigateTo = (event) => {
+    const box = navigator.getBoundingClientRect?.();
+    if (!box?.width || !dailyHistory.length) return;
+    const span = historySpan();
+    setHistoryWindow(span, ((event.clientX - (box.left || 0)) / box.width) * dailyHistory.length - span / 2);
+  };
+  navigator.addEventListener("pointerdown", (event) => {
+    navigating = true;
+    navigator.setPointerCapture?.(event.pointerId);
+    navigateTo(event);
+  });
+  navigator.addEventListener("pointermove", (event) => navigating && navigateTo(event));
+  navigator.addEventListener("pointerup", () => (navigating = false));
+  navigator.addEventListener("pointercancel", () => (navigating = false));
   $("stats-audit-reload").addEventListener("click", loadAudit);
   $("statistics-data").hidden = false;
   loadAudit();
   let layoutKey = "";
   const relayout = () => {
-    const key = [chart, ...performanceSeries.map((series) => $("stats-hour-" + series.id))]
+    const key = [chart, $("stats-audit-timeline"), ...performanceSeries.map((series) => $("stats-hour-" + series.id))]
       .map((target) => chartWidth(target, 0))
       .join(",");
     if (key === layoutKey) return;
     layoutKey = key;
     renderHistory(dailyHistory);
+    if (auditItems.length) renderTimeline();
     performanceSignature = null;
     renderPerformance(performanceHistory);
   };
