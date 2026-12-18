@@ -449,7 +449,7 @@ test("dashboard presents one operational layout without tabs or duplicate docume
   const html = fs.readFileSync(path.join(__dirname, "../area-riservata/index.html"), "utf8");
   const dashboard = fs.readFileSync(path.join(__dirname, "../assets/js/area-dashboard.js"), "utf8");
   assert.doesNotMatch(html, /data-section-(?:nav|target|panel)|section-nav\.(?:css|js)/);
-  assert.match(dashboard, /\["Prede e specialità", "attivita\.html#paths-panel"\]/);
+  assert.match(dashboard, /\["Prede e specialità", "attivita\.html#paths-panel", "map"\]/);
   assert.match(html, /class="dashboard-layout" id="dashboard-layout"/);
   assert.match(html, /id="dashboard-messa-tool"[\s\S]*href="\.\.\/messa">Apri la guida della Messa/);
   assert.match(html, /id="dashboard-shortcuts-heading"[^>]*>Accesso rapido/);
@@ -757,7 +757,6 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       document.getElementById("riservata").hidden = true;
       document.getElementById("esci").hidden = true;
       document.getElementById("login").hidden = false;
-      document.getElementById("login-form").hidden = true;
       document.getElementById("nas-login-form").hidden = false;
       const login = [];
       for (const [name, password, confirmation] of [
@@ -803,7 +802,7 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       assert.equal(browser.status, 0, browser.stderr);
       const result = browser.stdout.match(/<pre id="layout-result">([^<]+)<\/pre>/)?.[1];
       assert.ok(result, browser.stdout.slice(-2000));
-      const measured = JSON.parse(result);
+      const measured = JSON.parse(result.replace(/&amp;/g, "&"));
       assert.equal(measured.width, width);
       assert.equal(measured.height, height);
       assert.equal(measured.feedbackDistinct, true, "pending feedback is not styled as an error");
@@ -832,7 +831,8 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       assert.equal(tools.censusFits, true);
       assert.equal(tools.branchesOneRow, true);
       assert.equal(tools.mainColumns, tools.availableWidth >= 800 ? 2 : 1);
-      assert.deepEqual(tools.assemblyLinks, ["assemblea/setup.html", "assemblea/regia.html", "assemblea/guida.html"]);
+      assert.deepEqual(tools.assemblyLinks, ["assemblea/setup.html", "assemblea/regia.html", "assemblea/guida.html",
+        "../attesa.html?tema=giorno&anteprima", "../attesa.html?tema=notte&anteprima"]);
       for (const login of measured.login) assert.equal(login.cardWidth, Math.min(login.availableWidth - 32, 580));
       t.diagnostic(`${width}x${height}: dashboard ${tools.contentWidth}px; login ${measured.login[0].cardWidth}px; ` +
         `main columns ${tools.mainColumns}; all tools visible`);
