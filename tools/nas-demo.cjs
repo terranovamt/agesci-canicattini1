@@ -2,10 +2,13 @@
 
 const { startNasDev } = require("./nas-dev.cjs");
 
-async function startNasDemo() {
+async function startNasDemo({ dataDir, host = "127.0.0.1", filesDir = "" } = {}) {
   const app = await startNasDev({
     basePath: "/agesci-canicattini1",
     censusCodes: "7654321,7654322,7654323",
+    dataDir,
+    host,
+    filesDir,
   });
   let cookie = "";
   const request = async (route, method = "GET", data) => {

@@ -31,8 +31,9 @@ procedura.
   rotta `/manage` include le scalette in bozza; il catalogo pubblico mostra
   soltanto quelle pubblicate.
 - **Sviluppo locale:** `tools/nas-dev.cjs` avvia il gateway e il backend con
-  database di test temporaneo; `tools/nas-demo.cjs` aggiunge dati fittizi e
-  account demo. `tools/build-site.cjs`
+  un database demo persistente in `.local/nas-dev`, inizializzato al primo
+  avvio con soci, capi, attivita' e percorsi fittizi; `tools/nas-demo.cjs`
+  resta temporaneo. `tools/build-site.cjs`
   copia gli ingressi pubblicabili in `dist/` e aggiunge hash agli asset CSS/JS
   locali.
 - **Deploy:** `server/Dockerfile` definisce il backend Node 24; il
@@ -48,7 +49,7 @@ script `npm` per build o test: i comandi sono diretti e non richiedono un
 passo di installazione delle dipendenze Node.
 
 ```sh
-# Backend NAS locale, con password e dati temporanei stampati dal comando
+# Backend NAS locale, con dataset demo persistente e password stampata
 node tools/nas-dev.cjs
 
 # Build statica in dist/

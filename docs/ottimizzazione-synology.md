@@ -916,17 +916,20 @@ Ruotare immediatamente secret esposti e riavviare i servizi interessati.
 
 ## Verifiche locali
 
-Per provare le vere API e il monitor senza Docker, con un database temporaneo:
+Per provare le vere API e il monitor senza Docker, con dati demo fittizi
+persistenti in `.local/nas-dev`:
 
 ```sh
 node tools/nas-dev.cjs
 ```
 
-Il comando stampa un URL casuale su `127.0.0.1` e una password di solo test.
+Al primo avvio il comando crea un dataset completo di test; ai successivi
+riutilizza lo stesso database. Stampa un URL casuale su `127.0.0.1` e una
+password di solo test.
 Aprire l'URL seguito da `/area-riservata/assemblea/regia.html`. Nessun dato del
-NAS viene modificato; il database temporaneo viene rimosso all'arresto normale.
-Se il processo viene terminato forzatamente, possono restare file temporanei.
-Non pubblicare questo server locale o usare la sua password sul NAS.
+NAS viene modificato. Le modifiche locali persistono; per ricreare il dataset,
+arrestare il server e rimuovere `.local/nas-dev`. Non pubblicare questo server
+locale o usare la sua password sul NAS.
 In Windows CPU/RAM dell'intero NAS restano non disponibili: serve il collaudo
 dei mount Linux reali. La preview tradizionale resta una simulazione separata.
 

@@ -311,6 +311,11 @@ test("branch activities persist dates, attendance and tasks; scoped paths enforc
             values: { sestiglia: unit } }, 201);
           members.push(result.member);
         }
+        for (const [index, unit] of ["Aquile", "Lupi", "Leoni"].entries()) {
+          await r("members", "POST", { code: "5910" + String(index).padStart(2, "0"), branch: "E/G",
+            profile: { givenName: "Ragazzo " + unit, surname: "Olimpiadi" },
+            values: { squadriglia: unit } }, 201);
+        }
         let data = await r("activities");
         const roster = data.members.filter(person => person.branch === "L/C");
         assert.equal(roster.filter(person => person.unit === "Bianchi").length, 7);
@@ -367,6 +372,46 @@ test("branch activities persist dates, attendance and tasks; scoped paths enforc
         });
         assert.equal(Object.hasOwn(derivedProgram.program[0], "endTime"), false,
           "moment end times are ignored and derived from the next start");
+        const olympiadEvent = await r("activities/events", "POST", {
+          branch: "E/G", kind: "uscita", title: "Giochi delle Olimpiadi", date: "2027-01-02",
+          endDate: "2027-01-05", attendance: [], tasks: [], program: [
+            { date: "2027-01-02", time: "12:00", title: "Staffetta", olympiad: { scores: [
+              { unit: "Aquile", points: 10 }, { unit: "Lupi", points: 4 }, { unit: "Leoni", points: 0 },
+            ] } },
+            { date: "2027-01-03", time: "12:00", title: "Percorso", olympiad: { scores: [
+              { unit: "Aquile", points: 0 }, { unit: "Lupi", points: 4 }, { unit: "Leoni", points: 10 },
+            ] } },
+          ],
+        });
+        assert.deepEqual(olympiadEvent.program.map(moment => moment.olympiad.scores.map(score => score.points)),
+          [[10, 4, 0], [0, 4, 10]], "E/G game rankings preserve all points, including zero");
+        const savedOlympiadEvent = await r("activities/events/" + olympiadEvent.id, "PATCH", {
+          ...olympiadEvent, title: "Giochi delle Olimpiadi aggiornati",
+        });
+        assert.deepEqual(savedOlympiadEvent.program[0].olympiad, olympiadEvent.program[0].olympiad);
+        for (const [branch, kind] of [["L/C", "caccia"], ["R/S", "route"]])
+          await r("activities/events", "POST", {
+            branch, kind, title: "Classifica non consentita", date: "2027-01-02",
+            attendance: [], tasks: [], program: [
+              { date: "2027-01-02", title: "Gioco", olympiad: { scores: [] } },
+            ],
+          }, 400);
+        await r("activities/events", "POST", {
+          branch: "E/G", kind: "uscita", title: "Punteggio frazionario", date: "2027-01-02",
+          attendance: [], tasks: [], program: [
+            { date: "2027-01-02", title: "Gioco", olympiad: { scores: [
+              { unit: "Aquile", points: 1.5 }, { unit: "Lupi", points: 0 },
+            ] } },
+          ],
+        }, 400);
+        await r("activities/events", "POST", {
+          branch: "E/G", kind: "uscita", title: "Squadriglia duplicata", date: "2027-01-02",
+          attendance: [], tasks: [], program: [
+            { date: "2027-01-02", title: "Gioco", olympiad: { scores: [
+              { unit: "Aquile", points: 1 }, { unit: "Aquile", points: 0 },
+            ] } },
+          ],
+        }, 400);
         await r("activities/events", "POST", {
           branch: "E/G", kind: "uscita", title: "Torneo non consentito", date: "2027-01-02",
           attendance: [], tasks: [], tournament: { members: [], presentations: [] },

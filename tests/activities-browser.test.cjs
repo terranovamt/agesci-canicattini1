@@ -6,6 +6,7 @@ const { test } = require("node:test");
 const { startNasDev } = require("../tools/nas-dev.cjs");
 const { startNasDemo } = require("../tools/nas-demo.cjs");
 const activitiesModel = require("../assets/js/activities-model.js");
+const tournamentModel = require("../assets/js/tournament-model.js");
 
 const chrome = require("./helpers/chrome.cjs");
 const browser = require("./helpers/browser.cjs");
@@ -736,6 +737,152 @@ test("R/S activity view hides the redundant section navigation",
         branch: "R/S", navHidden: true, pathsHidden: true, tournamentHidden: true,
         eventsVisible: true, bottomPadding: "0px",
       });
+    } finally {
+      if (page) await page.stop();
+      await app.stop();
+      await fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+test("E/G activities show game rankings and cumulative Olympics only for that branch",
+  { skip: !chrome, timeout: 60000 }, async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "agesci-eg-olympiads-"));
+    const app = await startNasDemo();
+    const currentYear = String(tournamentModel.scoutingSeasonStartYear(activitiesModel.clock().date));
+    const previousYear = String(Number(currentYear) - 1);
+    const currentDate = currentYear + "-10-02";
+    const previousDate = previousYear + "-10-02";
+    let page;
+    try {
+      page = await browser(directory);
+      const base = app.origin + "/agesci-canicattini1/area-riservata/";
+      const wait = async expression => {
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await page.evaluate(expression)) return;
+          await delay(25);
+        }
+        throw new Error("Timed out waiting for: " + expression);
+      };
+      const go = async route => {
+        await page.send("Page.navigate", { url: base + route });
+        await wait("document.readyState === 'complete' && !!window.ACCESSO");
+      };
+      await go("");
+      await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '23816938')`);
+      await go("attivita.html");
+      await wait("!document.getElementById('activities-app').hidden");
+      const fixture = await page.evaluate(`(async () => {
+        const data = await ACCESSO.request('activities');
+        const units = [...new Set(data.members.filter(person => person.branch === 'E/G')
+          .map(person => person.unit).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'it')).slice(0, 3);
+        if (units.length < 3) throw new Error('The E/G demo needs at least three assigned squadriglie');
+        const program = [
+          {date:${JSON.stringify(currentDate)}, time:'10:00', title:'Staffetta test', olympiad:{scores:[
+            {unit:units[0], points:10}, {unit:units[1], points:5}, {unit:units[2], points:0}
+          ]}},
+          {date:${JSON.stringify(currentDate)}, time:'11:00', title:'Percorso test', olympiad:{scores:[
+            {unit:units[0], points:0}, {unit:units[1], points:5}, {unit:units[2], points:10}
+          ]}}
+        ];
+        await ACCESSO.request('activities/events', 'POST', {
+          branch:'E/G', kind:'uscita', title:'Olimpiadi browser test', date:${JSON.stringify(currentDate)},
+          attendance:[], tasks:[], program
+        });
+        await ACCESSO.request('activities/events', 'POST', {
+          branch:'E/G', kind:'uscita', title:'Olimpiadi anno precedente', date:${JSON.stringify(previousDate)},
+          attendance:[], tasks:[], program:[{date:${JSON.stringify(previousDate)}, time:'10:00',
+            title:'Gioco anno precedente', olympiad:{scores:[
+              {unit:units[0], points:20}, {unit:units[1], points:10}, {unit:units[2], points:0}
+            ]}}]
+        });
+        return {units, currentYear:${JSON.stringify(currentYear)}, previousYear:${JSON.stringify(previousYear)}};
+      })()`);
+      await go("attivita.html");
+      await wait("!document.getElementById('activities-app').hidden");
+      await page.evaluate(`{
+        const branch = document.getElementById('activities-branch');
+        branch.value = 'E/G';
+        branch.dispatchEvent(new Event('change', {bubbles:true}));
+        document.getElementById('tournament-tab').click();
+      }`);
+      await wait("document.querySelectorAll('#tournament-events .olympiad-game').length === 2");
+      assert.equal(await page.evaluate("document.getElementById('tournament-season').value"), fixture.currentYear);
+      assert.equal(await page.evaluate("document.querySelector('#tournament-season option:checked').textContent"),
+        `${fixture.currentYear}/${String(Number(fixture.currentYear) + 1).slice(-2)}`);
+      assert.equal(await page.evaluate("document.querySelector('#tournament-tab span').textContent"), "Olimpiadi");
+      assert.equal(await page.evaluate("document.querySelector('#tournament-panel .members-heading h2').textContent"), "Olimpiadi E/G");
+      const rankings = await page.evaluate(`(() => ({
+        overall: [...document.querySelectorAll('#tournament-rankings .olympiad-ranking-entry')]
+          .filter(row => ${JSON.stringify(fixture.units)}.includes(row.dataset.unit))
+          .map(row => [row.dataset.unit, row.dataset.rank, row.querySelector('.olympiad-points').textContent.trim()])
+          .sort((a, b) => a[0].localeCompare(b[0], 'it')),
+        games: [...document.querySelectorAll('#tournament-events .olympiad-game')].map(card => ({
+          title: card.querySelector('h4').textContent,
+          entries: [...card.querySelectorAll('.olympiad-game-entry')].map(row =>
+            [row.dataset.unit, row.dataset.rank, row.querySelector('.olympiad-points').textContent.trim()])
+        }))
+      }))()`);
+      assert.deepEqual(rankings.overall, fixture.units.map(unit => [unit, "1", "10 pt"]));
+      const staffetta = rankings.games.find(game => game.title === "Staffetta test");
+      const percorso = rankings.games.find(game => game.title === "Percorso test");
+      assert.deepEqual(staffetta.entries.map(row => row.slice(0, 2)), [
+        [fixture.units[0], "1"], [fixture.units[1], "2"], [fixture.units[2], "3"],
+      ]);
+      assert.deepEqual(percorso.entries.map(row => row.slice(0, 2)), [
+        [fixture.units[2], "1"], [fixture.units[1], "2"], [fixture.units[0], "3"],
+      ]);
+      await page.evaluate(`{
+        const year = document.getElementById('tournament-season');
+        year.value = ${JSON.stringify(previousYear)};
+        year.dispatchEvent(new Event('change', {bubbles:true}));
+      }`);
+      await wait("document.querySelectorAll('#tournament-events .olympiad-game').length === 1");
+      assert.equal(await page.evaluate("document.querySelector('#tournament-events .olympiad-game h4').textContent"),
+        "Gioco anno precedente");
+      assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('#tournament-rankings .olympiad-ranking-entry')]
+        .filter(row => ${JSON.stringify(fixture.units)}.includes(row.dataset.unit))
+        .map(row => [row.dataset.unit, row.querySelector('.olympiad-points').textContent.trim()])
+        .sort((a, b) => a[0].localeCompare(b[0], 'it'))`), fixture.units.map((unit, index) =>
+        [unit, [20, 10, 0][index] + " pt"]));
+      await page.evaluate("document.querySelector('[data-section-target=events-panel]').click()");
+      await page.evaluate("document.getElementById('new-event').click()");
+      await wait("document.getElementById('event-dialog').open");
+      await page.evaluate(`document.querySelector('#event-program .activity-program-day .activity-program-day-add').click()`);
+      await wait("document.querySelector('#event-program [data-olympiad-toggle]')");
+      const toggleState = await page.evaluate(`(() => {
+        const toggle = document.querySelector('#event-program [data-olympiad-toggle]');
+        const panel = toggle.closest('fieldset');
+        const scores = panel.querySelector('.program-olympiad-scores');
+        const toggleVisible = toggle.checkVisibility();
+        const scoresHiddenInitially = scores.hidden;
+        toggle.click();
+        return {
+          availableSquadriglie: panel.querySelectorAll('[data-olympiad-unit]').length,
+          toggleVisible,
+          scoresHiddenInitially,
+          scoresVisibleAfterEnable: !scores.hidden,
+        };
+      })()`);
+      assert.equal(toggleState.toggleVisible, true);
+      assert.equal(toggleState.scoresHiddenInitially, true);
+      assert.equal(toggleState.scoresVisibleAfterEnable, true);
+      assert.equal(toggleState.availableSquadriglie >= 3, true);
+      await go("attivita.html");
+      await page.evaluate(`{
+        const branch = document.getElementById('activities-branch');
+        branch.value = 'L/C';
+        branch.dispatchEvent(new Event('change', {bubbles:true}));
+        document.getElementById('new-event').click();
+      }`);
+      assert.equal(await page.evaluate("document.getElementById('tournament-season-filter').hidden"), false,
+        "the scouting-season selector also applies to L/C");
+      assert.equal(await page.evaluate("document.getElementById('tournament-season').value"), fixture.currentYear);
+      assert.equal(await page.evaluate("document.querySelector('#tournament-tab span').textContent"), "Torneo sestiglie");
+      await wait("document.getElementById('event-dialog').open");
+      await page.evaluate(`document.querySelector('#event-program .activity-program-day .activity-program-day-add').click()`);
+      assert.equal(await page.evaluate("document.querySelector('#event-program [data-olympiad-toggle]')"), null,
+        "L/C program moments do not expose E/G Olympics controls");
+      assert.deepEqual(page.errors, []);
     } finally {
       if (page) await page.stop();
       await app.stop();
@@ -2616,9 +2763,22 @@ test("login autofill, education dates, activities and progression work on four s
             unitChevronJustify:getComputedStyle(document.querySelector('#tournament-mobile .tournament-mobile-unit-heading'), '::after').justifySelf,
             unitChevronWidth:getComputedStyle(document.querySelector('#tournament-mobile .tournament-mobile-unit-heading'), '::after').width,
             absentAction:!!document.querySelector('#tournament-mobile .tournament-mobile-person.is-absent .tournament-mobile-attendance-link'),
-            absentCardHeight:document.querySelector('#tournament-mobile .tournament-mobile-person.is-absent').getBoundingClientRect().height,
-            absentActionHeight:document.querySelector('#tournament-mobile .tournament-mobile-attendance-link').getBoundingClientRect().height,
-            absentActionLabel:document.querySelector('#tournament-mobile .tournament-mobile-attendance-link').textContent.trim(),
+            absentCard:(() => {
+              const card = document.querySelector('#tournament-mobile .tournament-mobile-person.is-absent');
+              const heading = card.querySelector('.tournament-mobile-person-heading').getBoundingClientRect();
+              const action = card.querySelector('.tournament-mobile-attendance-link');
+              const actionRect = action.getBoundingClientRect();
+              return {
+                height:card.getBoundingClientRect().height,
+                radius:getComputedStyle(card).borderRadius,
+                aligned:Math.abs((heading.top + heading.height / 2) - (actionRect.top + actionRect.height / 2)) < 2,
+                statusRadius:getComputedStyle(card.querySelector('.tournament-mobile-person-heading > span:last-child')).borderRadius,
+                actionHeight:actionRect.height,
+                actionRadius:getComputedStyle(action).borderRadius,
+                actionLabel:action.textContent.trim(),
+                arrow:getComputedStyle(action, '::after').content
+              };
+            })(),
             completeCard:document.querySelector('#tournament-mobile .tournament-mobile-person[data-person-id="${firstPresentId}"]')
               ?.getAttribute('aria-label')
           }))()`);
@@ -2637,11 +2797,18 @@ test("login autofill, education dates, activities and progression work on four s
           assert.equal(mobileTournament.unitChevronJustify, "center", `${width}px the disclosure chevron is centered in its own column`);
           assert.equal(mobileTournament.unitChevronWidth, "7px", `${width}px the disclosure chevron stays visible`);
           assert.equal(mobileTournament.absentAction, true, "absent members have a presence action");
-          assert.ok(mobileTournament.absentCardHeight < 80,
-            `${width}px absent-member cards stay compact (${mobileTournament.absentCardHeight}px)`);
-          assert.ok(mobileTournament.absentActionHeight <= 40,
-            `${width}px the presence action is compact (${mobileTournament.absentActionHeight}px)`);
-          assert.equal(mobileTournament.absentActionLabel, "Apri presenze");
+          assert.ok(mobileTournament.absentCard.height < 60,
+            `${width}px absent-member cards stay on one compact row (${mobileTournament.absentCard.height}px)`);
+          assert.equal(mobileTournament.absentCard.aligned, true,
+            `${width}px the absent status and presence action align`);
+          assert.equal(mobileTournament.absentCard.radius, "8px");
+          assert.equal(mobileTournament.absentCard.statusRadius, "5px");
+          assert.ok(mobileTournament.absentCard.actionHeight <= 36,
+            `${width}px the presence action is compact (${mobileTournament.absentCard.actionHeight}px)`);
+          assert.equal(mobileTournament.absentCard.actionRadius, "6px");
+          assert.equal(mobileTournament.absentCard.actionLabel, "Apri presenze");
+          assert.match(mobileTournament.absentCard.arrow, /→/,
+            "the presence action shows a next-view arrow");
           assert.match(mobileTournament.completeCard, /Completo, 6 di 6 criteri compilati, totale 25 su 25 punti/);
         }
         await page.evaluate(`{
@@ -2661,6 +2828,7 @@ test("login autofill, education dates, activities and progression work on four s
             scoreButtons:sheet.querySelectorAll('[data-score-field]').length,
             notebookChoices:sheet.querySelectorAll('[data-notebook-choice]').length,
             punctualityButtons:sheet.querySelectorAll('[data-punctuality]').length,
+            fieldLabels:[...sheet.querySelectorAll('.tournament-sheet-field legend')].map(legend=>legend.textContent.trim()),
             unitColor:sheet.style.getPropertyValue('--unit-color'),
             unitTabColor:document.querySelector('#tournament-mobile .tournament-mobile-unit[data-unit="Bianchi"]')
               .style.getPropertyValue('--unit-color'),
@@ -2676,6 +2844,8 @@ test("login autofill, education dates, activities and progression work on four s
         assert.equal(scoreSheet.notebookChoices, 2, "the hunting notebook is a carried/not-carried choice");
         assert.equal(scoreSheet.unitColor, scoreSheet.unitTabColor, "the score sheet uses its sestiglia color");
         assert.equal(scoreSheet.punctualityButtons, 2, "the sheet exposes both punctuality choices");
+        assert.deepEqual(scoreSheet.fieldLabels,
+          ["Puntualità", "Quaderno di caccia", "Stile", "Comportamento", "Lealtà", "Regole di Baloo"]);
         assert.equal(scoreSheet.nextEnabled, true,
           "navigation skips absent members in the selected sestiglia: " + JSON.stringify(scoreSheet));
         await click('#tournament-mobile .tournament-score-sheet [data-score-field="loyalty"][data-score-value="4"]');

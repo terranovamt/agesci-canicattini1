@@ -49,6 +49,7 @@
     ['loyalty', 'Lealtà'], ['balooRules', 'Regole di Baloo'], ['huntNotebook', 'Quaderno di caccia'],
     ['style', 'Stile'], ['behavior', 'Comportamento'],
   ];
+  const tournamentSheetFieldOrder = ['huntNotebook', 'style', 'behavior', 'loyalty', 'balooRules'];
   const programSheetFocus = new WeakMap();
   let data, editingEvent, editingPath, busy = false, originalForm = '', previousStartDate = '', pendingEventSave = null;
   let invalidProgramSheetQueued = false;
@@ -503,7 +504,7 @@
     }));
   }
   function render() {
-    const lc = branch() === 'L/C', rs = branch() === 'R/S';
+    const lc = branch() === 'L/C', eg = branch() === 'E/G', rs = branch() === 'R/S';
     const search = $('activities-search');
     search.closest('label').hidden = !search.value && pathRoster().length <= 12 &&
       data.events.filter(item => item.branch === branch()).length <= 12 &&
@@ -512,12 +513,21 @@
     document.querySelector('.activities-context').hidden =
       [...document.querySelectorAll('.activities-context > label')].every(label => label.hidden);
     $('paths-tab').hidden = rs;
-    $('tournament-tab').hidden = !lc;
+    $('tournament-tab').hidden = !(lc || eg);
+    $('tournament-tab').querySelector('span').textContent = eg ? 'Olimpiadi' : 'Torneo sestiglie';
+    $('tournament-season-filter').hidden = !(lc || eg);
+    const tournamentPanel = $('tournament-panel');
+    tournamentPanel.querySelector('.members-heading h2').textContent = eg ? 'Olimpiadi E/G' : 'Classifica per argomento';
+    tournamentPanel.querySelector(':scope > .members-note').textContent = eg
+      ? 'La classifica generale somma i punti dei giochi classificati nella stagione scout selezionata (1 ottobre–30 settembre). I pari punti sono ex aequo.'
+      : 'Il passaggio al 1° ottobre azzera i conteggi, non i soci o le sestiglie. La classifica considera i punteggi dal 1° ottobre al 30 settembre della stagione selezionata.';
+    tournamentPanel.querySelector(':scope > h3').textContent = eg ? 'Classifiche dei singoli giochi' : 'Riunioni e punteggi';
+    $('tournament-rankings').setAttribute('aria-label', eg ? 'Classifica generale delle Olimpiadi' : 'Tutte le classifiche per categoria');
     document.querySelector('#activities-app > .section-nav').hidden = rs;
     $('activity-models').hidden = branch() !== 'E/G';
     $('new-winter-camp').hidden = branch() !== 'E/G';
     const activeTab = document.querySelector('[data-section-target="tournament-panel"]');
-    if ((!lc && activeTab.getAttribute('aria-pressed') === 'true') ||
+    if ((!lc && !eg && activeTab.getAttribute('aria-pressed') === 'true') ||
         (rs && document.querySelector('[data-section-target="paths-panel"]').getAttribute('aria-pressed') === 'true'))
       document.querySelector('[data-section-target="events-panel"]').click();
     const selectedMember = pathMember();
@@ -962,9 +972,12 @@
     const value = name => row.querySelector(`[name^="program-${name}-"]`).value;
     const time = value('time'), end = momentEndLabel(row), place = value('place');
     const timeText = [time, end].filter(Boolean).join('–');
+    const olympiad = row.querySelector('[data-olympiad-toggle]')?.checked;
     row.querySelector('.program-row-summary').replaceChildren(
       ...(timeText ? [node('strong', timeText)] : []),
-      node('span', value('title') || 'Nuovo momento'), ...(place ? [node('small', place)] : []));
+      node('span', value('title') || 'Nuovo momento'),
+      ...(place ? [node('small', place)] : []),
+      ...(olympiad ? [node('small', 'Classifica Olimpiadi')] : []));
   }
   function momentEnd(row) {
     const date = row.querySelector('input[name^="program-date-"]').value;
@@ -1087,6 +1100,43 @@
     const moveDown = button('↓ Sposta giù', () => moveProgramMoment(row, 1));
     moveDown.classList.add('program-move-down');
     orderControls.append(moveUp, moveDown);
+    let olympiadPanel;
+    if (branch() === 'E/G') {
+      olympiadPanel = node('fieldset', undefined, 'program-olympiad');
+      const savedScores = new Map((item.olympiad?.scores || []).map(score => [score.unit, score.points]));
+      const units = [...new Set([
+        ...roster().map(member => member.unit),
+        ...savedScores.keys(),
+      ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'it'));
+      const toggle = node('input');
+      toggle.type = 'checkbox';
+      toggle.checked = !!item.olympiad;
+      toggle.dataset.olympiadToggle = '';
+      const toggleLabel = node('label', undefined, 'program-olympiad-toggle');
+      toggleLabel.append(toggle, node('span', 'Gioco con classifica Olimpiadi'));
+      const hint = node('p', 'Inserisci i punti Olimpiadi assegnati a ogni squadriglia; il totale è calcolato nella stagione scout selezionata.');
+      const scores = node('div', undefined, 'program-olympiad-scores');
+      for (const unit of units) {
+        const points = node('input');
+        points.type = 'number';
+        points.min = '0';
+        points.max = '1000000';
+        points.step = '1';
+        points.inputMode = 'numeric';
+        points.value = savedScores.has(unit) ? String(savedScores.get(unit)) : '';
+        points.dataset.olympiadUnit = unit;
+        const scoreLabel = node('label', undefined, 'program-olympiad-score');
+        scoreLabel.append(node('span', unit), points);
+        scores.append(scoreLabel);
+      }
+      if (!units.length) scores.append(node('p', 'Assegna prima i soci alle squadriglie.', 'members-note'));
+      olympiadPanel.append(node('legend', 'Classifica del gioco'), toggleLabel, hint, scores);
+      scores.hidden = !toggle.checked;
+      toggle.addEventListener('change', () => {
+        scores.hidden = !toggle.checked;
+        updateProgramSummary(row);
+      });
+    }
     const remove = button('Rimuovi momento', () => {
       if (!confirm('Rimuovere questo momento?')) return;
       const rows = row.closest('.activity-program-day-rows');
@@ -1098,7 +1148,8 @@
         .querySelector('.activity-program-day-add'))?.focus();
     });
     remove.classList.add('program-remove-moment');
-    extra.append(dayField, placeField, content, noteDetails, orderControls, remove);
+    extra.append(dayField, placeField, content, noteDetails,
+      ...(olympiadPanel ? [olympiadPanel] : []), orderControls, remove);
     const legacyPlace = node('p', place.value ? 'Luogo: ' + place.value : 'Luogo non indicato', 'program-legacy-place members-note');
     legacyPlace.hidden = !$('event-place-note').dataset.mixed;
     const times = node('div', undefined, 'activity-program-times');
@@ -1200,9 +1251,16 @@
             Number(material.querySelector('[data-material-quantity]').value),
           unit: material.querySelector('[data-material-unit]').value,
         }));
+      const olympiadToggle = row.querySelector('[data-olympiad-toggle]');
+      const olympiad = olympiadToggle?.checked ? {
+        scores: [...row.querySelectorAll('[data-olympiad-unit]')]
+          .filter(input => input.value !== '')
+          .map(input => ({ unit: input.dataset.olympiadUnit, points: Number(input.value) })),
+      } : null;
       return { date: field('date'), time: field('time'), title: field('title'),
         place: field('place'), description: field('description'),
-        materials, materialNote: row.dataset.legacyMaterials !== undefined && note === row.dataset.legacyMaterials ? '' : note };
+        materials, materialNote: row.dataset.legacyMaterials !== undefined && note === row.dataset.legacyMaterials ? '' : note,
+        ...(olympiad ? { olympiad } : {}) };
     });
   }
   function materialSummarySources(item) {
@@ -1753,7 +1811,8 @@
         punctualityChoices.append(choice);
       }
       punctuality.append(punctualityChoices);
-      const criteria = tournamentFields.map(([field, labelText]) => {
+      const criteria = tournamentSheetFieldOrder.map(field => {
+        const [, labelText] = tournamentFields.find(([key]) => key === field);
         const control = sourceField(row, field);
         const group = node('fieldset', undefined, 'tournament-sheet-field');
         group.append(node('legend', labelText));
@@ -1849,13 +1908,101 @@
     }));
     return { members, presentations };
   }
+  function updateTournamentSeasonSelect(years) {
+    const select = $('tournament-season');
+    const currentSeason = TM.scoutingSeasonStartYear(AM.clock().date);
+    const seasons = [...new Set([currentSeason, ...years.map(Number).filter(Number.isInteger)])]
+      .sort((a, b) => b - a);
+    const previous = Number(select.value);
+    const selected = seasons.includes(previous) ? previous : currentSeason;
+    select.replaceChildren(...seasons.map(year => {
+      const option = node('option', TM.scoutingSeasonLabel(year));
+      option.value = String(year);
+      return option;
+    }));
+    select.value = String(selected);
+    return selected;
+  }
+  function renderOlympiad() {
+    const units = [...new Set(roster().map(member => member.unit).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'it'));
+    const events = data.events.filter(item => item.branch === 'E/G');
+    const allGames = TM.olympiadStandings(events, units).games;
+    const selectedSeason = updateTournamentSeasonSelect(allGames
+      .map(game => TM.scoutingSeasonStartYear(game.date)).filter(Number.isInteger));
+    const result = TM.olympiadStandings(events, units, selectedSeason);
+    const overall = node('section', undefined, 'tournament-category-ranking olympiad-overall');
+    const heading = node('div', undefined, 'olympiad-board-heading');
+    heading.append(node('h3', 'Classifica generale'),
+      node('span', `${result.games.length} giochi classificati`, 'olympiad-game-count'));
+    overall.append(heading);
+    if (!result.games.length) {
+      overall.append(node('p', 'La classifica comparirà quando almeno due squadriglie avranno punti in un gioco.', 'members-note'));
+    } else {
+      const list = node('ol', undefined, 'tournament-category-list olympiad-ranking');
+      for (const entry of result.standings) {
+        const [color] = attendanceColors(entry.unit);
+        const item = node('li', undefined, 'tournament-category-entry olympiad-ranking-entry');
+        item.dataset.unit = entry.unit;
+        item.dataset.rank = String(entry.rank);
+        item.style.setProperty('--unit-color', color);
+        const position = node('span', `#${entry.rank}`, 'tournament-category-position');
+        const marker = node('span', undefined, 'tournament-unit-color');
+        marker.setAttribute('aria-hidden', 'true');
+        const points = node('strong', `${entry.points.toLocaleString('it-IT')} pt`, 'tournament-category-score olympiad-points');
+        points.setAttribute('aria-label',
+          `${entry.unit}: ${entry.points.toLocaleString('it-IT')} punti in ${entry.games} giochi`);
+        item.append(position, marker, node('span', entry.unit, 'tournament-unit-name'), points);
+        list.append(item);
+      }
+      overall.append(list);
+    }
+    $('tournament-rankings').replaceChildren(overall);
+    const games = result.games.slice().sort((a, b) =>
+      b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || (b.eventId || 0) - (a.eventId || 0));
+    const cards = games.map(game => {
+      const card = node('article', undefined, 'tournament-current olympiad-game');
+      card.dataset.eventId = String(game.eventId);
+      const header = node('div', undefined, 'olympiad-game-heading');
+      const when = `${dateShort(game.date)}${game.time ? ` · ${game.time}` : ''}`;
+      const title = node('div', undefined, 'olympiad-game-title');
+      title.append(node('h4', game.title || 'Gioco'), node('p', `${game.eventTitle} · ${when}`));
+      header.append(title);
+      const list = node('ol', undefined, 'tournament-category-list olympiad-game-ranking');
+      for (const entry of game.entries) {
+        const [color] = attendanceColors(entry.unit);
+        const item = node('li', undefined, 'tournament-category-entry olympiad-game-entry');
+        item.dataset.unit = entry.unit;
+        item.dataset.rank = String(entry.rank);
+        item.style.setProperty('--unit-color', color);
+        const marker = node('span', undefined, 'tournament-unit-color');
+        marker.setAttribute('aria-hidden', 'true');
+        item.append(node('span', `#${entry.rank}`, 'tournament-category-position'), marker,
+          node('span', entry.unit, 'tournament-unit-name'),
+          node('strong', `${entry.points.toLocaleString('it-IT')} pt`, 'tournament-category-score olympiad-points'));
+        list.append(item);
+      }
+      card.append(header, list);
+      return card;
+    });
+    $('tournament-events').replaceChildren(...(cards.length ? cards :
+      [node('p', 'Nessun gioco con classifica registrato.', 'members-note')]));
+  }
+  $('tournament-season').addEventListener('change', renderTournament);
   function renderTournament() {
+    if (branch() === 'E/G') {
+      renderOlympiad();
+      return;
+    }
     if (branch() !== 'L/C') return;
     const events = data.events.filter(item => item.branch === 'L/C' && tournamentEvent(item.kind))
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    const selectedSeason = updateTournamentSeasonSelect(events.filter(item => item.tournament)
+      .map(event => TM.scoutingSeasonStartYear(event.date)).filter(Number.isInteger));
+    const seasonEvents = TM.eventsForScoutingSeason(events, selectedSeason);
     const activeMemberIds = new Set(roster().map(member => member.id));
     const rows = new Map();
-    for (const event of events) {
+    for (const event of seasonEvents) {
       if (!event.tournament) continue;
       const members = event.tournament.members.filter(person => activeMemberIds.has(person.personId));
       for (const score of TM.standings(members, event.attendance, event.tournament.presentations)) {
@@ -1932,8 +2079,8 @@
       ? [rankings]
       : [node('p', 'Le classifiche compariranno quando saranno salvati i primi punteggi.', 'members-note')]));
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
-    const current = events.find(event => AM.liveProgram(event).active) ||
-      events.filter(event => event.date > today).at(-1) || events[0];
+    const current = seasonEvents.find(event => AM.liveProgram(event).active) ||
+      seasonEvents.filter(event => event.date > today).at(-1) || seasonEvents[0];
     const meeting = (event, primary) => {
       const card = node('article', undefined, 'tournament-meeting' + (primary ? ' tournament-current' : ''));
       const tournament = event.tournament;
@@ -1964,8 +2111,9 @@
       return card;
     };
     $('tournament-events').replaceChildren(...(current ? [meeting(current, true),
-      ...events.filter(event => event !== current).map(event => meeting(event, false))] : []));
-    if (!events.length) $('tournament-events').append(node('p', 'Crea una riunione o una caccia L/C per registrare i punteggi.', 'members-note'));
+      ...seasonEvents.filter(event => event !== current).map(event => meeting(event, false))] : []));
+    if (!seasonEvents.length) $('tournament-events').append(node('p',
+      'Nessuna riunione o caccia L/C registrata in questa stagione scout.', 'members-note'));
   }
   function readAttendance() {
     return [...$('event-attendance').querySelectorAll('.activity-person')].map(row => ({
