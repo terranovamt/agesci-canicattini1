@@ -775,6 +775,7 @@
           index.classList.add("toc-collapsed");
           toggle.setAttribute("aria-expanded", "false");
         }
+        let pinned = "";
         function current(id) {
           for (const link of links) {
             if (link.hash === "#" + id) {
@@ -800,7 +801,8 @@
             collapse();
             if (index.contains(link)) toggle.focus({ preventScroll: true });
           }
-          current(link.hash.slice(1));
+          pinned = link.hash.slice(1);
+          current(pinned);
         });
         const syncHash = () => {
           const id = location.hash.slice(1) || "link";
@@ -809,6 +811,7 @@
             const target = sections.find(section => section.id === id);
             target?.scrollIntoView({ block: "start" });
           }
+          pinned = id;
           current(id);
         };
         addEventListener("hashchange", syncHash);
@@ -818,11 +821,15 @@
           if (scheduled || document.documentElement.classList.contains("solo")) return;
           scheduled = true;
           requestAnimationFrame(() => {
+            scheduled = false;
+            // A chosen section stays active while it is on screen, even if the page cannot scroll it to the top.
+            const chosen = pinned && document.getElementById(pinned)?.getBoundingClientRect();
+            if (chosen && chosen.top < innerHeight && chosen.bottom > 0) return current(pinned);
+            pinned = "";
             const offset = parseFloat(getComputedStyle(sections[0]).scrollMarginTop) + 2;
             const passed = sections.filter(section => section.getBoundingClientRect().top <= offset);
             const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
             current((atEnd ? sections.at(-1) : passed.at(-1) || sections[0]).id);
-            scheduled = false;
           });
         }, { passive: true });
         syncHash();
