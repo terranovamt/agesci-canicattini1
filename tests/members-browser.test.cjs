@@ -462,7 +462,8 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           $('open-import').click();
           results.importSourceFits = dialogFits('import-dialog');
           const dt = new DataTransfer(); dt.items.add(new File(['synthetic csv'], 'RicercaSoci.csv', { type: 'text/csv' }));
-          $('import-file').files = dt.files; $('import-file').dispatchEvent(new Event('change')); await settle();
+          $('import-file').files = dt.files; $('import-file').dispatchEvent(new Event('change'));
+          for (let tries = 0; tries < 100 && $('confirm-import').disabled; tries++) await settle();
           results.autoAnalyzed = $('import-csv').value === 'synthetic csv' && window.calls.filter(call => call.route === 'members/import' && !call.value.confirm).length === 1;
           results.preview = !$('confirm-import').disabled && $('import-preview').textContent.includes('Da verificare');
           $('import-dialog').scrollTop = $('import-dialog').scrollHeight;

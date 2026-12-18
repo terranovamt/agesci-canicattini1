@@ -96,6 +96,12 @@ test("member sections navigate accessibly while adult sheets skip youth controls
       (async () => {
         const $ = id => document.getElementById(id), result = {};
         const wait = () => new Promise(resolve => setTimeout(resolve, 30));
+        // Saving asks for confirmation of the summarized changes first.
+        const submit = async () => {
+          $('member-form').requestSubmit();
+          if ($('member-confirm-dialog').open) $('member-confirm-save').click();
+          await wait();
+        };
         const tabs = () => [...$('member-section-nav').querySelectorAll('[role=tab]')].filter(tab => !tab.hidden);
         const sections = () => tabs().map(tab => tab.id.replace('member-tab-', ''));
         const key = (tab, key) => tab.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -145,7 +151,7 @@ test("member sections navigate accessibly while adult sheets skip youth controls
               email.dispatchEvent(new Event('input', { bubbles: true }));
               assert(!$('member-save-bar').hidden, 'draft shows footer');
               window.rejectMemberSave = true;
-              $('member-form').requestSubmit(); await wait();
+              await submit();
               window.rejectMemberSave = false;
               assert($('member-dialog').open && !$('member-save-bar').hidden && email.value === 'draft@example.invalid' &&
                 $('member-error').textContent.includes('Modifica concorrente'), 'failed save keeps the draft and reports the error');
@@ -155,7 +161,7 @@ test("member sections navigate accessibly while adult sheets skip youth controls
             }
             $('member-form').elements['profile:email'].value = 'updated@example.invalid';
             assert($('member-form').checkValidity(), 'adult hidden inputs must not block save');
-            $('member-form').requestSubmit(); await wait();
+            await submit();
             assert(!$('member-dialog').open, 'adult saved ' + id);
             open(id);
             assert($('member-form').elements['profile:email'].value === 'updated@example.invalid', 'persisted contact');
@@ -216,7 +222,7 @@ test("member sections navigate accessibly while adult sheets skip youth controls
           assert($('member-panel-contacts').open && $('member-dialog').open &&
             $('member-tab-data').getAttribute('aria-selected') === 'true', 'invalid contextual contact reveals contacts');
           $('member-form').elements['profile:email'].value = 'valid@example.invalid';
-          $('member-form').requestSubmit(); await wait();
+          await submit();
           $('new-member').click();
           const createForm = $('member-create-form');
           createForm.elements.givenName.value = 'Nuovo';
