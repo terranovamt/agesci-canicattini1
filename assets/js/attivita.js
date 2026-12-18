@@ -22,6 +22,7 @@
   const pathFilterKinds = { 'L/C': ['specialty'], 'E/G': ['badge', 'specialty'] };
   const pathDrafts = new Map();
   const editLocks = new Map();
+  const pendingLockReleases = new Map();
   const livePublishTimers = new Map();
   const livePublishQueues = new Map();
   let activityWatchStream = null;
@@ -206,6 +207,7 @@
   async function acquireEditLock(category, id) {
     const key = lockKey(category, id);
     if (editLocks.has(key)) return;
+    await pendingLockReleases.get(key);
     await A.request('activities/locks/' + key, 'POST');
     editLocks.set(key, true);
   }
@@ -215,15 +217,21 @@
     editLocks.delete(key);
     clearTimeout(livePublishTimers.get(key));
     livePublishTimers.delete(key);
-    try {
-      const response = await fetch((window.NAS.basePath || '') + '/api/activities/locks/' + key, {
-        method: 'DELETE', credentials: 'same-origin', cache: 'no-store', keepalive: true,
-      });
-      if (!response.ok) throw new Error(await response.text());
-    } catch (error) {
-      $('activities-status').textContent = 'Blocco non rilasciato: ' + error.message;
-      $('activities-status').dataset.tone = 'error';
-    }
+    // Una riapertura immediata deve attendere il DELETE, altrimenti cancellerebbe il nuovo blocco.
+    const release = (async () => {
+      try {
+        const response = await fetch((window.NAS.basePath || '') + '/api/activities/locks/' + key, {
+          method: 'DELETE', credentials: 'same-origin', cache: 'no-store', keepalive: true,
+        });
+        if (!response.ok) throw new Error(await response.text());
+      } catch (error) {
+        $('activities-status').textContent = 'Blocco non rilasciato: ' + error.message;
+        $('activities-status').dataset.tone = 'error';
+      }
+    })();
+    pendingLockReleases.set(key, release);
+    await release;
+    if (pendingLockReleases.get(key) === release) pendingLockReleases.delete(key);
   }
   window.addEventListener('pagehide', () => {
     if (activityWatchStream) activityWatchStream.close();
@@ -452,7 +460,7 @@
     }).format(Number(feeValue));
     $('event-context').textContent = `${kind} · ${range}`;
     $('event-mobile-meta').textContent = `${kind} · ${range}`;
-    $('event-settings-summary').textContent = ` · ${kind} · ${range} · ${fee}`;
+    $('event-settings-summary').textContent = [kind, range, fee].filter(Boolean).join(' · ');
     $('event-heading').textContent = eventForm.elements.title.value.trim() ||
       (editingEvent ? 'Attività' : 'Nuova attività');
     syncEventMobileHeadingHeight();
@@ -810,14 +818,19 @@
     if (view === 'programma' && $('event-dialog').open) scrollToCurrentProgram();
     updateAttendance();
   }
+  function setEventSettingsCollapsed(collapsed) {
+    $('event-settings').dataset.collapsed = String(collapsed);
+    $('event-settings-toggle').setAttribute('aria-expanded', String(!collapsed));
+    $('event-settings-toggle').textContent = collapsed ? 'Modifica' : 'Chiudi';
+  }
   function updateEventSaveState() {
     const state = $('event-save-state');
     if (!$('event-dialog').open) return;
     const changed = snapshot(eventForm) !== originalForm;
-    state.dataset.state = changed ? 'draft' : 'saved';
+    state.dataset.state = changed ? 'draft' : editingEvent ? 'saved' : 'new';
     state.textContent = changed
       ? editingEvent ? 'Modifiche non salvate' : 'Bozza · modifiche non salvate'
-      : editingEvent ? 'Attività salvata' : 'Bozza non registrata';
+      : editingEvent ? 'Attività salvata' : 'Bozza non registrata · salva per crearla';
   }
   function openDialog(id, form) {
     $(id).showModal(); originalForm = snapshot(form);
@@ -1095,11 +1108,15 @@
     const content = node('div', undefined, 'program-extra-content');
     content.append(descriptionColumn, materialsColumn);
     const orderControls = node('div', undefined, 'program-sheet-order');
-    const moveUp = button('↑ Sposta su', () => moveProgramMoment(row, -1));
+    const moveUp = button('↑', () => moveProgramMoment(row, -1));
     moveUp.classList.add('program-move-up');
-    const moveDown = button('↓ Sposta giù', () => moveProgramMoment(row, 1));
+    const moveDown = button('↓', () => moveProgramMoment(row, 1));
     moveDown.classList.add('program-move-down');
-    orderControls.append(moveUp, moveDown);
+    for (const [control, text] of [[moveUp, 'Sposta su'], [moveDown, 'Sposta giù']]) {
+      control.setAttribute('aria-label', text);
+      control.title = text;
+    }
+    orderControls.append(node('span', 'Ordine', 'program-sheet-order-label'), moveUp, moveDown);
     let olympiadPanel;
     if (branch() === 'E/G') {
       olympiadPanel = node('fieldset', undefined, 'program-olympiad');
@@ -1112,9 +1129,12 @@
       toggle.type = 'checkbox';
       toggle.checked = !!item.olympiad;
       toggle.dataset.olympiadToggle = '';
+      toggle.setAttribute('role', 'switch');
       const toggleLabel = node('label', undefined, 'program-olympiad-toggle');
-      toggleLabel.append(toggle, node('span', 'Gioco con classifica Olimpiadi'));
-      const hint = node('p', 'Inserisci i punti Olimpiadi assegnati a ogni squadriglia; il totale è calcolato nella stagione scout selezionata.');
+      const toggleText = node('span', undefined, 'program-olympiad-text');
+      toggleText.append(node('strong', 'Vale per le Olimpiadi'),
+        node('small', 'Punti per ogni squadriglia'));
+      toggleLabel.append(toggleText, toggle);
       const scores = node('div', undefined, 'program-olympiad-scores');
       for (const unit of units) {
         const points = node('input');
@@ -1126,18 +1146,21 @@
         points.value = savedScores.has(unit) ? String(savedScores.get(unit)) : '';
         points.dataset.olympiadUnit = unit;
         const scoreLabel = node('label', undefined, 'program-olympiad-score');
+        points.placeholder = '0';
+        points.setAttribute('aria-label', 'Punti ' + unit);
         scoreLabel.append(node('span', unit), points);
         scores.append(scoreLabel);
       }
       if (!units.length) scores.append(node('p', 'Assegna prima i soci alle squadriglie.', 'members-note'));
-      olympiadPanel.append(node('legend', 'Classifica del gioco'), toggleLabel, hint, scores);
+      olympiadPanel.append(node('legend', 'Classifica del gioco'), toggleLabel, scores);
       scores.hidden = !toggle.checked;
       toggle.addEventListener('change', () => {
         scores.hidden = !toggle.checked;
+        if (toggle.checked) scores.querySelector('input')?.focus();
         updateProgramSummary(row);
       });
     }
-    const remove = button('Rimuovi momento', () => {
+    const remove = button('Elimina momento', () => {
       if (!confirm('Rimuovere questo momento?')) return;
       const rows = row.closest('.activity-program-day-rows');
       const fallback = row.nextElementSibling || row.previousElementSibling;
@@ -1157,7 +1180,7 @@
     const toggle = () => setRowOpen(row, row.dataset.open !== 'true');
     const summary = button('', () => openProgramSheet(row)); summary.className = 'program-row-summary'; summary.dataset.rowToggle = '';
     summary.setAttribute('aria-haspopup', 'dialog');
-    const detail = button('Dettagli', toggle); detail.className = 'program-detail-toggle'; detail.dataset.rowToggle = '';
+    const detail = button('Dettagli', toggle); detail.classList.add('program-detail-toggle'); detail.dataset.rowToggle = '';
     for (const control of [summary, detail]) control.setAttribute('aria-expanded', 'false');
     const now = node('span', 'In corso', 'program-now'); now.hidden = true;
     const titleField = label('Momento', title);
@@ -1171,7 +1194,10 @@
     summary.setAttribute('aria-controls', sheet.id);
     const sheetHeading = node('h3', title.value || 'Nuovo momento', 'program-item-sheet-heading');
     const sheetHeader = node('div', undefined, 'program-item-sheet-header');
-    sheetHeader.append(sheetHeading);
+    const sheetClose = button('×', () => closeProgramSheet(row));
+    sheetClose.classList.add('program-sheet-close');
+    sheetClose.setAttribute('aria-label', 'Chiudi');
+    sheetHeader.append(sheetHeading, sheetClose);
     const sheetContent = node('div', undefined, 'program-item-sheet-content');
     const sheetActions = node('div', undefined, 'program-item-sheet-actions');
     const done = button('Fatto', () => closeProgramSheet(row));
@@ -1213,7 +1239,7 @@
     name.value = item.title || ''; name.placeholder = 'Materiale'; name.setAttribute('list', 'material-suggestions');
     name.dataset.materialName = '';
     const quantity = node('input'); quantity.type = 'number'; quantity.min = '0'; quantity.max = '1000000'; quantity.step = 'any';
-    quantity.inputMode = 'decimal'; quantity.value = item.quantity ?? ''; quantity.placeholder = 'Quantità';
+    quantity.inputMode = 'decimal'; quantity.value = item.quantity ?? ''; quantity.placeholder = 'Q.tà';
     quantity.dataset.materialQuantity = '';
     const unit = node('input'); unit.type = 'text'; unit.maxLength = 32; unit.value = item.unit || '';
     unit.placeholder = 'Unità'; unit.dataset.materialUnit = ''; unit.setAttribute('list', 'material-unit-suggestions');
@@ -1223,9 +1249,10 @@
       if (event.key === 'Enter') { event.preventDefault(); quantity.focus(); }
     });
     const field = (text, control) => {
-      const label = node('label', text); label.append(control); return label;
+      const label = node('label'); label.append(node('span', text, 'program-material-label'), control); return label;
     };
-    row.append(field('Nome', name), field('Quantità', quantity), field('Unità', unit), remove); container.append(row);
+    quantity.setAttribute('aria-label', 'Quantità');
+    row.append(field('Nome', name), field('Q.tà', quantity), field('Unità', unit), remove); container.append(row);
     return row;
   }
   function sortProgramDay(group) {
@@ -1386,10 +1413,10 @@
         const detailRow = node('div', undefined, source ? 'event-material-source' : 'event-material-detail');
         const description = node('div', undefined, 'event-material-source-description');
         if (detail.moment !== 'Attività') description.append(node('strong', detail.moment));
-        description.append(node('span', detail.quantity === null ? 'Quantità da definire' :
+        if (!source) description.append(node('span', detail.quantity === null ? 'Quantità da definire' :
           formatMaterialQuantity(detail.quantity, detail.unit),
         detail.quantity === null ? 'event-material-quantity-missing' : ''));
-        detailRow.append(description);
+        if (description.childElementCount) detailRow.append(description);
         if (source) {
           const controls = node('div', undefined, 'event-material-source-controls');
           if (source.type === 'program') {
@@ -1432,7 +1459,7 @@
       row.append(details);
 
       const controls = node('div', undefined, 'event-material-mobile-actions');
-      const shopping = button(item.shopping ? 'Passa a Da preparare' : 'Segna da comprare', () => {
+      const shopping = button(item.shopping ? 'Non da comprare' : 'Segna da comprare', () => {
         setMaterialOption(item, { shopping: !item.shopping });
         renderMaterialsSummary();
         [...list.querySelectorAll('[data-material-shopping]')].find(control =>
@@ -1455,7 +1482,7 @@
           control.dataset.materialReuse === item.key)?.focus();
       };
       reusedLabel.append(reused);
-      controls.append(reusedLabel);
+      if (item.details.filter(detail => !detail.note).length > 1) controls.append(reusedLabel);
       row.append(controls);
       return row;
     }));
@@ -1488,7 +1515,8 @@
       });
       const total = item.quantity === null ? 'quantità da definire' :
         `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 }).format(item.quantity)}${item.unit ? ' ' + item.unit : ''}`;
-      row.append(node('strong', `${item.title} — ${total} (${details.join(' · ')})`));
+      row.append(node('strong', `${item.title} — ${total}`),
+        node('small', details.join(' · '), 'event-material-summary-detail'));
       const controls = node('div', undefined, 'event-material-summary-controls');
       const ready = button(item.done ? 'Pronto' : 'Segna pronto', () => {
         setMaterialOption(item, { done: !item.done });
@@ -2342,6 +2370,7 @@
       materialOptions.set(materialKey(saved.title, saved.unit || ''), saved);
     }
     $('event-heading').textContent = item ? item.title : 'Nuova attività';
+    setEventSettingsCollapsed(!!item);
     $('event-draft-banner').hidden = !!item;
     $('event-mobile-draft').hidden = !!item;
     memberFilter = '';
@@ -2939,7 +2968,10 @@
   eventTasks.querySelector(':scope > summary').addEventListener('click', event => event.preventDefault());
   $('activities-branch').onchange = () => { pathFilter.state = ''; pathFilter.kind = ''; render(); };
   $('activities-search').oninput = render;
+  $('event-settings-toggle').onclick = () =>
+    setEventSettingsCollapsed($('event-settings').dataset.collapsed !== 'true');
   eventForm.addEventListener('invalid', event => {
+    if (event.target.closest('#event-settings')) setEventSettingsCollapsed(false);
     if (event.target.closest('#event-program-view')) setEventView('programma');
     else if (event.target.closest('#event-tournament')) setEventView('torneo');
     else if (event.target.closest('#event-people-view')) {
