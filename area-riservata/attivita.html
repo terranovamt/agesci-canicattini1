@@ -135,8 +135,9 @@
         <div class="event-settings-heading">
           <h3>Dati dell’attività</h3>
           <span id="event-settings-summary" class="event-settings-summary"></span>
+          <button id="event-settings-toggle" class="event-settings-toggle" type="button" aria-controls="event-settings-fields" aria-expanded="true">Chiudi</button>
         </div>
-        <div class="members-form-grid">
+        <div id="event-settings-fields" class="members-form-grid">
           <div class="event-schedule-fields members-wide">
             <label>Tipo<select name="kind" required></select></label>
             <label><span id="event-date-label">Dal</span><input name="date" type="date" required></label>
@@ -168,9 +169,9 @@
           <ul id="event-prepare-list"></ul>
         </section>
         <div class="event-material-filters" role="group" aria-label="Filtra materiali">
-          <button type="button" data-material-filter="all" aria-pressed="true">Tutti</button>
-          <button type="button" data-material-filter="prepare" aria-pressed="false">Da preparare</button>
-          <button type="button" data-material-filter="shopping" aria-pressed="false">Da comprare</button>
+          <button class="members-filter-chip" type="button" data-material-filter="all" aria-pressed="true">Tutti</button>
+          <button class="members-filter-chip" type="button" data-material-filter="prepare" aria-pressed="false">Da preparare</button>
+          <button class="members-filter-chip" type="button" data-material-filter="shopping" aria-pressed="false">Da comprare</button>
         </div>
         <ul id="event-materials" class="event-material-summary"></ul>
         <ul id="event-materials-mobile" class="event-material-summary event-material-summary-mobile"
