@@ -59,7 +59,7 @@ test("NAS updater preserves data, retains two healthy releases and rolls back fa
     execFileSync("git", ["init", "-q", repository]);
     execFileSync("git", ["-C", repository, "symbolic-ref", "HEAD", "refs/heads/NAS"]);
     execFileSync("git", ["-C", repository, "add", "."]);
-    execFileSync("git", ["-C", repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+    execFileSync("git", ["-C", repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
       "commit", "-qm", "NAS deployment fixture"]);
     execFileSync("git", ["clone", "-q", "--bare", repository, path.join(root, "repository.git")]);
     fs.writeFileSync(path.join(root, "nas.env"), "NAS_PUBLIC_ORIGIN=https://test.synology.me\n");
@@ -118,7 +118,7 @@ if [ "$1 $2 $3" = "image ls --quiet" ]; then printf 'fixture-image\\n'; fi
     const commit = (label) => {
       fs.writeFileSync(path.join(repository, "version.txt"), label);
       execFileSync("git", ["-C", repository, "add", "."]);
-      execFileSync("git", ["-C", repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+      execFileSync("git", ["-C", repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
         "commit", "-qm", label]);
       return execFileSync("git", ["-C", repository, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     };
