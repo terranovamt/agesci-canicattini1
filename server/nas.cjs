@@ -416,7 +416,11 @@ async function createNasServer({
           write("documents", JSON.stringify(items));
           return items;
         });
-        audit.record(current, "content.change", "documents", { operation: change.operation });
+        const changed = change.document || change.previous || {};
+        audit.record(current, "content.change", "documents", {
+          operation: change.operation, created: change.operation !== "delete" && !change.previous,
+          title: String(changed.title || changed.file || "").slice(0, 180),
+        });
         return send(response, 200, next);
       }
       if (url.pathname === "/api/content/dati.js") {
