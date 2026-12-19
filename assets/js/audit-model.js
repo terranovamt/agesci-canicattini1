@@ -13,6 +13,7 @@
     documenti: "Documenti",
     archivio: "Archivio file",
     canzoniere: "Canzoniere",
+    foto: "Foto",
     persone: "Persone e accessi",
     assemblea: "Assemblea e voto",
     messa: "Messa",
@@ -30,7 +31,7 @@
   };
   const PAGES = {
     "": "Dashboard", index: "Dashboard", attivita: "Attività", soci: "Soci", documenti: "Documenti",
-    persone: "Persone", statistiche: "Statistiche", canzoniere: "Canzoniere", messa: "Messa",
+    persone: "Persone", statistiche: "Statistiche", canzoniere: "Canzoniere", foto: "Foto", messa: "Messa",
     regia: "Regia", setup: "Setup", guida: "Guida",
   };
   const areaRules = [
@@ -41,6 +42,7 @@
     [/^documents$|^\/api\/(documents|content)|documenti\.html/, "documenti"],
     [/^\/api\/files/, "archivio"],
     [/canzoniere/, "canzoniere"],
+    [/^foto$|^\/foto(\/|$)|^\/api\/foto|foto\.html/, "foto"],
     [/^\/api\/(people|auth|session|authorize)|persone\.html/, "persone"],
     [/^\/api\/(vote|state)|\/assemblea\//, "assemblea"],
     [/^\/api\/liturgy|messa\.html/, "messa"],

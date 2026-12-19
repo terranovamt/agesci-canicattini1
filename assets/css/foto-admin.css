@@ -1,0 +1,341 @@
+body.foto-admin-page {
+  min-height: 100vh;
+}
+
+body.foto-admin-page > #foto-admin {
+  box-sizing: border-box;
+  width: min(calc(100% - 48px), 960px);
+  margin: 24px auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+
+.photo-admin-access {
+  max-width: 960px;
+  margin: 20px auto;
+  padding-inline: 24px;
+  color: var(--v2);
+}
+
+.photo-admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  min-height: 52px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 1px solid color-mix(in srgb, var(--vl) 45%, var(--w));
+  border-radius: var(--radius-md);
+  background: var(--w);
+}
+
+.photo-admin-bar p {
+  min-width: 0;
+  margin: 0;
+  color: var(--v2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.photo-admin-bar p[data-state="error"],
+.photo-admin-form-actions p[data-state="error"] {
+  color: var(--r-strong);
+}
+
+.photo-admin-bar p[data-state="success"],
+.photo-admin-form-actions p[data-state="success"] {
+  color: var(--g-strong);
+}
+
+.photo-admin-panel {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: var(--radius-xl);
+  background: var(--w);
+  box-shadow: var(--shadow-card);
+}
+
+.photo-admin-heading,
+.photo-admin-form-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.photo-admin-heading h2 {
+  margin: 0;
+  color: var(--vd);
+  font: 700 clamp(25px, 3.2vw, 34px)/1.16 Georgia, "Times New Roman", serif;
+}
+
+.photo-admin-heading .eyebrow {
+  margin: 0 0 4px;
+}
+
+.photo-admin-hint {
+  margin: 0 0 12px;
+  color: var(--v2);
+  font-size: 14px;
+}
+
+.photo-admin-summary {
+  min-height: 1.5em;
+  margin: 0 0 10px;
+  color: var(--vd);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.photo-admin-list {
+  display: grid;
+  gap: 8px;
+}
+
+.photo-admin-skeleton {
+  min-height: 84px;
+}
+
+.photo-admin-empty {
+  padding: 16px 0;
+  margin: 0;
+  color: var(--v2);
+}
+
+.photo-admin-record {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--vl) 45%, var(--w));
+  border-left: 4px solid var(--vl);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg) 42%, var(--w));
+}
+
+.photo-admin-record[data-state="published"] {
+  border-left-color: var(--g);
+}
+
+.photo-admin-record[data-state="missing"] {
+  border-left-color: var(--y);
+}
+
+.photo-admin-record-main {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 3px;
+}
+
+.photo-admin-record-main strong {
+  color: var(--vd);
+  overflow-wrap: anywhere;
+}
+
+.photo-admin-record-main > span:not(.photo-admin-badge) {
+  color: var(--v2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.photo-admin-badge {
+  display: inline-flex;
+  margin-top: 3px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vl) 25%, var(--w));
+  color: var(--v);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.photo-admin-badge[data-state="published"] {
+  background: #edf7ef;
+  color: #215335;
+}
+
+.photo-admin-badge[data-state="missing"] {
+  background: #fff7d6;
+  color: #695000;
+}
+
+.photo-admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo-admin-actions .button {
+  min-height: 40px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.photo-admin-actions .button-danger {
+  border-color: color-mix(in srgb, var(--r) 55%, var(--w));
+  background: var(--w);
+  color: var(--r-strong);
+}
+
+.photo-admin-actions .button-danger:hover {
+  border-color: var(--r-strong);
+  background: color-mix(in srgb, var(--r) 8%, var(--w));
+}
+
+.photo-admin-form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: clamp(14px, 3vw, 22px);
+  margin-top: 20px;
+  border: 1px solid color-mix(in srgb, var(--v) 30%, var(--vl));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg) 55%, var(--w));
+}
+
+.photo-admin-form-heading {
+  margin: 0 0 4px;
+}
+
+.photo-admin-form-heading h3 {
+  margin: 0;
+  color: var(--v);
+  font: 700 21px/1.2 Georgia, "Times New Roman", serif;
+}
+
+.photo-admin-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 14px;
+}
+
+.photo-admin-fields > * {
+  min-width: 0;
+}
+
+.photo-admin-wide {
+  grid-column: 1 / -1;
+}
+
+.photo-admin-form label:not(.photo-admin-check) {
+  display: block;
+  margin: 12px 0 5px;
+  color: var(--vd);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.photo-admin-form :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--vl) 70%, var(--w));
+  border-radius: var(--radius-sm);
+  background: var(--w);
+  color: var(--vd);
+  font: inherit;
+}
+
+.photo-admin-form :is(input, select):focus-visible {
+  outline: 3px solid var(--v);
+  outline-offset: 2px;
+}
+
+.photo-admin-field-hint {
+  margin: 4px 0 0;
+  color: var(--v2);
+  font-size: 13px;
+}
+
+.photo-admin-check {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--vl) 55%, var(--w));
+  border-radius: 999px;
+  background: var(--w);
+  color: var(--vd);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.photo-admin-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--v);
+}
+
+.photo-admin-check:has(input:disabled) {
+  color: var(--v2);
+}
+
+.photo-admin-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.photo-admin-form-actions p {
+  flex-basis: 100%;
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--v2);
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  body.foto-admin-page > #foto-admin {
+    width: calc(100% - 24px);
+    margin-block: 16px;
+  }
+
+  .photo-admin-panel {
+    padding: 14px;
+    border-radius: var(--radius-lg);
+  }
+
+  .photo-admin-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-admin-heading,
+  .photo-admin-form-heading {
+    align-items: flex-start;
+  }
+
+  .photo-admin-heading > .button,
+  .photo-admin-form-heading > .button,
+  .photo-admin-form-actions > .button {
+    width: 100%;
+  }
+
+  .photo-admin-record {
+    align-items: flex-start;
+  }
+
+  .photo-admin-actions {
+    width: 100%;
+  }
+
+  .photo-admin-actions .button {
+    flex: 1 1 auto;
+  }
+}

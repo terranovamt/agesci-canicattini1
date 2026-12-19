@@ -83,6 +83,14 @@ della stagione scout selezionata, dal 1° ottobre al 30 settembre. Il torneo
 L/C applica lo stesso intervallo ai punteggi delle sestiglie: al cambio stagione
 si azzerano i conteggi, non i soci né le loro assegnazioni.
 
+**Foto:** la pagina pubblica `foto/` elenca gli album condivisi di Synology
+Photos, per cartelle (branca) o per data, con ricerca semplice. Il sito non
+ospita né copia fotografie: apre soltanto i link pubblici degli album.
+L'amministratore li gestisce da **Album foto** (`area-riservata/foto.html`):
+incollando il link di un nuovo album, questo compare subito nella pagina pubblica,
+senza deploy e senza montare cartelle del NAS. I link restano nel database
+del NAS, mai nel repository. Vedere [docs/foto.md](docs/foto.md).
+
 > 📘 [Guida illustrata](area-riservata/assemblea/guida.html) (stesso stile della presentazione).
 
 ## Documentazione
@@ -97,6 +105,7 @@ si azzerano i conteggi, non i soci né le loro assegnazioni.
 | [docs/sviluppo-ia.md](docs/sviluppo-ia.md)                         | architettura NAS, comandi verificati, invarianti e checklist per lo sviluppo con IA |
 | [docs/soci.md](docs/soci.md)                                     | importazione AGESCI, schede, filtri, campi educativi, macro e documenti |
 | [docs/canzoniere.md](docs/canzoniere.md)                           | modello SQLite, API pubbliche e per capi, ChordPro e scorrimento |
+| [docs/foto.md](docs/foto.md)                                       | pagina Foto, link agli album Synology Photos, gestione admin e API |
 
 ## Indirizzi
 
@@ -110,9 +119,11 @@ restituisce 404; non viene creato un portfolio da questo repository.
 | ---------------------------- | -------------------------------------------------------------- |
 | Home / pubblico              | `.../` sotto il prefisso `/agesci-canicattini1/`                |
 | Canzoniere                   | `.../canzoniere/` (pubblico, ricerca e scheda canzone)          |
+| Foto                         | `.../foto/` (pubblico, link agli album Synology Photos con ricerca) |
 | Area riservata               | `.../area-riservata/` (codice censimento e password)           |
 | Gestione PDF                 | `.../area-riservata/documenti.html`                            |
 | Gestione Canzoniere | `.../area-riservata/canzoniere.html` (amministratore e capi con branca di servizio) |
+| Gestione Foto                | `.../area-riservata/foto.html` (solo amministratore: link degli album) |
 | Libro soci                   | `.../area-riservata/soci.html` (amministratore e capi assegnati) |
 | Attività                     | `.../area-riservata/attivita.html` (presenze, programmi, valutazioni e classifiche) |
 | Documenti pubblici assemblea | `.../assemblea/` (nessun login)                                |
@@ -179,6 +190,9 @@ quote saldate, acconti, debiti e versamenti in eccesso. Il torneo L/C ha uno
 storico di valutazioni; i percorsi comprendono cacce aperte e concluse,
 specialita' e brevetti in vari stati, con riconoscimenti gia' assegnati.
 Sono presenti anche una riunione oggi e un'uscita nei prossimi giorni.
+La pagina **Foto** mostra tre album di esempio con link fittizi
+(`photos.example.com`); da **Album foto** nell'area riservata puoi provare
+ad aggiungerne altri.
 Le date si adattano al giorno di avvio in Europe/Rome. Puoi modificare e
 salvare i dati normalmente: rimangono disponibili finche' il comando e' in
 esecuzione. **Ctrl+C** chiude il server ed elimina il database della demo;

@@ -1,0 +1,332 @@
+body.foto-page main#contenuto {
+  width: min(calc(100% - 32px), 1120px);
+  padding-top: 20px;
+}
+
+body.foto-page .foto-section {
+  margin: 0 0 20px;
+}
+
+body.foto-page .foto-section h1 {
+  margin: 0;
+  color: var(--vd);
+  font: 700 clamp(32px, 4vw, 46px)/1.12 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
+}
+
+.photo-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(130px, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid color-mix(in srgb, var(--vl) 55%, var(--w));
+  border-radius: var(--radius-lg);
+  background: var(--w);
+  box-shadow: var(--shadow-card);
+}
+
+.photo-filters > div {
+  min-width: 0;
+}
+
+.photo-filters label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--vd);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.photo-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--vl) 65%, var(--w));
+  border-radius: var(--radius-sm);
+  background: var(--w);
+  color: var(--vd);
+  font: inherit;
+}
+
+.photo-filter-actions {
+  display: flex;
+}
+
+.photo-filter-actions .button {
+  white-space: nowrap;
+}
+
+.photo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 6px;
+}
+
+.photo-view {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--vl) 65%, var(--w));
+  border-radius: 999px;
+  background: var(--w);
+}
+
+.photo-view button {
+  min-height: 40px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--v);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--motion-base, .2s) ease, color var(--motion-base, .2s) ease;
+}
+
+.photo-view button:hover {
+  background: color-mix(in srgb, var(--v) 9%, var(--w));
+}
+
+.photo-view button[aria-pressed="true"] {
+  background: var(--v);
+  color: var(--w);
+}
+
+.photo-view button:focus-visible {
+  outline: 3px solid var(--v);
+  outline-offset: 2px;
+}
+
+.photo-status {
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--v2);
+  font-size: 14px;
+}
+
+.photo-status:empty {
+  display: none;
+}
+
+.photo-group {
+  margin-top: 26px;
+}
+
+.photo-group > h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0 0 12px;
+  color: var(--vd);
+  font: 700 clamp(22px, 2.6vw, 28px)/1.2 Georgia, "Times New Roman", serif;
+  letter-spacing: -.015em;
+}
+
+.photo-group-count {
+  color: var(--v2);
+  font: 700 13px/1.2 Montserrat, system-ui, sans-serif;
+  letter-spacing: .04em;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  align-items: stretch;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.photo-results > .photo-grid {
+  margin-top: 20px;
+}
+
+.photo-skeleton {
+  min-height: 190px;
+}
+
+.photo-card {
+  --photo-accent: var(--v);
+  --photo-soft: color-mix(in srgb, var(--v) 8%, var(--w));
+  --photo-ink: var(--v);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 20px 20px;
+  border: 1px solid color-mix(in srgb, var(--vl) 45%, var(--w));
+  border-top: 5px solid var(--photo-accent);
+  border-radius: var(--radius-lg);
+  background: var(--w);
+  box-shadow: var(--shadow-card);
+}
+
+.photo-card[data-branch="L/C"] {
+  --photo-accent: #d3a817;
+  --photo-soft: #fff7d6;
+  --photo-ink: #695000;
+}
+
+.photo-card[data-branch="E/G"] {
+  --photo-accent: #398258;
+  --photo-soft: #edf7ef;
+  --photo-ink: #215335;
+}
+
+.photo-card[data-branch="R/S"] {
+  --photo-accent: #bc4e50;
+  --photo-soft: #fff0ef;
+  --photo-ink: #8a3033;
+}
+
+.photo-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--photo-soft);
+  color: var(--photo-ink);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.photo-branch img {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin: -1px 0 -1px -8px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--w);
+  object-fit: contain;
+}
+
+.photo-card h3 {
+  margin: 0;
+  color: var(--vd);
+  font: 700 21px/1.2 Georgia, "Times New Roman", serif;
+  overflow-wrap: anywhere;
+}
+
+.photo-card-meta {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--v2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-card .button {
+  width: 100%;
+  margin-top: auto;
+}
+
+.photo-empty {
+  padding: 28px 20px;
+  margin-top: 20px;
+  border: 1px dashed color-mix(in srgb, var(--vl) 75%, var(--w));
+  border-radius: var(--radius-lg);
+  background: var(--w);
+  text-align: center;
+}
+
+.photo-empty h2 {
+  margin: 0 0 8px;
+  color: var(--vd);
+  font: 700 22px/1.2 Georgia, "Times New Roman", serif;
+}
+
+.photo-empty p {
+  margin: 0 0 14px;
+  color: var(--v2);
+}
+
+.photo-empty p:last-child {
+  margin-bottom: 0;
+}
+
+.photo-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.photo-actions .button {
+  margin-top: 20px;
+}
+
+@media (max-width: 920px) {
+  .photo-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .photo-filter-search,
+  .photo-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  body.foto-page main#contenuto {
+    width: calc(100% - 24px);
+    padding-top: 14px;
+  }
+
+  body.foto-page .foto-section > .section-heading .eyebrow {
+    display: none;
+  }
+
+  body.foto-page .foto-section > .section-heading {
+    margin-bottom: 8px;
+  }
+
+  body.foto-page .foto-section h1 {
+    font-size: 30px;
+  }
+
+  .photo-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+    margin: 0 0 12px;
+  }
+
+  .photo-filters > div:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
+  .photo-filter-actions .button {
+    width: 100%;
+  }
+
+  .photo-toolbar {
+    align-items: stretch;
+  }
+
+  .photo-view {
+    width: 100%;
+  }
+
+  .photo-view button {
+    flex: 1;
+    padding-inline: 10px;
+  }
+
+  .photo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

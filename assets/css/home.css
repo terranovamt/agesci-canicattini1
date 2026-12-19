@@ -578,7 +578,7 @@ body.docs-page .document-grid { grid-template-columns: repeat(auto-fill, minmax(
   .dashboard-page #reserved-content[data-view="admin"] #riservata > * { grid-column: 1; grid-row: auto }
   .dashboard-page #reserved-content[data-view="admin"] #riservata > #dashboard-overview { grid-column: 1; grid-row: auto }
   .dashboard-page #reserved-content[data-view="admin"] #dashboard-branch-tools:not([hidden]) {
-    position: static; grid-row: auto; align-content: stretch; grid-template-columns: repeat(3, minmax(0, 1fr));
+    position: static; grid-row: auto; align-content: stretch; grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 0; gap: 8px; border-radius: 0; background: transparent
   }
   .dashboard-page #reserved-content[data-view="admin"] .dashboard-shortcuts-heading { display: block }

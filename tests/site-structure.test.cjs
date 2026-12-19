@@ -18,7 +18,7 @@ const files = (directory) =>
     );
 const pages = [
   ...fs.readdirSync(root).filter((file) => file.endsWith(".html")),
-  ...["area-riservata", "assemblea", "canzoniere", "documenti", "peg"].flatMap((directory) =>
+  ...["area-riservata", "assemblea", "canzoniere", "documenti", "foto", "peg"].flatMap((directory) =>
     files(directory).filter((file) => file.endsWith(".html")),
   ),
 ];
@@ -89,6 +89,7 @@ test("static build publishes only site files and refuses to overwrite source dir
       "area-riservata/statistiche.html",
       "canzoniere/index.html",
       "canzoniere/canzone.html",
+      "foto/index.html",
     ])
       assert.ok(fs.existsSync(path.join(directory, file)), file);
     assert.match(home, /<footer class="site-footer">/);
@@ -130,6 +131,7 @@ test("Messa is a standalone page, not an Attività section", () => {
     ["documenti/index.html", 'href="../messa"'],
     ["canzoniere/index.html", 'href="../messa"'],
     ["canzoniere/canzone.html", 'href="../messa"'],
+    ["foto/index.html", 'href="../messa"'],
     ["peg/edizioni/2026-2028.html", 'href="../../messa"'],
   ])
     assert.ok(read(file).includes(href), file + " includes Messa in the public navigation");

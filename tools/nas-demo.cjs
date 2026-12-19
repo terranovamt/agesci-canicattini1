@@ -112,6 +112,13 @@ async function startNasDemo({ dataDir, host = "127.0.0.1", filesDir = "" } = {})
       songSlugs: ["la-lanterna-demo", "il-ponte-di-carta-demo"],
       published: true,
     });
+    const { albums } = await request("foto/manage");
+    for (const [title, name] of [["Campo estivo 2025", "campo-estivo"], ["VDB 2025", "vdb"], ["Promesse 2026", "promesse"]]) {
+      const album = albums.find(item => item.title === title);
+      await request("foto/albums/" + album.id, "PATCH", {
+        revision: album.revision, url: "https://photos.example.com/share/demo-" + name, published: true,
+      });
+    }
     const { people } = await request("people");
     for (const [index, branch] of ["L/C", "E/G", "R/S"].entries()) {
       const code = String(7654321 + index);
@@ -344,7 +351,7 @@ if (require.main === module) {
     console.log("Codici: 23816938 amministratore | 7654321 L/C | 7654322 E/G | 7654323 R/S");
     console.log("Password per tutti gli account demo: " + app.password);
     console.log("Libro soci simulato: 40 censimenti 2026 su soci demo esistenti; i codici di voto si scaricano dai Censiti.");
-    console.log("Un anno di vita scout, 82 soci inventati, attivita, quote, torneo, percorsi, due brani inventati e una scaletta demo pubblicata.");
+    console.log("Un anno di vita scout, 82 soci inventati, attivita, quote, torneo, percorsi, due brani inventati, una scaletta demo pubblicata e tre album Foto con link di esempio.");
     console.log("Dati inventati in SQLite temporaneo. Alla chiusura vengono eliminati.");
     console.log("Nessuna connessione al NAS. Premi Ctrl+C per terminare.");
     let stopping = false;

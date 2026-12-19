@@ -19,6 +19,7 @@ pubblicazione GitHub Pages restano separati.
 │   ├── index.html                 Login e dashboard
 │   ├── documenti.html             Gestione e pubblicazione dei PDF
 │   ├── canzoniere.html           Gestione Canzoniere per admin e capi con branca di servizio
+│   ├── foto.html                  Link degli album Synology Photos mostrati in Foto (solo amministratore)
 │   ├── persone.html               Account e reset password (amministratore)
 │   ├── soci.html                  Libro soci, censimenti, percorsi e macro
 │   └── assemblea/                 Strumenti e applicazione assemblea
@@ -39,13 +40,15 @@ pubblicazione GitHub Pages restano separati.
 ├── canzoniere/                    Canzoniere pubblico
 │   ├── index.html                 Ricerca e filtri per canzoni
 │   └── canzone.html               Scheda pubblica selezionata tramite slug
+├── foto/                          Foto pubbliche (solo link agli album Synology Photos)
+│   └── index.html                 Album per cartelle o per data, con ricerca semplice
 ├── peg/                           Progetto Educativo di Gruppo
 │   ├── index.html                 Ingresso che rimanda all'edizione corrente
 │   └── edizioni/
 │       └── 2026-2028.html          Testo dell'edizione, con URL stabile nel tempo
 ├── assets/                        Risorse condivise dal sito
 │   ├── css/                       Tema, home, PEG e gestione documenti
-│   ├── js/                        Logica delle pagine, calendari, documenti, soci e Canzoniere
+│   ├── js/                        Logica delle pagine, calendari, documenti, soci, Canzoniere e Foto
 │   │   └── shared/                Accesso e stato assemblea usati da più sezioni
 │   ├── img/                       Loghi, icone, QR, texture e foto di gruppo
 │   ├── peg/                       Fotografie del progetto educativo
@@ -60,6 +63,7 @@ pubblicazione GitHub Pages restano separati.
 │   ├── nas.cjs                    Gateway HTTP, sessioni e dispatch delle API
 │   ├── members.cjs                Anagrafe e censimenti nel database esistente
 │   ├── canzoniere.cjs             Modello SQLite e API pubbliche/admin/capi del Canzoniere
+│   ├── photos.cjs                 Album Foto nel database e API pubblica/admin (tabella photo_albums)
 │   └── shared-files.cjs           Archivio condiviso OneDrive montato dal NAS
 ├── deploy/
 │   └── synology/                  Container, Nginx e aggiornamento dal branch NAS
@@ -134,6 +138,13 @@ I documenti riservati ai capi stanno nell'Archivio condiviso OneDrive. I vecchi
 documenti privati del sito sono stati dismessi: all'avvio il server elimina le
 tabelle `private_documents` e `private_documents_legacy`, poi esegue `VACUUM`
 per non lasciare copie dei PDF nel file del database.
+
+**Foto.** `foto/` e `area-riservata/foto.html` non contengono né ospitano
+fotografie: la pagina pubblica legge da `/api/foto` l'elenco dei link agli album
+condivisi di Synology Photos. L'elenco è nella tabella `photo_albums` del
+`site.sqlite`, gestita solo dall'amministratore (`server/photos.cjs`): un nuovo
+album pubblicato compare subito, senza deploy né cartelle montate. I link non
+vanno mai committati; dettagli, API e privacy in [Foto](foto.md).
 
 **Archivio condiviso OneDrive.** Synology Cloud Sync sincronizza in modo
 bidirezionale la cartella OneDrive del gruppo sul NAS. Se `NAS_FILES_HOST_DIR`

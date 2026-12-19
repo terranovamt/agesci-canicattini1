@@ -16,6 +16,7 @@ const publicEntries = [
   "calendars",
   "documenti",
   "canzoniere",
+  "foto",
   "area-riservata",
   "assemblea",
   "peg",
