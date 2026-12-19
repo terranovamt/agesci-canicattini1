@@ -9,8 +9,8 @@ procedura.
 ## Architettura e responsabilità
 
 - **Sito e interfacce:** le pagine sono in `index.html`, `area-riservata/`
-(incluso `canzoniere.html`), `assemblea/`, `canzoniere/`, `documenti/` e
-`peg/`. Gli script e gli stili condivisi sono
+(incluso `canzoniere.html` e `foto.html`), `assemblea/`, `canzoniere/`, `documenti/`,
+`foto/` e `peg/`. Gli script e gli stili condivisi sono
   in `assets/`; configurazione client in `config/site.js`. I contenuti delle
   slide sono in `area-riservata/assemblea/dati.js`; motore, setup, regia,
   rendering e sincronizzazione live sono separati in `core/` e `slides/`
@@ -29,7 +29,11 @@ procedura.
   le letture pubbliche e le scritture riservate all'admin e ai capi con branca
   di servizio, condividendo `assets/js/canzoniere-model.js` con i client. La
   rotta `/manage` include le scalette in bozza; il catalogo pubblico mostra
-  soltanto quelle pubblicate.
+  soltanto quelle pubblicate. `server/photos.cjs` conserva nella tabella
+  `photo_albums` i link agli album Synology Photos: lettura pubblica su
+  `/api/foto`, scritture riservate all'admin, `assets/js/foto-model.js` condiviso
+  con i client. Non serve né copia fotografie e nessun link reale va committato
+  (vedere [foto.md](foto.md)).
 - **Sviluppo locale:** `tools/nas-dev.cjs` avvia il gateway e il backend con
   un database demo persistente in `.local/nas-dev`, inizializzato al primo
   avvio con soci, capi, attivita' e percorsi fittizi; `tools/nas-demo.cjs`

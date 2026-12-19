@@ -10,6 +10,7 @@ const { createPeople, validatePassword } = require("./people.cjs");
 const { createMembers } = require("./members.cjs");
 const { createActivities } = require("./activities.cjs");
 const { createCanzoniere } = require("./canzoniere.cjs");
+const { createPhotos } = require("./photos.cjs");
 const { createVotes } = require("./votes.cjs");
 const { createSharedFiles } = require("./shared-files.cjs");
 const { createLiturgy } = require("./liturgy.cjs");
@@ -145,6 +146,7 @@ async function createNasServer({
   const members = createMembers(database, people);
   const activities = createActivities(database, people, audit);
   const canzoniere = createCanzoniere(database, people);
+  const photos = createPhotos(database, people, audit);
   const votes = createVotes(database, people);
   const sharedFiles = createSharedFiles(filesDir, people);
   const liturgy = createLiturgy(liturgyFetch, database);
@@ -241,7 +243,7 @@ async function createNasServer({
         );
       } catch {}
       if (response.statusCode < 400 && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
-          requestPath.startsWith("/api/") && !/^\/api\/(activities|audit\/page|documents|auth\/|logout|telemetry)/.test(requestPath)) {
+          requestPath.startsWith("/api/") && !/^\/api\/(activities|audit\/page|documents|foto|auth\/|logout|telemetry)/.test(requestPath)) {
         try {
           audit.record(people.user(sessionId(request)), "data.change", requestPath, { method: request.method });
         } catch (error) {
@@ -269,6 +271,7 @@ async function createNasServer({
       if (await people.handle(url.pathname, request, response,
         { body, send, cookie, sessionId, rateLimit, clearLimit: (key) => attempts.delete(key), ip, seconds: SESSION_SECONDS })) return;
       if (await canzoniere.handle(url.pathname, request, response, { body, send, sessionId, url })) return;
+      if (await photos.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await members.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await activities.handle(url.pathname, request, response, { body, send, sessionId })) return;
       if (await votes.handle(url.pathname, request, response, { body, send, sessionId, ip })) return;

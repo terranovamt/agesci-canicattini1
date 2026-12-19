@@ -44,7 +44,7 @@
         tools: [["Attività e route", "attivita.html", "calendar"], ["Rover e scolte", "soci.html", "people"]] },
     };
     const profile = user?.admin
-      ? { title: "Benvenuto", tools: [["Tutte le attività", "attivita.html", "calendar"], ["Libro soci", "soci.html", "people"], ["Accessi capi", "persone.html", "settings"]] }
+      ? { title: "Benvenuto", tools: [["Tutte le attività", "attivita.html", "calendar"], ["Libro soci", "soci.html", "people"], ["Album foto", "foto.html", "photo"], ["Accessi capi", "persone.html", "settings"]] }
       : profiles[user?.serviceBranch];
     if (!profile) return;
     if (!user.admin) $("reserved-content").setAttribute("data-branch", user.serviceBranch);

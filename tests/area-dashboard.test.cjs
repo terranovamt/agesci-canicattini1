@@ -672,7 +672,7 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       const shortcuts = document.getElementById("dashboard-branch-tools");
       shortcuts.hidden = false;
       for (const [label, href] of [["Tutte le attività", "attivita.html"],
-        ["Libro soci", "soci.html"], ["Accessi capi", "persone.html"]]) {
+        ["Libro soci", "soci.html"], ["Album foto", "foto.html"], ["Accessi capi", "persone.html"]]) {
         const link = document.createElement("a");
         link.className = "button";
         link.href = href;
@@ -742,7 +742,7 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
         measured.documentsWide = Math.abs(documents.width - layout.width) < 1;
         const actions = [...document.querySelectorAll("#dashboard-branch-tools .button")];
         const boxes = actions.map(action => action.getBoundingClientRect());
-        measured.separated = boxes.length === 3 && boxes.every((box, index) =>
+        measured.separated = boxes.length === 4 && boxes.every((box, index) =>
           boxes.slice(index + 1).every(next => box.bottom <= next.top || box.right <= next.left));
         measured.links = actions.map(action => action.getAttribute("href"));
         measured.noDuplicateLinks = [...document.querySelectorAll("#dashboard-branch-tools a")].every(shortcut =>
@@ -826,7 +826,7 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       }
       const [tools] = measured.panels;
       assert.equal(tools.separated, true);
-      assert.deepEqual(tools.links, ["attivita.html", "soci.html", "persone.html"]);
+      assert.deepEqual(tools.links, ["attivita.html", "soci.html", "foto.html", "persone.html"]);
       assert.equal(tools.noDuplicateLinks, true);
       assert.equal(tools.censusFits, true);
       assert.equal(tools.branchesOneRow, true);

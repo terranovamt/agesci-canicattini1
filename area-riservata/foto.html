@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Gestione Foto · Canicattini 1</title>
+    <link rel="icon" href="../assets/img/emblema-2colori-noname.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/css/theme.css" />
+    <link rel="stylesheet" href="../assets/css/home.css" />
+    <link rel="stylesheet" href="../assets/css/nas.css" />
+    <link rel="stylesheet" href="../assets/css/foto-admin.css" />
+  </head>
+  <body class="reserved-page foto-admin-page">
+    <a class="skip-link" href="#foto-admin">Vai alla gestione Foto</a>
+    <header class="reserved-header">
+      <a href="./">← Area riservata</a>
+      <h1>Gestione Foto</h1>
+      <a href="../foto/">Pagina pubblica ↗</a>
+    </header>
+    <p id="foto-admin-access-status" class="photo-admin-access" role="status" aria-live="polite">
+      Verifica della sessione amministrativa…
+    </p>
+    <main id="foto-admin" class="photo-admin" aria-busy="true" hidden>
+      <div class="photo-admin-bar">
+        <p id="foto-admin-status" role="status" aria-live="polite">Caricamento degli album…</p>
+        <button id="foto-admin-reload" class="button button-secondary" type="button">Ricarica</button>
+      </div>
+
+      <section class="photo-admin-panel" aria-labelledby="photo-admin-title">
+        <div class="photo-admin-heading">
+          <div>
+            <p class="eyebrow">Pagina pubblica Foto</p>
+            <h2 id="photo-admin-title">Album fotografici</h2>
+          </div>
+          <button id="photo-admin-new" class="button button-primary" type="button">Nuovo album</button>
+        </div>
+        <p class="photo-admin-hint">
+          Crea l’album su Synology Photos, attiva il link pubblico di condivisione e incollalo qui: l’album compare
+          subito nella pagina pubblica, senza aggiornare il sito. Chiunque apra il link vede l’album, quindi pubblica
+          solo album adatti a tutti.
+        </p>
+        <p id="photo-admin-summary" class="photo-admin-summary" role="status" aria-live="polite"></p>
+        <div id="photo-admin-list" class="photo-admin-list" aria-busy="true">
+          <article class="loading-skeleton photo-admin-skeleton" aria-hidden="true"></article>
+          <article class="loading-skeleton photo-admin-skeleton" aria-hidden="true"></article>
+          <article class="loading-skeleton photo-admin-skeleton" aria-hidden="true"></article>
+        </div>
+
+        <form id="photo-admin-form" class="photo-admin-form" aria-labelledby="photo-admin-form-title" hidden>
+          <div class="photo-admin-form-heading">
+            <h3 id="photo-admin-form-title">Nuovo album</h3>
+            <button id="photo-admin-cancel" class="button button-secondary" type="button">Annulla</button>
+          </div>
+          <div class="photo-admin-fields">
+            <div class="photo-admin-wide">
+              <label for="photo-admin-name">Titolo</label>
+              <input id="photo-admin-name" type="text" maxlength="120" autocomplete="off" required />
+            </div>
+            <div class="photo-admin-wide">
+              <label for="photo-admin-url">Link dell’album condiviso</label>
+              <input
+                id="photo-admin-url"
+                type="url"
+                inputmode="url"
+                maxlength="1000"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="https://…"
+                aria-describedby="photo-admin-url-hint"
+              />
+              <p id="photo-admin-url-hint" class="photo-admin-field-hint">
+                Senza link l’album resta una bozza e non compare nella pagina pubblica.
+              </p>
+            </div>
+            <div>
+              <label for="photo-admin-branch">Branca</label>
+              <select id="photo-admin-branch"></select>
+            </div>
+            <div>
+              <label for="photo-admin-photos">Numero di foto</label>
+              <input id="photo-admin-photos" type="number" min="0" max="1000000" step="1" inputmode="numeric" />
+            </div>
+            <div>
+              <label for="photo-admin-start">Data di inizio</label>
+              <input id="photo-admin-start" type="date" />
+            </div>
+            <div>
+              <label for="photo-admin-end">Data di fine</label>
+              <input id="photo-admin-end" type="date" aria-describedby="photo-admin-end-hint" />
+              <p id="photo-admin-end-hint" class="photo-admin-field-hint">Lasciala vuota per un evento di un solo giorno.</p>
+            </div>
+            <div class="photo-admin-wide">
+              <label class="photo-admin-check" for="photo-admin-published">
+                <input id="photo-admin-published" type="checkbox" disabled />
+                <span>Visibile nella pagina pubblica</span>
+              </label>
+            </div>
+          </div>
+          <div class="photo-admin-form-actions">
+            <button id="photo-admin-save" class="button button-primary" type="submit">Salva album</button>
+            <p id="photo-admin-form-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+      </section>
+    </main>
+    <noscript><p>Attiva JavaScript per gestire gli album fotografici.</p></noscript>
+    <script src="../config/site.js" defer></script>
+    <script src="../assets/js/nas-nav.js" defer></script>
+    <script src="../assets/js/nas-telemetry.js" defer></script>
+    <script src="../assets/js/shared/accesso.js" defer></script>
+    <script src="../assets/js/foto-model.js" defer></script>
+    <script src="../assets/js/foto-admin.js" defer></script>
+  </body>
+</html>
