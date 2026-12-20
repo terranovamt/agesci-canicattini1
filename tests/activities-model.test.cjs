@@ -81,12 +81,12 @@ test("Messa is available Saturday from 17:00 Rome time through Sunday night", ()
   assert.equal(M.massWindow(new Date("2026-12-13T23:00:00Z")), false);
 });
 
-test("nextSunday always selects a strictly future Sunday", () => {
+test("nextSunday selects today when today is Sunday and otherwise the next Sunday", () => {
   assert.equal(M.nextSunday("2026-12-11"), "2026-12-13");
-  assert.equal(M.nextSunday("2026-12-13"), "2026-12-20");
+  assert.equal(M.nextSunday("2026-12-13"), "2026-12-13");
   assert.equal(M.nextSunday("2026-12-14"), "2026-12-20");
   assert.equal(M.nextSunday("2026-12-19"), "2026-12-20");
-  assert.equal(M.nextSunday("2026-12-20"), "2026-12-27");
+  assert.equal(M.nextSunday("2026-12-20"), "2026-12-20");
   assert.equal(M.nextSunday("not-a-date"), null);
 });
 

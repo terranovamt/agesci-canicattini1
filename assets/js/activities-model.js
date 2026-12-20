@@ -92,7 +92,7 @@
   function nextSunday(dateValue = clock().date) {
     const date = new Date(dateValue + 'T00:00:00Z');
     if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateValue) return null;
-    date.setUTCDate(date.getUTCDate() + 7 - date.getUTCDay());
+    date.setUTCDate(date.getUTCDate() + (7 - date.getUTCDay()) % 7);
     return date.toISOString().slice(0, 10);
   }
   function liveProgram(event, now = new Date()) {
