@@ -55,113 +55,186 @@
         </details>
       </section>
       <section id="riservata" hidden>
-        <p id="dashboard-session-status" class="dashboard-login-status" role="status" aria-live="polite"></p>
-        <a id="dashboard-transfers-alert" class="dashboard-alert" href="soci.html" hidden></a>
-        <article id="dashboard-event-panel" class="dashboard-workflow dashboard-upcoming-event" aria-labelledby="dashboard-event-heading" hidden>
-          <div class="dashboard-event-main">
-            <h2 id="dashboard-event-heading">La prossima attività</h2>
-            <h3 id="dashboard-event-title">Caricamento…</h3>
-            <p id="dashboard-event-details" role="status">Lettura del programma e delle quote.</p>
-            <div id="dashboard-event-now" class="dashboard-event-now" hidden>
-              <p id="dashboard-event-clock" class="eyebrow" aria-live="off"></p>
-              <h4 id="dashboard-event-moment" aria-live="polite"></h4>
-              <p id="dashboard-event-next"></p>
-              <details class="dashboard-moment-details">
-                <summary>Dettagli del momento</summary>
-                <p id="dashboard-event-place"></p>
-                <p id="dashboard-event-description"></p>
-                <p id="dashboard-event-materials"></p>
-              </details>
+        <nav class="dashboard-navigation" aria-label="Area riservata">
+          <div class="dashboard-navigation-desktop">
+            <div class="dashboard-nav-group">
+              <h2>Gruppo</h2>
+              <a href="./" aria-current="page"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#flag"/></svg><span>Home</span></a>
+              <a href="attivita.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Attività</span></a>
+              <a href="soci.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Libro soci</span></a>
+              <a href="foto.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg><span>Album foto</span></a>
             </div>
-            <div class="dashboard-event-actions">
-              <a id="dashboard-event-action" class="button button-primary" href="attivita.html">Apri programma</a>
-              <a id="dashboard-attendance-action" class="button button-secondary" href="attivita.html" hidden>Presenze</a>
-              <button id="dashboard-event-retry" class="button button-secondary" type="button" hidden>Riprova</button>
+            <div class="dashboard-nav-group">
+              <h2>Contenuti</h2>
+              <a href="../messa"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Messa</span></a>
+              <a href="documenti.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg><span>Documenti</span></a>
+              <a href="canzoniere.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#trophy"/></svg><span>Canzoniere</span></a>
+            </div>
+            <div class="dashboard-nav-group">
+              <h2>Gestione</h2>
+              <a href="assemblea/setup.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Assemblea</span></a>
+              <a href="persone.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Accessi capi</span></a>
+              <a href="statistiche.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Sito e server</span></a>
             </div>
           </div>
-          <div class="dashboard-event-summary">
-            <p id="dashboard-event-presence" class="dashboard-hint"></p>
-            <p id="dashboard-event-preparation" class="dashboard-hint"></p>
-            <p id="dashboard-event-finances" class="dashboard-hint"></p>
-            <a id="dashboard-fees-action" class="dashboard-fees-link" href="attivita.html" hidden>Quote · Da ricevere →</a>
+          <div class="dashboard-navigation-mobile">
+            <a href="./" aria-current="page"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#flag"/></svg><span>Home</span></a>
+            <a href="attivita.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Attività</span></a>
+            <a href="soci.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Soci</span></a>
+            <a href="foto.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg><span>Foto</span></a>
+            <details class="dashboard-mobile-more">
+              <summary><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Altro</span></summary>
+              <div class="dashboard-mobile-more-panel">
+                <div class="dashboard-nav-group">
+                  <h2>Contenuti</h2>
+                  <a href="../messa"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Messa</span></a>
+                  <a href="documenti.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg><span>Documenti</span></a>
+                  <a href="canzoniere.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#trophy"/></svg><span>Canzoniere</span></a>
+                </div>
+                <div class="dashboard-nav-group">
+                  <h2>Gestione</h2>
+                  <a href="assemblea/setup.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Assemblea</span></a>
+                  <a href="persone.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Accessi capi</span></a>
+                  <a href="statistiche.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Sito e server</span></a>
+                </div>
+              </div>
+            </details>
           </div>
-        </article>
-        <h2 id="dashboard-shortcuts-heading" class="dashboard-shortcuts-heading" hidden>Accesso rapido</h2>
-        <nav id="dashboard-branch-tools" class="dashboard-branch-tools" aria-label="Strumenti della tua branca" hidden></nav>
-        <template id="dashboard-shortcut-icons">
-          <svg class="dashboard-shortcut-icon" data-icon="calendar" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>
-          <svg class="dashboard-shortcut-icon" data-icon="people" aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg>
-          <svg class="dashboard-shortcut-icon" data-icon="map" aria-hidden="true"><use href="../assets/img/area-icons.svg#map"/></svg>
-          <svg class="dashboard-shortcut-icon" data-icon="trophy" aria-hidden="true"><use href="../assets/img/area-icons.svg#trophy"/></svg>
-          <svg class="dashboard-shortcut-icon" data-icon="photo" aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg>
-          <svg class="dashboard-shortcut-icon" data-icon="settings" aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg>
-        </template>
-        <section id="dashboard-overview" class="dashboard-overview-section" aria-labelledby="dashboard-overview-title">
-        <h2 id="dashboard-overview-title" class="dashboard-overview-title">Gestione e risorse</h2>
-        <article id="dashboard-group-overview" class="group-census-overview" aria-labelledby="group-census-title" hidden>
-          <div class="metrics-heading">
-            <h2 id="group-census-title">Censimenti per branca</h2>
-            <button id="dashboard-group-retry" class="button button-secondary" type="button" hidden>Riprova</button>
-          </div>
-          <p id="dashboard-group-status" class="group-census-status" role="status" aria-live="polite">Caricamento censimenti…</p>
-          <dl id="dashboard-group-counts" class="group-census-counts"></dl>
-        </article>
-        <div class="dashboard-layout" id="dashboard-layout">
-          <article id="dashboard-messa-tool" class="dashboard-tool dashboard-layout-wide">
-            <h2>Messa</h2>
-            <p>Segui in pagina la celebrazione della prossima domenica.</p>
-            <a class="button button-secondary" href="../messa">Apri la guida della Messa →</a>
-          </article>
-          <article id="documents-tool" class="dashboard-tool dashboard-layout-wide">
-            <h2>Gestione documenti</h2>
-            <p>Caricamento e organizzazione dei materiali del gruppo.</p>
-            <a class="button button-secondary" href="documenti.html">Carica o gestisci documenti →</a>
-          </article>
-          <article id="dashboard-canzoniere-tool" class="dashboard-tool dashboard-layout-wide" hidden>
-            <h2>Gestione Canzoniere</h2>
-            <p>Modifica canzoni, tag, album e scalette pubbliche.</p>
-            <a class="button button-secondary" href="canzoniere.html">Apri gestione Canzoniere →</a>
-          </article>
-          <section class="dashboard-workflow dashboard-layout-wide" id="dashboard-assembly-panel" aria-labelledby="workflow-title">
-            <h2 id="workflow-title">Assemblea di gruppo</h2>
-            <h3 id="dashboard-assembly-title">Caricamento…</h3>
-            <p id="dashboard-assembly-details" role="status">Lettura dei dati pubblicati.</p>
-            <button id="dashboard-assembly-retry" class="button button-secondary" type="button" hidden>Riprova caricamento</button>
-            <p class="dashboard-publication-notice">Riepilogo dei dati pubblicati, non della diretta. Prima di iniziare, pubblica le modifiche locali del setup e verifica la vista pubblico.</p>
-            <div class="dashboard-assembly-actions">
-              <a class="button button-secondary" href="assemblea/setup.html">Apri il setup →</a>
-              <a class="button button-secondary" href="assemblea/regia.html">Apri la regia →</a>
-              <a class="text-link" href="assemblea/guida.html">Leggi la guida completa →</a>
+        </nav>
+        <div class="dashboard-home">
+          <p id="dashboard-session-status" class="dashboard-login-status" role="status" aria-live="polite"></p>
+          <a id="dashboard-transfers-alert" class="dashboard-alert" href="soci.html" hidden></a>
+          <article id="dashboard-event-panel" class="dashboard-workflow dashboard-upcoming-event" aria-labelledby="dashboard-event-heading" hidden>
+            <div class="dashboard-event-main">
+              <h2 id="dashboard-event-heading">La prossima attività</h2>
+              <h3 id="dashboard-event-title">Caricamento…</h3>
+              <p id="dashboard-event-details" role="status">Lettura del programma e delle quote.</p>
+              <div id="dashboard-event-now" class="dashboard-event-now" hidden>
+                <p id="dashboard-event-clock" class="eyebrow" aria-live="off"></p>
+                <h4 id="dashboard-event-moment" aria-live="polite"></h4>
+                <p id="dashboard-event-next"></p>
+                <details class="dashboard-moment-details">
+                  <summary>Dettagli del momento</summary>
+                  <p id="dashboard-event-place"></p>
+                  <p id="dashboard-event-description"></p>
+                  <p id="dashboard-event-materials"></p>
+                </details>
+              </div>
+              <div class="dashboard-event-actions">
+                <a id="dashboard-event-action" class="button button-primary" href="attivita.html">Apri programma</a>
+                <a id="dashboard-attendance-action" class="button button-secondary" href="attivita.html" hidden>Presenze</a>
+                <button id="dashboard-event-retry" class="button button-secondary" type="button" hidden>Riprova</button>
+              </div>
             </div>
+            <div class="dashboard-event-summary">
+              <p id="dashboard-event-presence" class="dashboard-hint"></p>
+              <p id="dashboard-event-preparation" class="dashboard-hint"></p>
+              <p id="dashboard-event-finances" class="dashboard-hint"></p>
+              <a id="dashboard-fees-action" class="dashboard-fees-link" href="attivita.html" hidden>Quote · Da ricevere →</a>
+            </div>
+          </article>
+          <article id="dashboard-branch-agenda" class="dashboard-workflow dashboard-branch-agenda" aria-labelledby="dashboard-branch-agenda-title" hidden>
+            <p class="eyebrow">AGENDA DI BRANCA</p>
+            <h2 id="dashboard-branch-agenda-title">Programma della tua branca</h2>
+            <p id="dashboard-branch-agenda-details">Attività, presenze e preparazione della tua branca.</p>
+            <a id="dashboard-branch-agenda-action" class="button button-primary" href="attivita.html">Apri il programma →</a>
+          </article>
+          <div class="dashboard-summary-row">
+            <article id="dashboard-group-overview" class="group-census-overview" aria-labelledby="group-census-title" hidden>
+              <div class="metrics-heading">
+                <h2 id="group-census-title">Censimenti per branca</h2>
+                <a class="dashboard-census-action" href="soci.html">Apri libro soci →</a>
+                <button id="dashboard-group-retry" class="button button-secondary" type="button" hidden>Riprova</button>
+              </div>
+              <p id="dashboard-group-status" class="group-census-status" role="status" aria-live="polite">Caricamento censimenti…</p>
+              <div id="dashboard-group-bar" class="group-census-bar" role="img" aria-label="Distribuzione censimenti per branca"></div>
+              <dl id="dashboard-group-counts" class="group-census-counts"></dl>
+            </article>
+            <article id="dashboard-pending-overview" class="dashboard-pending-overview" aria-labelledby="dashboard-pending-title" hidden>
+              <h2 id="dashboard-pending-title">In sospeso</h2>
+              <p id="dashboard-pending-status" role="status" aria-live="polite">Riepilogo non disponibile.</p>
+            </article>
+          </div>
+          <section id="dashboard-shortcuts-panel" hidden aria-hidden="true">
+            <h2 id="dashboard-shortcuts-heading" class="dashboard-shortcuts-heading" hidden>
+              <span class="dashboard-shortcuts-label-wide">Accesso rapido</span>
+              <span class="dashboard-shortcuts-label-mobile">Più usati</span>
+            </h2>
+            <nav id="dashboard-branch-tools" class="dashboard-branch-tools" aria-label="Strumenti della tua branca" hidden></nav>
           </section>
-          <article id="dashboard-documents-panel" class="library-overview dashboard-layout-wide" aria-labelledby="dashboard-documents-title">
-            <h2 id="dashboard-documents-title">Documenti pubblicati</h2>
-            <p id="dashboard-documents-status" role="status">Caricamento dell’indice PDF…</p>
-            <ul id="dashboard-document-links"></ul>
-            <button id="dashboard-documents-retry" class="button button-secondary" type="button" hidden>Riprova caricamento</button>
-            <a class="text-link" href="../documenti/">Consulta i PDF pubblicati →</a>
-          </article>
-          <article id="dashboard-metrics" class="dashboard-metrics dashboard-secondary dashboard-layout-wide" aria-labelledby="dashboard-metrics-title" hidden>
-            <h2 id="dashboard-metrics-title">Sito e server</h2>
-            <a class="text-link" href="statistiche.html">Statistiche sito →</a>
-            <p id="dashboard-metrics-status" class="metrics-status" role="status" aria-live="polite">Caricamento...</p>
-            <dl class="metrics-overview">
-              <div><dt>Visite oggi</dt><dd id="dashboard-visits">-</dd></div>
-              <div><dt>Persone uniche oggi sul sito</dt><dd id="dashboard-connections">-</dd></div>
-              <div><dt>Flussi SSE tecnici attivi</dt><dd id="dashboard-streams">-</dd></div>
-              <div><dt>CPU NAS</dt><dd id="dashboard-cpu">-</dd></div>
-              <div><dt>RAM NAS</dt><dd id="dashboard-ram">-</dd></div>
-              <div><dt>Segnalazioni oggi</dt><dd id="dashboard-errors">-</dd></div>
-            </dl>
-            <h3 id="dashboard-waiting-title" class="dashboard-waiting-title">Pagine di caricamento</h3>
-            <p class="dashboard-hint">Mostrate durante gli aggiornamenti del sito: di giorno la tenda, di sera il fuoco di bivacco.</p>
-            <div class="dashboard-assembly-actions" role="group" aria-labelledby="dashboard-waiting-title">
-              <a id="dashboard-waiting-day" class="button button-secondary" href="../attesa.html?tema=giorno&amp;anteprima" target="_blank" rel="noopener">Anteprima giorno ↗</a>
-              <a id="dashboard-waiting-night" class="button button-secondary" href="../attesa.html?tema=notte&amp;anteprima" target="_blank" rel="noopener">Anteprima notte ↗</a>
-            </div>
-          </article>
+          <template id="dashboard-shortcut-icons">
+            <svg class="dashboard-shortcut-icon" data-icon="calendar" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="people" aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="map" aria-hidden="true"><use href="../assets/img/area-icons.svg#map"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="trophy" aria-hidden="true"><use href="../assets/img/area-icons.svg#trophy"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="photo" aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="settings" aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg>
+          </template>
+          <section id="dashboard-overview" class="dashboard-overview-section" aria-labelledby="dashboard-overview-title">
+            <details class="dashboard-extra">
+              <summary id="dashboard-overview-title">Altro</summary>
+              <div class="dashboard-layout" id="dashboard-layout">
+                <article id="dashboard-messa-tool" class="dashboard-tool dashboard-layout-wide">
+                  <h2>Messa</h2>
+                  <p>Segui in pagina la celebrazione della prossima domenica.</p>
+                  <a class="button button-secondary" href="../messa">Apri la guida della Messa →</a>
+                </article>
+                <article id="documents-tool" class="dashboard-tool dashboard-layout-wide">
+                  <h2>Gestione documenti</h2>
+                  <p>Caricamento e organizzazione dei materiali del gruppo.</p>
+                  <a class="button button-secondary" href="documenti.html">Carica o gestisci documenti →</a>
+                </article>
+                <article id="dashboard-canzoniere-tool" class="dashboard-tool dashboard-layout-wide" hidden>
+                  <h2>Gestione Canzoniere</h2>
+                  <p>Modifica canzoni, tag, album e scalette pubbliche.</p>
+                  <a class="button button-secondary" href="canzoniere.html">Apri gestione Canzoniere →</a>
+                </article>
+                <section class="dashboard-workflow dashboard-layout-wide" id="dashboard-assembly-panel" aria-labelledby="workflow-title">
+                  <h2 id="workflow-title">Assemblea di gruppo</h2>
+                  <h3 id="dashboard-assembly-title">Caricamento…</h3>
+                  <p id="dashboard-assembly-details" role="status">Lettura dei dati pubblicati.</p>
+                  <button id="dashboard-assembly-retry" class="button button-secondary" type="button" hidden>Riprova caricamento</button>
+                  <p class="dashboard-publication-notice">Riepilogo dei dati pubblicati, non della diretta. Prima di iniziare, pubblica le modifiche locali del setup e verifica la vista pubblico.</p>
+                  <div class="dashboard-assembly-actions">
+                    <a class="button button-secondary" href="assemblea/setup.html">Apri il setup →</a>
+                    <a class="button button-secondary" href="assemblea/regia.html">Apri la regia →</a>
+                    <a class="text-link" href="assemblea/guida.html">Leggi la guida completa →</a>
+                  </div>
+                </section>
+                <article id="dashboard-documents-panel" class="library-overview dashboard-layout-wide" aria-labelledby="dashboard-documents-title">
+                  <h2 id="dashboard-documents-title">Documenti pubblicati</h2>
+                  <p id="dashboard-documents-status" role="status">Caricamento dell’indice PDF…</p>
+                  <ul id="dashboard-document-links"></ul>
+                  <button id="dashboard-documents-retry" class="button button-secondary" type="button" hidden>Riprova caricamento</button>
+                  <a class="text-link" href="../documenti/">Consulta i PDF pubblicati →</a>
+                </article>
+                <details class="dashboard-server-details">
+                  <summary>Sito e server</summary>
+                  <article id="dashboard-metrics" class="dashboard-metrics dashboard-secondary dashboard-layout-wide" aria-labelledby="dashboard-metrics-title" hidden>
+                    <h2 id="dashboard-metrics-title" class="dashboard-visually-hidden">Sito e server</h2>
+                    <a class="text-link" href="statistiche.html">Statistiche sito →</a>
+                    <p id="dashboard-metrics-status" class="metrics-status" role="status" aria-live="polite">Caricamento...</p>
+                    <dl class="metrics-overview">
+                      <div><dt>Visite oggi</dt><dd id="dashboard-visits">-</dd></div>
+                      <div><dt>Persone uniche oggi sul sito</dt><dd id="dashboard-connections">-</dd></div>
+                      <div><dt>Flussi SSE tecnici attivi</dt><dd id="dashboard-streams">-</dd></div>
+                      <div><dt>CPU NAS</dt><dd id="dashboard-cpu">-</dd></div>
+                      <div><dt>RAM NAS</dt><dd id="dashboard-ram">-</dd></div>
+                      <div><dt>Segnalazioni oggi</dt><dd id="dashboard-errors">-</dd></div>
+                    </dl>
+                    <h3 id="dashboard-waiting-title" class="dashboard-waiting-title">Pagine di caricamento</h3>
+                    <p class="dashboard-hint">Mostrate durante gli aggiornamenti del sito: di giorno la tenda, di sera il fuoco di bivacco.</p>
+                    <div class="dashboard-assembly-actions" role="group" aria-labelledby="dashboard-waiting-title">
+                      <a id="dashboard-waiting-day" class="button button-secondary" href="../attesa.html?tema=giorno&amp;anteprima" target="_blank" rel="noopener">Anteprima giorno ↗</a>
+                      <a id="dashboard-waiting-night" class="button button-secondary" href="../attesa.html?tema=notte&amp;anteprima" target="_blank" rel="noopener">Anteprima notte ↗</a>
+                    </div>
+                  </article>
+                </details>
+              </div>
+            </details>
+          </section>
         </div>
-        </section>
+
       </section>
     </main>
     <!-- include:footer {"top":"reserved-content"} -->

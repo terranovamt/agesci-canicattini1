@@ -168,6 +168,10 @@ test("public Canzoniere has an index and a slug-based song detail page", () => {
   assert.doesNotMatch(canzoniereIndex, /La tua scaletta|Genera una scaletta|personal-playlist|playlist-generator|quick-presets/);
   assert.match(read("assets/css/canzoniere.css"), /prefers-reduced-motion:\s*reduce/);
   assert.match(read("assets/css/canzoniere.css"), /@media print/);
+  assert.match(read("assets/css/messa.css"), /@media print/);
+  assert.match(read("assets/css/messa.css"), /\.messa-status--loaded\s*\{\s*display:\s*none\s*!important/);
+  for (const id of ["messa-date-previous", "messa-date-picker", "messa-date-next"])
+    assert.match(read("messa.html"), new RegExp(`id="${id}"`));
   assert.doesNotMatch(read("canzoniere/index.html") + read("canzoniere/canzone.html"), /<script[^>]+(?:src|href)="https?:/);
 });
 

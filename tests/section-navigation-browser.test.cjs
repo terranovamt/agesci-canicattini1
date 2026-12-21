@@ -61,6 +61,7 @@ function fixture(file) {
       window.errors = [];
       addEventListener('error', event => errors.push(event.message));
       window.LIVE = { nas: ${file.startsWith('area-riservata/')}, basePath: '' };
+      window.NAS = { user: { admin: true } };
       ${read('assets/js/nas-nav.js')}
       ${read('assets/js/shared/section-nav.js')}
       ${file === 'area-riservata/assemblea/index.html' ? read('area-riservata/assemblea/core/base.js') : ''}
@@ -168,15 +169,109 @@ test('all screens fit real responsive viewports and section navigation preserves
               }
             }
             const navs = [...doc.querySelectorAll('[data-section-nav]')];
+            if (width === 375 && names[page] === 'area-riservata/index.html') {
+              const primary = doc.querySelector('.reserved-bottom-nav');
+              const more = primary.querySelector('.reserved-bottom-more');
+              more.open = true;
+              record({ fiveHomeItems: [...primary.children].length === 5 &&
+                [...primary.children].map(item => item.querySelector(':scope > span')?.textContent.trim() ||
+                  item.querySelector('summary span')?.textContent.trim()).join('|') === 'Home|Attività|Soci|Documenti|Altro',
+                moreOpens: more.open && visible(more.querySelector('.reserved-bottom-more-panel')),
+                photoInMore: !!more.querySelector('.reserved-bottom-more-panel a[href="/area-riservata/foto.html"]') &&
+                  ![...more.querySelectorAll('.reserved-bottom-more-panel a')].some(link => link.textContent.trim() === 'Documenti'),
+                managementInMore: !more.querySelector('.reserved-bottom-nav-management').hidden });
+              more.open = false;
+            }
+            if (width === 375 && names[page] === 'area-riservata/attivita.html') {
+              const primary = doc.querySelector('.reserved-bottom-nav');
+              const tournament = doc.getElementById('tournament-tab');
+              tournament.hidden = false;
+              tournament.querySelector('span').textContent = 'Olimpiadi';
+              const labels = () => [...primary.children].map(item =>
+                item.querySelector(':scope > span')?.textContent.trim() ||
+                item.querySelector('summary span')?.textContent.trim()).join('|');
+              const dynamicLayout = await waitFor(() => labels() ===
+                'Home|Attività|Percorsi|Olimpiadi|Soci');
+              const activeActivity = primary.querySelector('[data-section-target="events-panel"]');
+              const activeStyle = win.getComputedStyle(activeActivity);
+              const paths = primary.querySelector('[data-section-target="paths-panel"]');
+              paths.click();
+              record({ fiveActivityItems: dynamicLayout,
+                activeStyleSoft: activeStyle.backgroundColor !== 'rgb(33, 22, 56)' &&
+                  activeStyle.color !== 'rgb(255, 255, 255)' && activeStyle.boxShadow !== 'none',
+                activityPanelControls: paths.getAttribute('aria-controls') === 'paths-panel' &&
+                  paths.getAttribute('aria-pressed') === 'true' &&
+                  paths.getAttribute('aria-current') === 'page' &&
+                  !doc.getElementById('paths-panel').hidden && win.location.hash === '#paths-panel',
+                activitySectionBorder: !!primary.querySelector('.section') });
+            }
+            if (width === 375 && names[page] === 'area-riservata/soci.html') {
+              const primary = doc.querySelector('.reserved-bottom-nav');
+              const transfers = doc.getElementById('transfers-tab');
+              const labels = () => [...primary.children].map(item =>
+                item.querySelector(':scope > span')?.textContent.trim() ||
+                item.querySelector('summary span')?.textContent.trim()).join('|');
+              const withoutTransfers = labels() === 'Home|Attività|Soci|Squadriglie|Campi' &&
+                !primary.querySelector('[data-section-target="members-transfer-panel"]');
+              transfers.hidden = false;
+              const withTransfers = await waitFor(() => labels() === 'Home|Soci|Squadriglie|Passaggi|Campi');
+              const soci = primary.querySelector('[data-section-target="members-search-panel"]');
+              soci.click();
+              const sociPanel = soci.getAttribute('aria-controls') === 'members-search-panel' &&
+                soci.getAttribute('aria-pressed') === 'true' &&
+                soci.getAttribute('aria-current') === 'page' &&
+                !doc.getElementById('members-search-panel').hidden;
+              const passage = primary.querySelector('[data-section-target="members-transfer-panel"]');
+              passage.click();
+              const passagePanel = passage.getAttribute('aria-controls') === 'members-transfer-panel' &&
+                passage.getAttribute('aria-pressed') === 'true' &&
+                passage.getAttribute('aria-current') === 'page' &&
+                !doc.getElementById('members-transfer-panel').hidden;
+              doc.querySelector('#members-section-nav-row [data-section-nav]')
+                .dispatchEvent(new win.CustomEvent('section-select', { detail: 'members-search-panel' }));
+              transfers.hidden = true;
+              const campi = primary.querySelector('[data-section-target="members-settings-panel"]');
+              campi.click();
+              record({ membersWithoutPassages: withoutTransfers, membersWithPassages: withTransfers,
+                sociPanel, passagePanel,
+                campiPanel: campi.getAttribute('aria-controls') === 'members-settings-panel' &&
+                  campi.getAttribute('aria-pressed') === 'true' &&
+                  !doc.getElementById('members-settings-panel').hidden });
+            }
+            if (width <= 899 && names[page].startsWith('area-riservata/') &&
+                !names[page].endsWith('assemblea/index.html')) {
+              record({ noSecondDock: [...doc.querySelectorAll('.section-nav--dock')].every(nav => !visible(nav)) });
+            }
             if (names[page] === 'area-riservata/index.html') {
               // This fixture represents an admin; runtime permission tests cover other roles.
               for (const id of ['dashboard-group-overview', 'dashboard-metrics'])
                 doc.getElementById(id).hidden = false;
+              const extra = doc.querySelector('#dashboard-overview > .dashboard-extra');
               record({ unifiedDashboard: !navs.length && !doc.querySelector('[role="tab"], [role="tablist"]') &&
-                ['dashboard-overview', 'documents-tool', 'dashboard-assembly-panel', 'dashboard-documents-title',
-                  'dashboard-metrics', 'dashboard-group-overview']
-                  .every(id => visible(doc.getElementById(id))) &&
-                !doc.querySelector('#dashboard-overview details') });
+                visible(doc.getElementById('dashboard-group-overview')) && !!extra && !extra.open &&
+                ['documents-tool', 'dashboard-assembly-panel', 'dashboard-documents-title', 'dashboard-metrics']
+                  .every(id => extra.contains(doc.getElementById(id))) });
+              record({ primaryNavigation: visible(doc.querySelector('.reserved-bottom-nav')) === (width <= 899) });
+              if (width >= 900) {
+                const main = doc.getElementById('reserved-content');
+                const mainRect = main.getBoundingClientRect();
+                const layoutWidth = doc.documentElement.clientWidth;
+                record({ dashboardMainCentered: Math.abs(mainRect.left - (layoutWidth - mainRect.width) / 2) <= 1 &&
+                  mainRect.width <= 1121 });
+                if (width === 1024) {
+                  const login = doc.getElementById('login');
+                  const dashboard = doc.getElementById('riservata');
+                  login.hidden = false;
+                  dashboard.hidden = true;
+                  const loginRect = main.getBoundingClientRect();
+                  const loginLayoutWidth = doc.documentElement.clientWidth;
+                  record({ loginMainCentered: Math.abs(loginRect.left -
+                    (loginLayoutWidth - loginRect.width) / 2) <= 1 &&
+                    loginRect.width <= 581 });
+                  login.hidden = true;
+                  dashboard.hidden = false;
+                }
+              }
             }
             if (names[page] === 'area-riservata/statistiche.html') {
               record({ allStatisticsVisible: !navs.length && !doc.querySelector('[role="tab"], [role="tablist"]') &&
@@ -207,16 +302,21 @@ test('all screens fit real responsive viewports and section navigation preserves
                   retained: drafts.every((input, i) => input.value === 'draft-preserved-' + i),
                   drafts: drafts.length });
                 measureOverflow(buttons[index].dataset.sectionTarget);
-                if (exclusive)
-                  record({ section: buttons[index].dataset.sectionTarget, navigationVisible: visible(nav) });
+                if (exclusive && nav.classList.contains('section-nav--dock')) {
+                  const dockShouldBeVisible = width > 899 || !doc.querySelector('.reserved-bottom-nav');
+                  record({ section: buttons[index].dataset.sectionTarget,
+                    navigationVisible: visible(nav) === dockShouldBeVisible });
+                }
                 if (visible(nav)) {
                   const boxes = buttons.filter(visible).map(button => button.getBoundingClientRect());
+                  const navBox = nav.getBoundingClientRect();
                   record({ section: buttons[index].dataset.sectionTarget,
                     touch: boxes.every(box => box.height >= 44 && box.width >= 44),
                     separate: boxes.every((box, i) => boxes.slice(i + 1).every(next =>
                       box.right <= next.left + 1 || next.right <= box.left + 1 ||
                       box.bottom <= next.top + 1 || next.bottom <= box.top + 1)),
-                    navWithinViewport: boxes.every(box => box.left >= -1 && box.right <= width + 1) });
+                    navWithinViewport: navBox.left >= -1 && navBox.right <= width + 1,
+                    buttonSizes: boxes.map(box => [Math.round(box.width), Math.round(box.height)]) });
                 }
               }
               nav.dispatchEvent(new win.CustomEvent('section-select', { detail: panels[0].id }));
@@ -314,6 +414,6 @@ test('all screens fit real responsive viewports and section navigation preserves
       browser.kill('SIGTERM');
       await closed;
     }
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

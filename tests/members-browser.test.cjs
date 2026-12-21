@@ -110,7 +110,12 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           results.filterDisclosureInitial = innerWidth <= 1024
             ? !$('members-filter-disclosure').open && visibleInViewport($('members-filter-disclosure').querySelector('summary'))
             : $('members-filter-disclosure').open;
-          results.lowHeightControls = innerHeight > 500 || (visibleInViewport(document.querySelector('#members-section-nav-row > .section-nav')) &&
+          const primaryNav = document.querySelector('.reserved-bottom-nav');
+          const lowHeightNav = primaryNav
+            ? innerWidth <= 899 && visibleInViewport(primaryNav) &&
+              [...primaryNav.children].every(visibleInViewport)
+            : visibleInViewport(document.querySelector('#members-section-nav-row > .section-nav'));
+          results.lowHeightControls = innerHeight > 500 || (lowHeightNav &&
             visibleInViewport($('members-access-link')) && visibleInViewport($('new-member')) &&
             visibleInViewport(document.querySelector('.members-summary button')) &&
             visibleInViewport($('members-filter-disclosure').querySelector('summary')));
@@ -556,6 +561,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       })();
     `;
     const source = renderHtml(read("area-riservata/soci.html"), "area-riservata/soci.html")
+      .replace("<head>", '<head><base href="http://127.0.0.1/area-riservata/soci.html">')
       .replace(/<link\b[^>]*>/g, "")
       .replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, src) =>
         src.includes("soci-model.js") ? `<script>${read("assets/js/soci-model.js")}</script>` :
@@ -661,6 +667,7 @@ test("branch chiefs can create members in their own branch from the member page"
       window.addEventListener('error', event => window.errors.push(event.message));
       window.addEventListener('unhandledrejection', event => window.errors.push(event.reason.message));
       window.confirm = () => true;
+      window.LIVE = { basePath: '' };
       window.NAS = { user: { admin: false, serviceBranch: 'E/G' } };
       let snapshot = ${JSON.stringify(snapshot).replace(/</g, "\\u003c")};
       window.calls = [];
@@ -680,7 +687,8 @@ test("branch chiefs can create members in their own branch from the member page"
     const source = renderHtml(read("area-riservata/soci.html"), "area-riservata/soci.html")
       .replace(/<link\b[^>]*>/g, "")
       .replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, src) =>
-        src.includes("soci-model.js") ? `<script>${read("assets/js/soci-model.js")}</script>` :
+        src.includes("nas-nav.js") ? `<script>${read("assets/js/nas-nav.js")}</script>` :
+          src.includes("soci-model.js") ? `<script>${read("assets/js/soci-model.js")}</script>` :
           src.includes("unit-symbol.js") ? `<script>${read("assets/js/shared/unit-symbol.js")}</script>` :
             src.includes("soci-units.js") ? `<script>${read("assets/js/soci-units.js")}</script>` :
               src.includes("soci.js") ? `<script>${read("assets/js/soci.js")}</script>` :
@@ -692,14 +700,45 @@ test("branch chiefs can create members in their own branch from the member page"
         const results = {}, $ = id => document.getElementById(id);
         const settle = () => new Promise(resolve => setTimeout(resolve, 30));
         try {
+          if (document.readyState === 'loading')
+            await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
           for (let attempt = 0; attempt < 80 && $('members-app').hidden; attempt++) await settle();
           results.loaded = !$('members-app').hidden;
           results.archivedMemberHidden = ![...document.querySelectorAll('#members-list .member-code')]
             .some(label => label.textContent === 'Non frequentante');
           results.newMemberVisible = !$('members-primary-actions').hidden && !$('new-member').hidden;
           const sectionNav = $('members-section-nav-row').querySelector('nav');
-          results.dockAtBottom = getComputedStyle(sectionNav).position === 'fixed' &&
-            Math.abs(sectionNav.getBoundingClientRect().bottom - innerHeight) <= 1;
+          const primaryNav = document.querySelector('.reserved-bottom-nav');
+          const primaryBounds = primaryNav.getBoundingClientRect();
+          const navLabels = () => [...primaryNav.children].map(item =>
+            item.querySelector(':scope > span')?.textContent.trim() ||
+            item.querySelector('summary span')?.textContent.trim());
+          results.primaryNavigationItems = navLabels().join('|') === 'Home|Attività|Soci|Squadriglie|Campi';
+          results.dockAtBottom = getComputedStyle(sectionNav).display === 'none' &&
+            getComputedStyle(primaryNav).position === 'fixed' &&
+            primaryBounds.bottom <= innerHeight && innerHeight - primaryBounds.bottom <= 20 &&
+            primaryBounds.left >= 0 && primaryBounds.right <= innerWidth;
+          snapshot.transfers = [{
+            id: 1, name: 'Socio in ingresso', code: '123456', birthYear: 2014,
+            source: 'L/C', target: 'E/G', revision: 1, canConfirm: true, canCancel: false,
+          }];
+          $('reload-members').click();
+          for (let attempt = 0; attempt < 80 && $('transfers-tab').hidden; attempt++) await settle();
+          for (let attempt = 0; attempt < 80 && !navLabels().includes('Passaggi'); attempt++) await settle();
+          results.transferNavigation = navLabels().join('|') ===
+            'Home|Soci|Squadriglie|Passaggi|Campi' && !$('transfers-tab').hidden;
+          const passage = primaryNav.querySelector('[data-section-target="members-transfer-panel"]');
+          passage?.click();
+          results.passagePanelOpens = !$('members-transfer-panel').hidden &&
+            passage?.getAttribute('aria-controls') === 'members-transfer-panel' &&
+            passage?.getAttribute('aria-pressed') === 'true' &&
+            passage?.getAttribute('aria-current') === 'page';
+          snapshot.transfers = [];
+          $('reload-members').click();
+          for (let attempt = 0; attempt < 80 && !$('transfers-tab').hidden; attempt++) await settle();
+          for (let attempt = 0; attempt < 80 && !navLabels().includes('Attività'); attempt++) await settle();
+          results.transferRemoved = navLabels().join('|') ===
+            'Home|Attività|Soci|Squadriglie|Campi' && $('transfers-tab').hidden;
           results.unitLabelKeepsIcon = $('units-tab').textContent === 'Squadriglie' &&
             !!$('units-tab').querySelector('svg[aria-hidden="true"] use');
           const search = $('members-filters').elements.search.getBoundingClientRect();
@@ -765,7 +804,8 @@ test("branch chiefs can create members in their own branch from the member page"
     assert.equal(results.failure, undefined, JSON.stringify(results));
     assert.deepEqual(results.errors, []);
     for (const key of ["loaded", "archivedMemberHidden", "newMemberVisible", "adminActionsHidden", "branchFixed", "branchFixedOnCreate",
-      "createdInOwnBranch", "archivedMemberHiddenAfterCreate", "archiveControlAvailable", "dockAtBottom", "profileTabsBelowContent",
+      "createdInOwnBranch", "archivedMemberHiddenAfterCreate", "archiveControlAvailable", "dockAtBottom",
+      "primaryNavigationItems", "transferNavigation", "passagePanelOpens", "transferRemoved", "profileTabsBelowContent",
       "unitLabelKeepsIcon", "filtersBesideSearch"])
       assert.equal(results[key], true, key + ": " + JSON.stringify(results));
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }

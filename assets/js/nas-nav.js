@@ -15,6 +15,13 @@ document.addEventListener('DOMContentLoaded', () => {
     'R/S': { label: 'Branca R/S', icon: 'branca-rs-forcola.svg' },
   };
   const normalize = pathname => pathname.replace(/index\.html$/, '').replace(/\/$/, '');
+  const normalizeLinkPath = path => {
+    const pathname = /^[a-z][a-z\d+.-]*:\/\//i.test(path)
+      ? new URL(path).pathname
+      : path.split(/[?#]/, 1)[0];
+    return normalize(pathname);
+  };
+  const currentPath = normalize(new URL(location.protocol === 'about:' ? document.baseURI : location.href).pathname);
   const linkTo = (path, label) => {
     const link = document.createElement('a');
     link.href = path;
@@ -81,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
   toggle.className = 'reserved-menu-toggle';
   toggle.type = 'button';
   toggle.setAttribute('aria-controls', 'reserved-menu');
-  toggle.innerHTML = '<span class="reserved-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span>Menu</span>';
+  toggle.innerHTML = '<span class="reserved-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="reserved-menu-toggle-label">Menu</span>';
   const menu = document.createElement('div');
   menu.id = 'reserved-menu';
   menu.className = 'reserved-menu';
@@ -96,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ['canzoniere.html', 'Canzoniere'],
   ]) {
     const link = linkTo(homePath + file, label);
-    if (normalize(location.pathname) === normalize(link.pathname)) link.setAttribute('aria-current', 'page');
+    if (currentPath === normalize(link.pathname)) link.setAttribute('aria-current', 'page');
     links.append(link);
   }
   const actions = document.createElement('div');
@@ -123,10 +130,245 @@ document.addEventListener('DOMContentLoaded', () => {
   header.classList.add('reserved-navbar');
 
   const compact = matchMedia('(max-width: 1024px)');
+  const bottomNavBreakpoint = matchMedia('(max-width: 899px)');
+  const activitiesPage = !!document.querySelector('#activities-app') ||
+    currentPath === normalize(homePath + 'attivita.html');
+  const membersPage = !!document.querySelector('#members-app') ||
+    currentPath === normalize(homePath + 'soci.html');
+  const documentsPage = currentPath === normalize(homePath + 'documenti.html');
+  const activitiesSectionNav = document.querySelector('#activities-app > .section-nav--dock');
+  const membersSectionNav = document.querySelector('#members-section-nav-row > .section-nav--dock');
+  const primaryNav = document.createElement('nav');
+  primaryNav.className = 'reserved-bottom-nav';
+  primaryNav.setAttribute('aria-label', 'Navigazione principale');
+  primaryNav.dataset.mobileNav = 'true';
+  const createIcon = name => {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.classList.add('area-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', base + '/assets/img/area-icons.svg#' + name);
+    icon.append(use);
+    return icon;
+  };
+  const more = document.createElement('details');
+  more.className = 'reserved-bottom-more';
+  more.dataset.navKey = 'other';
+  const moreSummary = document.createElement('summary');
+  moreSummary.append(createIcon('settings'), Object.assign(document.createElement('span'), { textContent: 'Altro' }));
+  moreSummary.setAttribute('aria-controls', 'reserved-bottom-more-panel');
+  more.append(moreSummary);
+  const morePanel = document.createElement('div');
+  morePanel.id = 'reserved-bottom-more-panel';
+  morePanel.className = 'reserved-bottom-more-panel';
+  more.append(morePanel);
+  const iconForTarget = {
+    'events-panel': 'calendar',
+    'paths-panel': 'map',
+    'tournament-panel': 'trophy',
+    'members-search-panel': 'people',
+    'members-units-panel': 'flag',
+    'members-transfer-panel': 'transfer',
+    'members-settings-panel': 'settings',
+    'documents-library-panel': 'file',
+    'documents-edit-panel': 'upload',
+    'shared-archive-panel': 'folder',
+  };
+  const sourceButton = (nav, target) =>
+    nav && [...nav.querySelectorAll('[data-section-target]')].find(button => button.dataset.sectionTarget === target);
+  function makeSectionButton(source, target, label, section, key, iconName) {
+    if (!source || source.hidden) return null;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'reserved-bottom-nav-link reserved-bottom-nav-section';
+    button.dataset.navKey = key;
+    button.dataset.sectionTarget = target;
+    if (section) button.dataset.navSection = section;
+    button.setAttribute('aria-controls', source.getAttribute('aria-controls') || target);
+    button.setAttribute('aria-pressed', source.getAttribute('aria-pressed') === 'true' ? 'true' : 'false');
+    button.setAttribute('aria-label', source.textContent.trim() || label);
+    button.append(createIcon(iconName || iconForTarget[target] || 'settings'),
+      Object.assign(document.createElement('span'), { textContent: label }));
+    button.classList.add(section && key === section ? 'section' : 'sub');
+    if (source.getAttribute('aria-pressed') === 'true') button.setAttribute('aria-current', 'page');
+    button.addEventListener('click', () => {
+      source.closest('[data-section-nav]')?.dispatchEvent(
+        new CustomEvent('section-select', { detail: target }));
+      more.open = false;
+    });
+    return button;
+  }
+  const pageLink = (path, label, icon, key, section) => {
+    const link = linkTo(path, '');
+    link.className = 'reserved-bottom-nav-link';
+    link.dataset.navKey = key;
+    if (section) {
+      link.dataset.navSection = section;
+      link.classList.add('section');
+    }
+    link.append(createIcon(icon), Object.assign(document.createElement('span'), { textContent: label }));
+    if (currentPath === normalizeLinkPath(path)) link.setAttribute('aria-current', 'page');
+    return link;
+  };
+  const makeGroup = (title, className = '') => {
+    const group = document.createElement('div');
+    group.className = 'reserved-bottom-nav-group' + (className ? ' ' + className : '');
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    group.append(heading);
+    return group;
+  };
+  const addGroupLinks = (group, items) => {
+    for (const [path, label, icon] of items) {
+      const link = linkTo(path, '');
+      link.className = 'reserved-bottom-nav-link';
+      link.dataset.navKey = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      link.append(createIcon(icon), Object.assign(document.createElement('span'), { textContent: label }));
+      if (currentPath === normalizeLinkPath(path)) {
+        link.setAttribute('aria-current', 'page');
+        more.dataset.current = 'true';
+      }
+      group.append(link);
+    }
+  };
+  let managementGroup;
+  function renderBottomNav() {
+    const wasOpen = more.open;
+    morePanel.replaceChildren();
+    more.dataset.current = 'false';
+    const items = [];
+    const specialActivities = activitiesPage && activitiesSectionNav && !activitiesSectionNav.hidden;
+    const specialMembers = membersPage && membersSectionNav && !membersSectionNav.hidden;
+    let includeMore = !specialActivities && !specialMembers;
+    const primaryTargets = new Set();
+    const addSection = (nav, target, label, section, key) => {
+      const source = sourceButton(nav, target);
+      const button = makeSectionButton(source, target, label, section, key,
+        iconForTarget[target]);
+      if (button) {
+        items.push(button);
+        primaryTargets.add(target);
+      }
+    };
+
+    items.push(pageLink(homePath, 'Home', 'flag', 'home'));
+    if (specialActivities) {
+      addSection(activitiesSectionNav, 'events-panel', 'Attività', 'attivita', 'attivita');
+      addSection(activitiesSectionNav, 'paths-panel', 'Percorsi', 'attivita', 'percorsi');
+      const tournament = sourceButton(activitiesSectionNav, 'tournament-panel');
+      if (tournament && !tournament.hidden)
+        addSection(activitiesSectionNav, 'tournament-panel',
+          tournament.querySelector('span')?.textContent.trim() || 'Olimpiadi',
+          'attivita', 'olimpiadi');
+      else includeMore = true;
+      items.push(pageLink(homePath + 'soci.html', 'Soci', 'people', 'soci'));
+    } else if (specialMembers) {
+      const transfers = sourceButton(membersSectionNav, 'members-transfer-panel');
+      if (transfers && !transfers.hidden) {
+        addSection(membersSectionNav, 'members-search-panel', 'Soci', 'soci', 'soci');
+        addSection(membersSectionNav, 'members-units-panel', 'Squadriglie', 'soci', 'squadriglie');
+        addSection(membersSectionNav, 'members-transfer-panel', 'Passaggi', 'soci', 'passaggi');
+        addSection(membersSectionNav, 'members-settings-panel', 'Campi', 'soci', 'campi');
+      } else {
+        items.push(pageLink(homePath + 'attivita.html', 'Attività', 'calendar', 'attivita'));
+        addSection(membersSectionNav, 'members-search-panel', 'Soci', 'soci', 'soci');
+        addSection(membersSectionNav, 'members-units-panel', 'Squadriglie', 'soci', 'squadriglie');
+        addSection(membersSectionNav, 'members-settings-panel', 'Campi', 'soci', 'campi');
+      }
+    } else {
+      items.push(pageLink(homePath + 'attivita.html', 'Attività', 'calendar', 'attivita'));
+      items.push(pageLink(homePath + 'soci.html', 'Soci', 'people', 'soci'));
+      const documentLibrary = documentsPage && sourceButton(
+        document.querySelector('.section-nav--dock[data-section-nav]'), 'documents-library-panel');
+      if (documentLibrary) {
+        addSection(documentLibrary.closest('[data-section-nav]'), 'documents-library-panel',
+          'Documenti', 'documenti', 'documenti');
+      } else {
+        items.push(pageLink(homePath + 'documenti.html', 'Documenti', 'file', 'documenti'));
+      }
+    }
+
+    const sectionNavs = [...document.querySelectorAll('.section-nav--dock[data-section-nav]')]
+      .filter(nav => !nav.hidden);
+    if (!specialActivities && !specialMembers) {
+      const pageSections = makeGroup('Sezioni della pagina', 'reserved-bottom-nav-page-sections');
+      for (const nav of sectionNavs) {
+        for (const source of nav.querySelectorAll('[data-section-target]')) {
+          const target = source.dataset.sectionTarget;
+          if (source.hidden || primaryTargets.has(target)) continue;
+          const label = source.querySelector('span')?.textContent.trim() || source.textContent.trim();
+          const button = makeSectionButton(source, target, label, '', 'page-' + target);
+          if (button) pageSections.append(button);
+        }
+      }
+      if (pageSections.children.length > 1) morePanel.append(pageSections);
+    }
+
+    const contentGroup = makeGroup('Contenuti');
+    addGroupLinks(contentGroup, [
+      [base + '/messa', 'Messa', 'calendar'],
+      [homePath + 'foto.html', 'Foto', 'photo'],
+      [homePath + 'canzoniere.html', 'Canzoniere', 'trophy'],
+    ]);
+    morePanel.append(contentGroup);
+    managementGroup = makeGroup('Gestione', 'reserved-bottom-nav-management');
+    addGroupLinks(managementGroup, [
+      [homePath + 'assemblea/setup.html', 'Assemblea', 'people'],
+      [homePath + 'persone.html', 'Accessi capi', 'settings'],
+      [homePath + 'statistiche.html', 'Sito e server', 'settings'],
+    ]);
+    morePanel.append(managementGroup);
+    updateManagementAccess();
+
+    const moreSummary = more.querySelector('summary');
+    if (more.dataset.current === 'true') moreSummary.setAttribute('aria-current', 'page');
+    else moreSummary.removeAttribute('aria-current');
+    if (includeMore) items.push(more);
+
+    const oldPositions = new Map([...primaryNav.children].map(item =>
+      [item.dataset.navKey, item.getBoundingClientRect().left]));
+    primaryNav.replaceChildren(...items);
+    more.open = wasOpen;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const item of items) {
+        const oldLeft = oldPositions.get(item.dataset.navKey);
+        const from = oldLeft === undefined
+          ? { opacity: 0, transform: 'translateY(12px)' }
+          : { transform: `translateX(${oldLeft - item.getBoundingClientRect().left}px)` };
+        item.animate([from, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      }
+    }
+  }
+  function updateManagementAccess() {
+    if (!managementGroup) return;
+    managementGroup.hidden = !window.NAS?.user?.admin || !!window.NAS?.viewAs?.target;
+  }
+  document.body.append(primaryNav);
+  renderBottomNav();
+  updateManagementAccess();
+  window.addEventListener('nas:identitychange', updateManagementAccess);
+  const sectionNavObserver = new MutationObserver(renderBottomNav);
+  for (const nav of document.querySelectorAll('.section-nav--dock[data-section-nav]'))
+    sectionNavObserver.observe(nav, {
+      attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true,
+    });
+
+  function updateToggleLabel() {
+    const label = toggle.querySelector('.reserved-menu-toggle-label');
+    const mobileActions = bottomNavBreakpoint.matches && !isDashboard;
+    label.textContent = mobileActions ? 'Azioni' : 'Menu';
+    toggle.setAttribute('aria-label', mobileActions ? 'Apri le azioni' : 'Apri il menu');
+  }
+  updateToggleLabel();
+  bottomNavBreakpoint.addEventListener('change', updateToggleLabel);
+
   function setOpen(open, restoreFocus = false) {
     const expanded = compact.matches && open;
     toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.setAttribute('aria-label', expanded ? 'Chiudi il menu' : 'Apri il menu');
+    const mobileActions = bottomNavBreakpoint.matches && !isDashboard;
+    toggle.setAttribute('aria-label', expanded
+      ? mobileActions ? 'Chiudi le azioni' : 'Chiudi il menu'
+      : mobileActions ? 'Apri le azioni' : 'Apri il menu');
     header.classList.toggle('reserved-menu-open', expanded);
     if (restoreFocus) toggle.focus();
   }
