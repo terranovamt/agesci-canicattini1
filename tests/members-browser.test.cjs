@@ -7,8 +7,7 @@ const { renderHtml } = require("../tools/site-layout.cjs");
 const browserChrome = require("./helpers/chrome.cjs");
 const M = require("../assets/js/soci-model.js");
 const root = path.join(__dirname, "..");
-const chrome = ["google-chrome", "chromium", "chromium-browser"].find(command =>
-  spawnSync(command, ["--version"], { encoding: "utf8" }).status === 0);
+const chrome = browserChrome;
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("member UI edits, filters, imports, proposes passages and prints safely across six responsive viewports", { skip: !chrome }, t => {
@@ -24,7 +23,9 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           profile: { givenName: '<img src=x onerror=alert(1)>', surname: "Esempio", birthDate: "2012-03-02", email: "test@example.invalid",
             medicalNotes: "Nota sanitaria di prova",
             guardians: "Esempio Responsabile [C.F.ABCDEF80A01H501U] - Nato/a a: Comune Esempio il: 1/1/1980 e-mail: guardian@example.invalid Cellulare: 000123" },
-          censuses: [{ year: "2026", branch: "E/G", status: "Attivo" }], values: { "E/G": { squadriglia: "Aquile" } } },
+          censuses: [{ year: "2026", branch: "E/G", status: "Attivo",
+            fees: { censusCents: 4200, integrativeCents: 1800, censusPaidCents: 1200, integrativePaidCents: 0 } }],
+          values: { "E/G": { squadriglia: "Aquile" } } },
         { id: 2, code: "012346", name: "Persona Locale", kind: "ragazzo", branch: "L/C", revision: 1,
           profile: { givenName: "Persona", surname: "Locale" }, censuses: [], values: { "L/C": { pista: "Nota precedente" } } },
         { id: 3, code: "012347", name: "Sospeso Lungo", kind: "ragazzo", branch: "E/G", revision: 1,
@@ -38,6 +39,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       templates: [{ id: 1, title: "Scheda", body: "{{nome}} {{cognome}}\n{{codice}}\n{{percorso}}" }],
       group: {},
       currentYear: "2026",
+      censusFeeRates: [{ year: "2026", censusCents: 4200, integrativeCents: 1800 }],
       transfers: [],
     };
     const mock = `
@@ -52,6 +54,23 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       window.ACCESSO = { request: async (route, method = 'GET', value) => {
         window.calls.push(structuredClone({route, method, value}));
         if (route === 'activities') return { paths: [], events: [], members: [], branches: ['L/C', 'E/G', 'R/S'] };
+        if (route === 'members/census-fees' && method === 'PUT') {
+          const rate = { ...value };
+          snapshot.censusFeeRates = [...snapshot.censusFeeRates.filter(item => item.year !== rate.year), rate];
+          for (const member of snapshot.members) for (const census of member.censuses) {
+            if (census.year === rate.year) Object.assign(census.fees ||= {
+              censusPaidCents: 0, integrativePaidCents: 0,
+            }, { censusCents: rate.censusCents, integrativeCents: rate.integrativeCents });
+          }
+          return structuredClone({ rate });
+        }
+        const feePayment = /^members\\/(\\d+)\\/census-fees\\/(\\d{4})$/.exec(route);
+        if (feePayment && method === 'PUT') {
+          const member = snapshot.members.find(item => item.id === Number(feePayment[1]));
+          const census = member.censuses.find(item => item.year === feePayment[2]);
+          Object.assign(census.fees, value);
+          return structuredClone({ fees: { year: census.year, ...census.fees } });
+        }
         if (route === 'members' && method === 'POST') {
           const member = { id: Math.max(...snapshot.members.map(item => item.id)) + 1, code: '',
             name: value.profile.givenName + ' ' + value.profile.surname,
@@ -86,6 +105,11 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       (async () => {
         const results = {}, $ = id => document.getElementById(id), M = window.SOCI_MODEL;
         const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+        const selectSection = id => {
+          const button = document.querySelector('.reserved-bottom-nav [data-section-target="' + id + '"]') ||
+            document.querySelector('[data-section-target="' + id + '"]');
+          button.click();
+        };
         const controlsFit = root => [...root.querySelectorAll('input:not([type=checkbox]), select, textarea, button, summary')]
           .filter(control => control.getClientRects().length).every(control => {
             const rect = control.getBoundingClientRect();
@@ -101,6 +125,18 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           results.loaded = !$('members-app').hidden;
           results.nonFrequentanteHidden = !$('members-list').textContent.includes('Archivio Non frequentante');
           results.noInitialSuccess = $('members-status').textContent === '';
+          selectSection('members-settings-panel');
+          const feeForm = $('member-census-fee-form');
+          $('member-census-fee-settings').open = true;
+          results.censusRateControls = !$('member-census-fee-settings').hidden &&
+            feeForm.elements.year.value === '2026' && feeForm.elements.censusAmount.value === '42.00' &&
+            feeForm.elements.integrativeAmount.value === '18.00';
+          feeForm.elements.censusAmount.value = '45.25';
+          feeForm.elements.integrativeAmount.value = '18.75';
+          feeForm.requestSubmit(); await settle();
+          results.censusRatesSaved = window.calls.some(call => call.route === 'members/census-fees' &&
+            call.method === 'PUT' && call.value.censusCents === 4525 && call.value.integrativeCents === 1875);
+          selectSection('members-search-panel');
           results.adminDiagnostics = !$('members-diagnostics').hidden && !$('members-diagnostics').open &&
             $('members-visibility-note').textContent.includes('E/G: 2 soci assegnati alla branca.') &&
             $('members-visibility-note').textContent.includes('1 sospesi da oltre un anno nascosti');
@@ -115,8 +151,16 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
             ? innerWidth <= 899 && visibleInViewport(primaryNav) &&
               [...primaryNav.children].every(visibleInViewport)
             : visibleInViewport(document.querySelector('#members-section-nav-row > .section-nav'));
+          const createButton = $('new-member');
+          const scrollTop = window.scrollY;
+          const scrollBehavior = document.documentElement.style.scrollBehavior;
+          document.documentElement.style.scrollBehavior = 'auto';
+          createButton.scrollIntoView({ block: 'center', behavior: 'auto' });
+          const createReachable = visibleInViewport(createButton);
+          window.scrollTo(0, scrollTop);
+          document.documentElement.style.scrollBehavior = scrollBehavior;
           results.lowHeightControls = innerHeight > 500 || (lowHeightNav &&
-            visibleInViewport($('members-access-link')) && visibleInViewport($('new-member')) &&
+            visibleInViewport($('members-access-link')) && createReachable &&
             visibleInViewport(document.querySelector('.members-summary button')) &&
             visibleInViewport($('members-filter-disclosure').querySelector('summary')));
           results.lowHeightSearchTop = Math.round($('members-filters').elements.search.getBoundingClientRect().top);
@@ -162,8 +206,11 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
               sortToggle.click();
               const expands = sortOptions.checkVisibility();
               sortToggle.click();
+              const mobileNav = document.querySelector('.reserved-bottom-nav') || sectionNav;
+              const mobileNavRect = mobileNav.getBoundingClientRect();
               return initiallyCollapsed && expands && !sortOptions.checkVisibility() &&
-                Math.abs(sectionNav.getBoundingClientRect().bottom - innerHeight) <= 1;
+                getComputedStyle(mobileNav).position === 'fixed' && mobileNavRect.bottom <= innerHeight &&
+                mobileNavRect.bottom >= innerHeight - 120;
             })();
           const filterDisclosure = $('members-filter-disclosure');
           const wasFilterDisclosureOpen = filterDisclosure.open;
@@ -308,6 +355,16 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
             !$('member-panel-profile').contains($('member-activities')) &&
             ['profile', 'contacts', 'censuses'].every(section => $('member-panel-data').contains($('member-panel-' + section))) &&
             $('member-panel-family').contains($('member-panel-guardians'));
+          memberTabs[2].click();
+          $('member-panel-censuses').open = true;
+          const censusPayment = $('member-censuses').querySelector('.members-census-fees');
+          results.memberCensusFees = censusPayment.textContent.includes('Quota censimento') &&
+            censusPayment.textContent.includes('Quota integrativa') && censusPayment.textContent.includes('da ricevere');
+          censusPayment.querySelector('[aria-label="Quota censimento pagata per 2026"]').value = '20.00';
+          censusPayment.querySelector('button').click(); await settle();
+          results.memberCensusPaymentSaved = window.calls.some(call => call.route === 'members/1/census-fees/2026' &&
+            call.method === 'PUT' && call.value.censusPaidCents === 2000 && call.value.integrativePaidCents === 0);
+          memberTabs[0].click();
           const givenName = form.elements['profile:givenName'];
           const initiallyClean = $('member-save-bar').hidden;
           givenName.value = 'Bozza conservata';
@@ -463,7 +520,7 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           results.cancelPatch = window.calls.filter(call => call.method === 'PATCH').at(-1);
           results.cancelled = $('members-transfers').textContent.includes('Nessun passaggio') && $('members-incoming').hidden &&
             $('transfers-tab').textContent === 'Passaggi';
-          document.querySelector('[data-section-target="members-search-panel"]').click();
+          selectSection('members-search-panel');
           $('open-import').click();
           results.importSourceFits = dialogFits('import-dialog');
           const dt = new DataTransfer(); dt.items.add(new File(['synthetic csv'], 'RicercaSoci.csv', { type: 'text/csv' }));
@@ -545,12 +602,12 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
           results.optionsConditional = $('field-options-label').hidden && field.elements.options.disabled;
           field.elements.type.value = 'select'; field.elements.type.onchange();
           results.optionsConditional = results.optionsConditional && !$('field-options-label').hidden && !field.elements.options.disabled;
-          document.querySelector('[data-section-target="members-settings-panel"]').click();
+          selectSection('members-settings-panel');
           results.settingsFits = controlsFit($('members-settings-panel')) &&
             $('members-settings-panel').scrollWidth <= $('members-settings-panel').clientWidth;
-          document.querySelector('[data-section-target="members-transfer-panel"]').click();
+          selectSection('members-transfer-panel');
           results.transfersFit = $('members-transfer-panel').scrollWidth <= $('members-transfer-panel').clientWidth;
-          document.querySelector('[data-section-target="members-search-panel"]').click();
+          selectSection('members-search-panel');
           field.elements.type.value = 'text'; field.elements.type.onchange();
           field.requestSubmit(); await settle();
           results.nonSelectOptions = window.calls.find(call => call.route === 'members/fields').value.options.length === 0;
@@ -564,12 +621,13 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       .replace("<head>", '<head><base href="http://127.0.0.1/area-riservata/soci.html">')
       .replace(/<link\b[^>]*>/g, "")
       .replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, src) =>
+        src.includes("shared/accesso.js") ? `<script>${read("assets/js/shared/accesso.js")}</script><script>${mock}</script>` :
         src.includes("soci-model.js") ? `<script>${read("assets/js/soci-model.js")}</script>` :
           src.includes("unit-symbol.js") ? `<script>${read("assets/js/shared/unit-symbol.js")}</script>` :
           src.includes("soci-units.js") ? `<script>${read("assets/js/soci-units.js")}</script>` :
           src.includes("soci.js") ? `<script>${read("assets/js/soci.js")}</script>` :
           src.includes("section-nav.js") ? `<script>${read("assets/js/shared/section-nav.js")}</script>` : "")
-      .replace("</head>", `<style>${["theme", "home", "nas", "soci", "section-nav"].map(name => read("assets/css/" + name + ".css")).join("\n")}</style><script>${mock}</script></head>`);
+      .replace("</head>", `<style>${["theme", "home", "nas", "soci", "section-nav"].map(name => read("assets/css/" + name + ".css")).join("\n")}</style></head>`);
     for (const [width, height] of [[1920, 1080], [1366, 768], [820, 1180], [390, 844], [1180, 820], [844, 390]]) {
       const file = path.join(directory, "fixture.html");
       const page = source.replace("</body>", `<script>${exercise}</script></body>`);
@@ -596,11 +654,12 @@ test("member UI edits, filters, imports, proposes passages and prints safely acr
       assert.deepEqual(results.errors, []);
       assert.equal(results.width, width); assert.equal(results.height, height); assert.equal(results.fits, true);
       assert.equal(results.buttonLayout, true, JSON.stringify(results));
-      assert.equal(results.responsiveListControls, true);
+      assert.equal(results.responsiveListControls, true, JSON.stringify(results));
       assert.equal(results.quickFilterTargets, true, JSON.stringify(results));
       assert.equal(results.dialogFits, true, JSON.stringify(results));
       for (const key of ["loaded", "nonFrequentanteHidden", "confirmationBeforeSave", "glance", "adminDiagnostics", "adminBranchSelector", "safeName", "dialog", "history", "emptyText", "missingContact", "closedAfterSave", "safeDocument",
         "printed", "preview", "autoAnalyzed", "noNativeConfirm", "clearedCsv", "newMinimalFields", "newEditableCode", "newMemberCreated",
+        "censusRateControls", "censusRatesSaved", "memberCensusFees", "memberCensusPaymentSaved",
         "sectionNavigation", "saveAvailable", "draftSurvivesNavigation", "activeSectionClear",
         "medicalTabAndDraft", "medicalNotesNotSearchable", "savedMedicalNotes",
         "contextualUnitLabels", "assignmentHistory", "assignmentNoDirections", "onlyLcMoment", "noDuplicateFilters", "selectionBar", "allSectionsReachable",

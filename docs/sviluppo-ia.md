@@ -128,7 +128,7 @@ questa guida, nei test o nella memoria dell'assistente.
 | Superficie | Responsabilita |
 | --- | --- |
 | `assets/js/soci-model.js` | modello browser/CommonJS, intestazioni AGESCI, parser CSV, date, campi iniziali, export anti-formule |
-| `server/members.cjs` | schema SQLite idempotente, validazione, import, revisioni, macro e modelli |
+| `server/members.cjs` | schema SQLite idempotente, validazione, import, revisioni, macro, modelli e quote censimento con tariffe annuali/pagamenti admin-only |
 | `area-riservata/soci.html`, `assets/js/soci.js`, `assets/css/soci.css` | schede, filtri, import con anteprima, selezione, campi, stampa |
 | `server/people.cjs` | identita account, password, allowlist e branca di servizio, non percorso educativo |
 | `server/nas.cjs` | dispatch del modulo dopo `people.handle`; origine, sessione e risposte no-store condivise |

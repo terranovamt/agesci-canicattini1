@@ -101,6 +101,21 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
 .members-census dl { display: grid; grid-template-columns: 1fr 2fr; gap: .35rem; margin: 0; }
 .members-census dt { font-weight: 600; }
 .members-census dd { margin: 0; overflow-wrap: anywhere; }
+.member-census-fee-settings { margin: .75rem 0 1.25rem; padding: .75rem 1rem; border: 1px solid #ddd3e7; border-radius: 12px; background: #faf8fc; }
+.member-census-fee-settings > summary { min-height: 44px; color: #50336a; }
+.member-census-fee-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .8rem; }
+.member-census-fee-form button { min-height: 44px; }
+.member-census-fee-form #member-census-fee-status { grid-column: 1 / -1; margin: 0; }
+.members-census-fees { display: grid; gap: 8px; margin-top: .8rem; padding-top: .7rem; border-top: 1px solid #ddd3e7; }
+.members-census-fees h4, .members-census-fees p { margin: 0; }
+.member-census-fee-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, .55fr); align-items: center; gap: 4px 8px; padding: 8px; border: 1px solid #e6dfed; border-radius: 8px; background: #fff; }
+.member-census-fee-row > div { display: grid; gap: 2px; }
+.member-census-fee-rate, .member-census-fee-state { color: #625269; font-size: .8rem; }
+.member-census-fee-row label { margin: 0; font-size: .8rem; }
+.member-census-fee-row input { min-height: 44px; }
+.member-census-fee-state { grid-column: 1 / -1; }
+.members-census-fees-total { font-size: .85rem; font-weight: 700; }
+.members-census-fees > .button { min-height: 44px; }
 #members-status, [id$="-error"] { color: #7c2949; }
 #members-status[data-tone="success"], #members-status[data-tone="progress"], #units-status[data-tone="progress"] { color: #315f45; }
 #members-status:empty, [id$="-error"]:empty { display: none; }
@@ -154,6 +169,8 @@ body.reserved-page .members-page-heading h1 { font-size: clamp(24px, 4vw, 32px);
   .members-note { font-size: .8rem; }
   .members-settings { padding: .9rem; margin: 1rem 0; }
   .members-settings-grid { gap: 1.25rem; }
+  .member-census-fee-form { grid-template-columns: 1fr; }
+  .member-census-fee-form #member-census-fee-status { grid-column: auto; }
   .members-dialog { width: 100%; max-width: 100%; max-height: 100dvh; height: 100dvh; margin: 0; padding: 1rem; border-radius: 0; }
   .members-dialog-heading { align-items: flex-start; }
   .members-dialog-heading .button { flex: none; min-height: 44px; padding: .55rem .85rem; }

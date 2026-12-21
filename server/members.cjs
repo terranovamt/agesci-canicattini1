@@ -12,6 +12,15 @@ const text = (value, max = 500) => {
   return value.trim();
 };
 const optionalCode = value => value === undefined || value === null || value === "" ? "" : text(value, 9);
+const censusYear = value => {
+  if (typeof value !== "string" || !/^\d{4}$/.test(value)) fail(400, "Anno censimento non valido");
+  return value;
+};
+const feeCents = value => {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 1000000)
+    fail(400, "Importo quota non valido");
+  return value;
+};
 const branchValue = value => {
   if (!M.branches.includes(value)) fail(400, "Branca non valida");
   return value;
@@ -28,6 +37,16 @@ function createMembers(db, people) {
     CREATE TABLE IF NOT EXISTS member_censuses (
       person_id INTEGER NOT NULL REFERENCES people(id), year TEXT NOT NULL, data TEXT NOT NULL,
       PRIMARY KEY(person_id,year)
+    );
+    CREATE TABLE IF NOT EXISTS member_census_fee_rates (
+      year TEXT PRIMARY KEY, census_cents INTEGER NOT NULL DEFAULT 0,
+      integrative_cents INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS member_census_fee_payments (
+      person_id INTEGER NOT NULL, year TEXT NOT NULL,
+      census_paid_cents INTEGER NOT NULL DEFAULT 0, integrative_paid_cents INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(person_id,year),
+      FOREIGN KEY(person_id,year) REFERENCES member_censuses(person_id,year) ON DELETE CASCADE
     );
     CREATE TABLE IF NOT EXISTS member_fields (
       branch TEXT NOT NULL, key TEXT NOT NULL, definition TEXT NOT NULL, PRIMARY KEY(branch,key)
@@ -231,12 +250,36 @@ function createMembers(db, people) {
     db.prepare("INSERT INTO member_values VALUES(?,?,?) ON CONFLICT(person_id,branch) DO UPDATE SET data=excluded.data")
       .run(member.id, branch, JSON.stringify(validated));
   };
-  const snapshot = () => ({
-    members: db.prepare("SELECT id FROM people WHERE census_code!=? ORDER BY name,census_code").all(ADMIN_CODE).map(row => get(row.id)),
-    fields: fields(), templates: templates(),
-    group: JSON.parse(db.prepare("SELECT data FROM member_group WHERE id=1").get()?.data || "{}"),
-    units: units.all(), lc: units.configuration(),
-  });
+  const snapshot = (includeCensusFees = false) => {
+    const members = db.prepare("SELECT id FROM people WHERE census_code!=? ORDER BY name,census_code")
+      .all(ADMIN_CODE).map(row => get(row.id));
+    let rates;
+    if (includeCensusFees) {
+      rates = db.prepare(`SELECT year,census_cents AS censusCents,integrative_cents AS integrativeCents
+        FROM member_census_fee_rates ORDER BY year DESC`).all();
+      const ratesByYear = new Map(rates.map(rate => [rate.year, rate]));
+      const paymentsByMemberYear = new Map(db.prepare(`SELECT person_id,year,
+        census_paid_cents AS censusPaidCents,integrative_paid_cents AS integrativePaidCents
+        FROM member_census_fee_payments`).all()
+        .map(payment => [`${payment.person_id}:${payment.year}`, payment]));
+      for (const member of members) member.censuses = member.censuses.map(census => {
+        const rate = ratesByYear.get(census.year) || {};
+        const payment = paymentsByMemberYear.get(`${member.id}:${census.year}`) || {};
+        return { ...census, fees: {
+          censusCents: rate.censusCents || 0,
+          integrativeCents: rate.integrativeCents || 0,
+          censusPaidCents: payment.censusPaidCents || 0,
+          integrativePaidCents: payment.integrativePaidCents || 0,
+        } };
+      });
+    }
+    return {
+      members, fields: fields(), templates: templates(),
+      group: JSON.parse(db.prepare("SELECT data FROM member_group WHERE id=1").get()?.data || "{}"),
+      units: units.all(), lc: units.configuration(),
+      ...(includeCensusFees ? { censusFeeRates: rates } : {}),
+    };
+  };
   const importPlan = csv => {
     let result;
     try { result = M.parseImport(csv); } catch (error) { fail(400, error.message); }
@@ -284,8 +327,45 @@ function createMembers(db, people) {
           branches: M.branches.map(branch => ({ branch, count: counts[branch] })) });
         return true;
       }
+      if (route === "/api/members/census-fees" && method === "PUT") {
+        admin();
+        const value = await body(request, 4096);
+        admin();
+        if (!object(value)) fail(400, "Importi delle quote non validi");
+        const year = censusYear(value?.year);
+        const censusCents = feeCents(value.censusCents);
+        const integrativeCents = feeCents(value.integrativeCents);
+        db.prepare(`INSERT INTO member_census_fee_rates(year,census_cents,integrative_cents) VALUES(?,?,?)
+          ON CONFLICT(year) DO UPDATE SET census_cents=excluded.census_cents,
+          integrative_cents=excluded.integrative_cents`)
+          .run(year, censusCents, integrativeCents);
+        send(response, 200, { rate: { year, censusCents, integrativeCents } }); return true;
+      }
+      const censusPaymentMatch = /^\/api\/members\/(\d+)\/census-fees\/(\d{4})$/.exec(route);
+      if (censusPaymentMatch && method === "PUT") {
+        admin();
+        const value = await body(request, 4096);
+        admin();
+        if (!object(value)) fail(400, "Pagamenti delle quote non validi");
+        const member = get(Number(censusPaymentMatch[1]));
+        const year = censusYear(censusPaymentMatch[2]);
+        if (!member.censuses.some(census => census.year === year)) fail(404, "Censimento non trovato per questo socio");
+        const censusPaidCents = feeCents(value?.censusPaidCents);
+        const integrativePaidCents = feeCents(value.integrativePaidCents);
+        const rate = db.prepare("SELECT census_cents,integrative_cents FROM member_census_fee_rates WHERE year=?").get(year)
+          || { census_cents: 0, integrative_cents: 0 };
+        if (censusPaidCents > rate.census_cents || integrativePaidCents > rate.integrative_cents)
+          fail(400, "Il pagato non puo' superare l'importo della quota");
+        db.prepare(`INSERT INTO member_census_fee_payments(person_id,year,census_paid_cents,integrative_paid_cents)
+          VALUES(?,?,?,?) ON CONFLICT(person_id,year) DO UPDATE SET
+          census_paid_cents=excluded.census_paid_cents,integrative_paid_cents=excluded.integrative_paid_cents`)
+          .run(member.id, year, censusPaidCents, integrativePaidCents);
+        send(response, 200, { fees: { year, censusCents: rate.census_cents,
+          integrativeCents: rate.integrative_cents, censusPaidCents, integrativePaidCents } });
+        return true;
+      }
       if (route === "/api/members" && method === "GET") {
-        const current = user(), result = snapshot();
+        const current = user(), result = snapshot(current.admin);
         result.currentYear = db.prepare(`SELECT max(c.year) AS year FROM member_censuses c
           JOIN people p ON p.id=c.person_id WHERE p.census_code!=?`).get(ADMIN_CODE).year || String(new Date().getFullYear());
         if (!current.admin) {

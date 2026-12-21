@@ -173,6 +173,17 @@
         <div id="members-transfers"></div>
       </section>
       <section id="members-settings-panel" class="members-settings" data-section-panel><h2>Campi personalizzati e modelli</h2>
+        <details id="member-census-fee-settings" class="member-census-fee-settings" hidden>
+          <summary>Quote del censimento</summary>
+          <p class="members-note">Imposta gli importi per anno. Si applicano a tutti i soci censiti, capi compresi; i pagamenti si registrano nella scheda personale.</p>
+          <form id="member-census-fee-form" class="member-census-fee-form">
+            <label>Anno censimento<select name="year" required></select></label>
+            <label>Quota censimento (€)<input name="censusAmount" type="number" min="0" max="10000" step="0.01" inputmode="decimal" required></label>
+            <label>Quota integrativa (€)<input name="integrativeAmount" type="number" min="0" max="10000" step="0.01" inputmode="decimal" required></label>
+            <button class="button button-primary" type="submit">Salva quote</button>
+            <p id="member-census-fee-status" role="status" aria-live="polite"></p>
+          </form>
+        </details>
         <div class="members-settings-grid">
           <form id="field-form"><h2>Nuovo campo di branca</h2>
             <label>Branca<select name="branch" required></select></label>
