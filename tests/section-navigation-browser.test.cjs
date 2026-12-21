@@ -259,8 +259,20 @@ test('all screens fit real responsive viewports and section navigation preserves
                   shared.getAttribute('aria-pressed') === 'true' &&
                   shared.getAttribute('aria-label') === 'Documenti condivisi';
               const more = primary.querySelector('.reserved-bottom-more');
+              const management = more.querySelector('.reserved-bottom-nav-management');
+              const photo = management.querySelector('a[href="/area-riservata/foto.html"]');
+              more.open = true;
+              const photoForAdmin = !management.hidden && visible(photo);
+              win.NAS.user.admin = false;
+              win.dispatchEvent(new win.Event('nas:identitychange'));
+              const photoHiddenForChief = management.hidden && !visible(photo);
+              win.NAS.user.admin = true;
+              win.dispatchEvent(new win.Event('nas:identitychange'));
+              const photoRestoredForAdmin = !management.hidden && visible(photo);
+              more.open = false;
               record({ contextualDocumentTabs: withoutArchive && withArchive,
                   uploadWorks, sharedWorks,
+                  photoForAdmin, photoHiddenForChief, photoRestoredForAdmin,
                   otherPagesReachable: !!more.querySelector('a[href="/area-riservata/attivita.html"]') &&
                     !!more.querySelector('a[href="/area-riservata/soci.html"]'),
                   documentNavTouchTargets: [...primary.children].every(item => {
@@ -283,6 +295,21 @@ test('all screens fit real responsive viewports and section navigation preserves
                 ['documents-tool', 'dashboard-assembly-panel', 'dashboard-documents-title', 'dashboard-metrics']
                   .every(id => extra.contains(doc.getElementById(id))) });
               record({ primaryNavigation: visible(doc.querySelector('.reserved-bottom-nav')) === (width <= 899) });
+              if (width === 375) {
+                const photoLinks = [...doc.querySelectorAll('.dashboard-navigation [data-admin-only]')];
+                const mobileNav = doc.querySelector('.dashboard-navigation-mobile');
+                const visibleForAdmin = photoLinks.length === 2 && photoLinks.every(link => !link.hidden) &&
+                  !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
+                win.NAS.user.admin = false;
+                win.dispatchEvent(new win.Event('nas:identitychange'));
+                const hiddenForChief = photoLinks.every(link => link.hidden) &&
+                  mobileNav.classList.contains('dashboard-navigation-mobile--compact');
+                win.NAS.user.admin = true;
+                win.dispatchEvent(new win.Event('nas:identitychange'));
+                const restoredForAdmin = photoLinks.every(link => !link.hidden) &&
+                  !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
+                record({ dashboardPhotoAdminOnly: visibleForAdmin && hiddenForChief && restoredForAdmin });
+              }
               if (width >= 900) {
                 const main = doc.getElementById('reserved-content');
                 const mainRect = main.getBoundingClientRect();

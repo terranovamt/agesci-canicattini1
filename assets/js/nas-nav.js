@@ -328,13 +328,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const contentGroup = makeGroup('Contenuti');
     addGroupLinks(contentGroup, [
       [base + '/messa', 'Messa', 'calendar'],
-      [homePath + 'foto.html', 'Foto', 'photo'],
       [homePath + 'canzoniere.html', 'Canzoniere', 'trophy'],
     ]);
     morePanel.append(contentGroup);
     managementGroup = makeGroup('Gestione', 'reserved-bottom-nav-management');
     addGroupLinks(managementGroup, [
       [homePath + 'assemblea/setup.html', 'Assemblea', 'people'],
+      [homePath + 'foto.html', 'Album foto', 'photo'],
       [homePath + 'persone.html', 'Accessi capi', 'settings'],
       [homePath + 'statistiche.html', 'Sito e server', 'settings'],
     ]);
@@ -365,8 +365,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   function updateManagementAccess() {
-    if (!managementGroup) return;
-    managementGroup.hidden = !window.NAS?.user?.admin || !!window.NAS?.viewAs?.target;
+    const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
+    if (managementGroup) managementGroup.hidden = !canManage;
+    for (const link of document.querySelectorAll('.dashboard-navigation [data-admin-only]'))
+      link.hidden = !canManage;
+    for (const nav of document.querySelectorAll('.dashboard-navigation-mobile'))
+      nav.classList.toggle('dashboard-navigation-mobile--compact', !canManage);
   }
   document.body.append(primaryNav);
   renderBottomNav();
