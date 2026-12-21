@@ -71,6 +71,7 @@ async function createNasServer({
   hostProc = "",
   release = "manual",
   liturgyFetch,
+  prayerFetch,
 } = {}) {
   validatePassword(password);
   if (!publicOrigin || new URL(publicOrigin).origin !== publicOrigin)
@@ -149,7 +150,7 @@ async function createNasServer({
   const photos = createPhotos(database, people, audit);
   const votes = createVotes(database, people);
   const sharedFiles = createSharedFiles(filesDir, people);
-  const liturgy = createLiturgy(liturgyFetch, database);
+  const liturgy = createLiturgy(liturgyFetch, database, prayerFetch);
   const streams = new Map();
   const presence = new Map();
   const attempts = new Map();

@@ -1,8 +1,10 @@
 "use strict";
 
 const CEI_URL = "https://www.chiesacattolica.it/liturgia-del-giorno/";
+const LA_DOMENICA_URL = "https://www.la-domenica.it/";
 const RESPONSE_LIMIT = 4 * 1024 * 1024;
 const CACHE_MS = 6 * 60 * 60 * 1000;
+const PRAYER_CACHE_MS = 60 * 60 * 1000;
 
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
@@ -19,7 +21,11 @@ function validDate(value) {
 }
 
 function decodeEntities(value) {
-  const named = { amp: "&", apos: "'", gt: ">", lt: "<", nbsp: " ", quot: '"', raquo: "»" };
+  const named = {
+    agrave: "à", amp: "&", apos: "'", eacute: "é", egrave: "è", gt: ">", hellip: "…",
+    igrave: "ì", ldquo: "“", lsquo: "‘", lt: "<", nbsp: " ", ograve: "ò", quot: '"',
+    raquo: "»", rdquo: "”", rsquo: "’", ugrave: "ù",
+  };
   return value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, entity) => {
     if (entity[0] !== "#") return named[entity.toLowerCase()] ?? match;
     const hex = entity[1].toLowerCase() === "x";
@@ -43,20 +49,70 @@ function textContent(markup) {
     .trim();
 }
 
+function htmlAttribute(tag, name) {
+  const match = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
+  return match ? decodeEntities(match[1] ?? match[2] ?? match[3]) : "";
+}
+
+function findLaDomenicaPrayerLink(html) {
+  const anchors = html.match(/<a\b[^>]*>/gi) || [];
+  const anchor = anchors.find(tag => htmlAttribute(tag, "title").trim().toLowerCase() === "preghiera dei fedeli");
+  if (!anchor) fail(502, "La Domenica non espone il link alla Preghiera dei fedeli");
+  const href = htmlAttribute(anchor, "href");
+  let url;
+  try {
+    url = new URL(href, LA_DOMENICA_URL);
+  } catch {
+    fail(502, "Il link alla Preghiera dei fedeli di La Domenica non è valido");
+  }
+  if (url.protocol !== "https:" || url.origin !== new URL(LA_DOMENICA_URL).origin)
+    fail(502, "Il link alla Preghiera dei fedeli non appartiene a La Domenica");
+  return url;
+}
+
+function parseLaDomenicaPrayer(html, pageUrl) {
+  const targetId = new URL(pageUrl).hash.slice(1);
+  const sections = [...html.matchAll(/<section\b[^>]*>[\s\S]*?<\/section>/gi)];
+  let section = targetId
+    ? sections.find(match => htmlAttribute(match[0].match(/<section\b[^>]*>/i)[0], "id") === targetId)?.[0]
+    : "";
+  const isPrayerSection = value => {
+    const heading = value.match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i);
+    return heading && textContent(heading[1]).replace(/\s+/g, " ").trim().toLowerCase() === "preghiera dei fedeli";
+  };
+  if (!section || !isPrayerSection(section))
+    section = sections.find(match => isPrayerSection(match[0]))?.[0] || "";
+  if (!section) fail(502, "La pagina di La Domenica non contiene la Preghiera dei fedeli");
+  const paragraph = section.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  const text = paragraph ? textContent(paragraph[1]) : "";
+  if (!text) fail(502, "La Preghiera dei fedeli di La Domenica è vuota");
+  return text;
+}
+
 function parsePage(html, date) {
   const documentStart = html.indexOf('id="cci_documenti_main_content"');
-  const sidebarStart = html.indexOf('class="col-md-4 cci-sidebar-container"', documentStart);
+  const sidebarClass = html.indexOf('class="col-md-4 cci-sidebar-container"', documentStart);
+  const sidebarStart = sidebarClass < 0 ? -1 : html.lastIndexOf("<", sidebarClass);
   if (documentStart < 0 || sidebarStart < 0) fail(502, "Pagina liturgica CEI non riconosciuta");
   const main = html.slice(documentStart, sidebarStart);
-  const titleMatch = main.match(/<h3\b[^>]*class="[^"]*\bcci_content_single_title\b[^"]*"[^>]*>([\s\S]*?)<\/h3>/i);
+  const titles = [...main.matchAll(/<h3\b[^>]*class="[^"]*\bcci_content_single_title\b[^"]*"[^>]*>([\s\S]*?)<\/h3>/gi)];
+  const firstSection = /<h2\b[^>]*class="[^"]*\bcci-liturgia-giorno-section-title\b[^"]*"/i.exec(main);
+  const titlesBeforeSections = firstSection
+    ? titles.filter(title => title.index < firstSection.index)
+    : titles;
+  const titleMatch = titles.find(title => /\bMESSA DEL GIORNO\b/i.test(textContent(title[1]))) ||
+    titlesBeforeSections.at(-1) || titles[0];
   const dateMatch = main.match(/<span\b[^>]*class="[^"]*\bcci-data-estesa-liturgia\b[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
-  const headings = [...main.matchAll(/<h2\b[^>]*class="[^"]*\bcci-liturgia-giorno-section-title\b[^"]*"[^>]*>([\s\S]*?)<\/h2>/gi)];
-  if (!titleMatch || !headings.length) fail(502, "Testi liturgici CEI non disponibili per questa data");
+  if (!titleMatch) fail(502, "Testi liturgici CEI non disponibili per questa data");
+  const titleEnd = titles.find(title => title.index > titleMatch.index)?.index ?? main.length;
+  const celebration = main.slice(titleMatch.index, titleEnd);
+  const headings = [...celebration.matchAll(/<h2\b[^>]*class="[^"]*\bcci-liturgia-giorno-section-title\b[^"]*"[^>]*>([\s\S]*?)<\/h2>/gi)];
+  if (!headings.length) fail(502, "Testi liturgici CEI non disponibili per questa data");
   const sections = headings.map((heading, index) => {
-    const end = headings[index + 1]?.index ?? main.length;
-    const block = main.slice(heading.index + heading[0].length, end);
+    const end = headings[index + 1]?.index ?? celebration.length;
+    const block = celebration.slice(heading.index + heading[0].length, end);
     const subtitle = block.match(/<h3\b[^>]*class="[^"]*\bcci-liturgia-giorno-section-subtitle\b[^"]*"[^>]*>([\s\S]*?)<\/h3>/i);
-    const content = block.match(/<div\b[^>]*class="[^"]*\bcci-liturgia-giorno-section-content\b[^"]*"[^>]*>([\s\S]*?)(?=<\/div>\s*(?:<\/div>|$))/i);
+    const content = block.match(/<div\b[^>]*class="[^"]*\bcci-liturgia-giorno-section-content\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
     const text = textContent(content ? content[1] : block);
     return {
       title: textContent(heading[1]),
@@ -74,8 +130,9 @@ function parsePage(html, date) {
   };
 }
 
-function createLiturgy(fetchImpl = globalThis.fetch, database) {
+function createLiturgy(fetchImpl = globalThis.fetch, database, prayerFetch = globalThis.fetch) {
   const cache = new Map();
+  const prayerCache = new Map();
 
   return {
     async handle(pathname, request, response, { body, people, send, sessionId, url }) {
@@ -91,12 +148,56 @@ function createLiturgy(fetchImpl = globalThis.fetch, database) {
         if (!validDate(date)) fail(400, "Indica una data valida nel formato AAAAMMGG");
         if (request.method === "GET") {
           const prayer = database.prepare("SELECT text,revision,updated FROM liturgy_prayers WHERE date=?").get(date);
-          send(response, 200, {
-            date,
-            text: prayer?.text || "",
-            revision: prayer?.revision || 0,
-            updated: prayer?.updated || null,
-          });
+          if (prayer?.revision) {
+            send(response, 200, {
+              date, text: prayer.text, revision: prayer.revision, updated: prayer.updated,
+            });
+            return true;
+          }
+          const dateValue = date.slice(0, 4) + "-" + date.slice(4, 6) + "-" + date.slice(6, 8);
+          if (new Date(dateValue + "T00:00:00Z").getUTCDay() !== 0) {
+            send(response, 200, { date, text: "", revision: 0, updated: null });
+            return true;
+          }
+          const cachedPrayer = prayerCache.get(date);
+          if (cachedPrayer?.expiresAt > Date.now()) {
+            send(response, 200, {
+              date, text: cachedPrayer.text, revision: 0, updated: null, source: cachedPrayer.source,
+            });
+            return true;
+          }
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 12000);
+          try {
+            const readPage = async pageUrl => {
+              const upstream = await prayerFetch(pageUrl, {
+                headers: { Accept: "text/html", "User-Agent": "AgesciCanicattini1/1.0" },
+                signal: controller.signal,
+              });
+              if (!upstream.ok) fail(502, "La Domenica ha risposto con HTTP " + upstream.status);
+              const length = Number(upstream.headers.get("content-length") || 0);
+              if (length > RESPONSE_LIMIT) fail(502, "Risposta di La Domenica troppo grande");
+              const html = await upstream.text();
+              if (Buffer.byteLength(html, "utf8") > RESPONSE_LIMIT)
+                fail(502, "Risposta di La Domenica troppo grande");
+              return html;
+            };
+            const home = await readPage(LA_DOMENICA_URL);
+            const source = findLaDomenicaPrayerLink(home);
+            const page = await readPage(source.href);
+            const text = parseLaDomenicaPrayer(page, source.href);
+            prayerCache.set(date, { text, source: source.href, expiresAt: Date.now() + PRAYER_CACHE_MS });
+            if (prayerCache.size > 14) prayerCache.delete(prayerCache.keys().next().value);
+            send(response, 200, { date, text, revision: 0, updated: null, source: source.href });
+          } catch (error) {
+            if (error.status) throw error;
+            throw Object.assign(
+              new Error("Impossibile recuperare la Preghiera dei fedeli da La Domenica: " + error.message),
+              { status: 502 },
+            );
+          } finally {
+            clearTimeout(timer);
+          }
           return true;
         }
 
@@ -161,4 +262,10 @@ function createLiturgy(fetchImpl = globalThis.fetch, database) {
   };
 }
 
-module.exports = { createLiturgy, parsePage, validDate };
+module.exports = {
+  createLiturgy,
+  findLaDomenicaPrayerLink,
+  parseLaDomenicaPrayer,
+  parsePage,
+  validDate,
+};

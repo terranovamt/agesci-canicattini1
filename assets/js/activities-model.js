@@ -82,18 +82,40 @@
     }).formatToParts(now).map(part => [part.type, part.value]));
     return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}` };
   }
+  function validDate(dateValue) {
+    const date = new Date(dateValue + 'T00:00:00Z');
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === dateValue;
+  }
+  function isMassDay(dateValue) {
+    if (!validDate(dateValue)) return false;
+    const date = new Date(dateValue + 'T00:00:00Z');
+    const fixedFeasts = new Set(['01-01', '01-06', '08-15', '11-01', '12-08', '12-25']);
+    return date.getUTCDay() === 0 ||
+      fixedFeasts.has(dateValue.slice(5));
+  }
   function massWindow(now = new Date()) {
-    const weekday = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Europe/Rome', weekday: 'short',
-    }).format(now);
-    const time = clock(now).time;
-    return weekday === 'Sun' || weekday === 'Sat' && time >= '17:00';
+    const local = clock(now);
+    if (isMassDay(local.date)) return true;
+    const next = new Date(local.date + 'T00:00:00Z');
+    next.setUTCDate(next.getUTCDate() + 1);
+    return local.time >= '17:00' && isMassDay(next.toISOString().slice(0, 10));
   }
   function nextSunday(dateValue = clock().date) {
     const date = new Date(dateValue + 'T00:00:00Z');
     if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateValue) return null;
     date.setUTCDate(date.getUTCDate() + (7 - date.getUTCDay()) % 7);
     return date.toISOString().slice(0, 10);
+  }
+  function nextMassDay(dateValue = clock().date) {
+    if (!validDate(dateValue)) return null;
+    const date = new Date(dateValue + 'T00:00:00Z');
+    for (let offset = 0; offset < 7; offset++) {
+      const candidate = new Date(date);
+      candidate.setUTCDate(candidate.getUTCDate() + offset);
+      const value = candidate.toISOString().slice(0, 10);
+      if (isMassDay(value)) return value;
+    }
+    return null;
   }
   function liveProgram(event, now = new Date()) {
     const local = clock(now);
@@ -139,7 +161,8 @@
       })[0] || null;
   }
   const model = {
-    maxCents, money, cents, totals, materialSummary, clock, massWindow, nextSunday, liveProgram, nextEvent,
+    maxCents, money, cents, totals, materialSummary, clock, massWindow, nextSunday, nextMassDay,
+    isMassDay, liveProgram, nextEvent,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   else root.ACTIVITIES_MODEL = model;

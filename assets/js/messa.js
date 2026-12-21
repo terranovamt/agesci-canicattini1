@@ -10,6 +10,9 @@
   const readingMenuToggle = $('messa-reading-menu-toggle');
   const smallerTextButton = $('messa-reading-smaller');
   const largerTextButton = $('messa-reading-larger');
+  const datePicker = $('messa-date-picker');
+  const previousDateButton = $('messa-date-previous');
+  const nextDateButton = $('messa-date-next');
   const apiBase = window.NAS?.basePath || '';
   const riteContainers = {
     intro: 'messa-intro',
@@ -31,6 +34,7 @@
     after: 'messa-after-communion',
   };
   let activeDate = '';
+  let selectedDate = '';
   let prayerRequest = 0;
   let initialized = false;
   let fontScale = 1;
@@ -40,6 +44,22 @@
     return new Intl.DateTimeFormat('it-IT', {
       timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
     }).format(date);
+  }
+
+  function selectMassDate(date) {
+    const parsed = new Date(date + 'T00:00:00Z');
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return;
+    selectedDate = date;
+    datePicker.value = date;
+    $('messa-date').textContent = formatDate(date);
+    loadMass(date);
+  }
+
+  function shiftMassDate(amount) {
+    if (!selectedDate) return;
+    const date = new Date(selectedDate + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + amount);
+    selectMassDate(date.toISOString().slice(0, 10));
   }
 
   function makeTextBlock(title, text, className) {
@@ -175,15 +195,18 @@
   }
 
   function speakerOf(line) {
-    const match = line.match(/^(Il diacono o il sacerdote|Il sacerdote|Sacerdote|Lettore|Assemblea|Tutti|Chi riceve la comunione)\s*:\s*/i);
+    const match = line.match(/^(Il diacono o il sacerdote|Il sacerdote|Sacerdote|Lettore|Assemblea|Tutti|Chi riceve la comunione|C|L|A)\s*(?::|-)\s*/i);
     if (!match) return null;
     const key = match[1].toLocaleLowerCase('it').replace(/^il /, '');
     const label = {
       'diacono o il sacerdote': 'Celebrante',
       sacerdote: 'Celebrante',
+      c: 'Celebrante',
       lettore: 'Lettore',
+      l: 'Lettore',
       assemblea: 'Assemblea',
       tutti: 'Assemblea',
+      a: 'Assemblea',
       'chi riceve la comunione': 'Chi riceve la Comunione',
     }[key];
     return { label, text: line.slice(match[0].length).trim() };
@@ -250,7 +273,7 @@
           const part = parts[index].trim();
           const speaker = speakerOf(part);
           const role = speaker?.label ||
-            (parts.length > 1 && index === 0 ? 'Celebrante' : defaultRole);
+            (parts.length > 1 && index === 0 ? 'Celebrante' : activeRole || defaultRole);
           const words = speaker ? speaker.text : part;
           if (/^(Al termine|Al Vangelo|Seguono|Si dice)\b/i.test(words)) {
             flush();
@@ -287,6 +310,10 @@
         if (!line) continue;
         const speaker = speakerOf(line);
         if (!speaker) {
+          if (activeRole) {
+            activeLines.push(line);
+            continue;
+          }
           flush();
           const note = document.createElement('p');
           note.className = 'messa-faithful-note';
@@ -310,7 +337,7 @@
     return acclamation;
   }
 
-  function renderRite(data, title) {
+  function renderRite(data, title, gloriaRubric) {
     const roleCounts = Object.create(null);
     let wordSection = null;
     for (const section of data.sections) {
@@ -332,7 +359,7 @@
       article.append(heading, text);
       container.append(article);
       if (section.id === 'gloria')
-        container.hidden = /\b(avvento|quaresima)\b/i.test(title);
+        container.hidden = /\b(avvento|quaresima)\b/i.test(title) && !gloriaRubric;
     }
     return { roleCounts, wordAcclamations: extractWordAcclamations(wordSection) };
   }
@@ -367,6 +394,29 @@
     return article;
   }
 
+  function formatScriptureCitations(text) {
+    return String(text || '')
+      .replace(/&nbsp;/gi, '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/^[ \t]+$/gm, '')
+      .replace(
+        /([^\n])([ \t]+)(\(\s*(?:Cf\.?\s*)?(?:[1-3]\s*)?[A-Za-zÀ-ÖØ-öø-ÿ.]+\s+\d+(?:[,:]\s*\d+)?(?:[-–]\s*\d+(?:[,:]\s*\d+)?)?\s*\))/gi,
+        (_match, before, _space, citation) =>
+          before + '\n' + citation.trim().replace(/^\(\s+/, '(').replace(/\s+\)$/, ')'),
+      );
+  }
+
+  function removeGloriaRubric(text) {
+    return String(text || '')
+      .split('\n')
+      .filter(line => !/^\s*Si dice il Gloria\.\s*$/i.test(line))
+      .map(line => line.replace(/[ \t]+Si dice il Gloria\.\s*$/i, ''))
+      .join('\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   function renderLiturgy(data, riteRendering) {
     clearContainers(dailyContainers);
     $('messa-liturgy-status').textContent = '';
@@ -375,16 +425,17 @@
       const group = sectionGroup(section.title);
       const target = dailyContainers[group] ? $(dailyContainers[group]) : readings;
       target.hidden = false;
+      const text = formatScriptureCitations(removeGloriaRubric(section.text));
       const title = group === 'entrance' ? 'Antifona d’ingresso' : section.title;
       const article = group === 'collect'
-        ? makeCollectArticle(section.text)
-        : makeTextBlock(title, section.text, 'messa-daily-section');
-      const reading = group !== 'collect' ? prepareReadingArticle(article, section) : null;
+        ? makeCollectArticle(text)
+        : makeTextBlock(title, text, 'messa-daily-section');
+      const reading = group !== 'collect' ? prepareReadingArticle(article, { ...section, text }) : null;
       if (reading?.kind === 'gospel')
         appendReadingAcclamation(readings,
           gospelAcclamationFor(reading.source, riteRendering.wordAcclamations.gospelStart), riteRendering.roleCounts);
       if (/salmo responsoriale/i.test(section.title))
-        renderPsalmResponse(article.lastElementChild, section.text);
+        renderPsalmResponse(article.lastElementChild, text);
       if (reading?.kind === 'reading')
         appendReadingAcclamation(article, riteRendering.wordAcclamations.readingEnd, riteRendering.roleCounts);
       if (reading?.kind === 'gospel') {
@@ -396,50 +447,43 @@
     if (readings.childElementCount) readings.hidden = false;
     if ($(dailyContainers.preface).childElementCount)
       $('messa-eucharistic-preface').hidden = true;
-    $('messa-liturgy-status').textContent = 'Testi della domenica pronti.';
-  }
-
-  function defaultPrayer() {
-    return [
-      'Sacerdote: Fratelli e sorelle, raccolti nell’ascolto della Parola, presentiamo a Dio Padre le nostre intenzioni.',
-      '',
-      'Lettore: Per la Chiesa: annunci con fedeltà il Vangelo e sia segno di unità e di speranza per tutti. Preghiamo.',
-      'Assemblea: Ascoltaci, Signore.',
-      '',
-      'Lettore: Per chi ha responsabilità nella società e per la pace tra i popoli: operino con giustizia e abbiano cura dei più fragili. Preghiamo.',
-      'Assemblea: Ascoltaci, Signore.',
-      '',
-      'Lettore: Per le persone malate, sole o in difficoltà e per quanti si prendono cura di loro: trovino vicinanza, sostegno e consolazione. Preghiamo.',
-      'Assemblea: Ascoltaci, Signore.',
-      '',
-      'Lettore: Per la nostra comunità e per le intenzioni che portiamo nel cuore: sappiamo vivere ciò che celebriamo e servire con gioia. Preghiamo.',
-      'Assemblea: Ascoltaci, Signore.',
-      '',
-      'Sacerdote: Padre buono, accogli le preghiere che ti abbiamo affidato e accompagnaci nel cammino. Per Cristo nostro Signore.',
-      'Assemblea: Amen.',
-    ].join('\n');
+    $('messa-liturgy-status').textContent = 'Testi della celebrazione pronti.';
   }
 
   async function loadPrayer(date) {
     const request = ++prayerRequest;
-    const text = defaultPrayer();
-    renderFaithfulPrayer(text);
-    $('messa-faithful-status').textContent = 'Caricamento delle intenzioni condivise…';
+    prayerReadonly.replaceChildren();
+    const status = $('messa-faithful-status');
+    status.classList.remove('messa-status--loaded');
+    status.textContent = 'Caricamento delle intenzioni condivise…';
     try {
       const response = await fetch(apiBase + '/api/liturgy/prayer?date=' + date.replace(/-/g, ''), {
         cache: 'no-store',
       });
-      if (!response.ok) throw new Error('Lettura delle intenzioni non riuscita (HTTP ' + response.status + ').');
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || 'Lettura delle intenzioni non riuscita (HTTP ' + response.status + ').');
+      }
       const data = await response.json();
       if (request !== prayerRequest) return;
-      const text = data.text || defaultPrayer();
-      renderFaithfulPrayer(text);
-      $('messa-faithful-status').textContent = data.revision
-        ? 'Intenzioni condivise per ' + formatDate(date) + '.'
-        : 'Proposta di preghiera per questa domenica.';
+      renderFaithfulPrayer(data.text);
+      status.classList.add('messa-status--loaded');
+      status.replaceChildren();
+      if (data.revision) {
+        status.textContent = 'Intenzioni condivise per ' + formatDate(date) + '.';
+      } else if (data.source) {
+        const link = document.createElement('a');
+        link.href = data.source;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Fonte: La Domenica';
+        status.append(link);
+      } else {
+        status.textContent = 'Preghiera dei fedeli non disponibile per questa data.';
+      }
     } catch (error) {
       if (request === prayerRequest) {
-        renderFaithfulPrayer(defaultPrayer());
+        prayerReadonly.replaceChildren();
         $('messa-faithful-status').textContent = 'Impossibile caricare le intenzioni condivise: ' + error.message;
       }
     }
@@ -448,7 +492,9 @@
   async function loadMass(date) {
     activeDate = date;
     $('messa-date').textContent = formatDate(date);
-    $('messa-liturgy-status').textContent = 'Caricamento della liturgia del giorno…';
+    const status = $('messa-liturgy-status');
+    status.classList.remove('messa-status--loaded');
+    status.textContent = 'Caricamento della liturgia del giorno…';
     clearContainers(riteContainers);
     clearContainers(dailyContainers);
     loadPrayer(date);
@@ -463,8 +509,10 @@
       if (!Array.isArray(rite.sections) || !rite.sections.length || !Array.isArray(liturgy.sections))
         throw new Error('I testi della celebrazione non sono completi.');
       if (activeDate !== date) return;
-      const riteRendering = renderRite(rite, liturgy.title);
+      const gloriaRubric = liturgy.sections.some(section => /\bSi dice il Gloria\./i.test(section.text || ''));
+      const riteRendering = renderRite(rite, liturgy.title, gloriaRubric);
       renderLiturgy(liturgy, riteRendering);
+      status.classList.add('messa-status--loaded');
     } catch (error) {
       if (activeDate === date) {
         $('messa-liturgy-status').classList.remove('messa-status--quiet');
@@ -487,6 +535,9 @@
   }
 
   readingMenuToggle.addEventListener('click', () => setReadingMenu(readingMenu.hidden));
+  previousDateButton.addEventListener('click', () => shiftMassDate(-1));
+  nextDateButton.addEventListener('click', () => shiftMassDate(1));
+  datePicker.addEventListener('change', () => selectMassDate(datePicker.value));
   smallerTextButton.addEventListener('click', () => changeFontScale(-0.1));
   largerTextButton.addEventListener('click', () => changeFontScale(0.1));
   document.addEventListener('click', event => {
@@ -509,21 +560,21 @@
       setReadingMenu(false);
       accessStatus.hidden = false;
       availabilityMessage.textContent =
-        'La Messa sarà disponibile qui da sabato alle 17:00 a domenica a mezzanotte, ora italiana.';
+        'La celebrazione sarà disponibile dalla vigilia alle 17:00 fino alla mezzanotte, ora italiana.';
       return;
     }
     accessStatus.hidden = true;
     readingTools.hidden = false;
     content.hidden = false;
-    const next = window.ACTIVITIES_MODEL.nextSunday(window.ACTIVITIES_MODEL.clock().date);
-    if (!next) {
+    if (!selectedDate) selectedDate = window.ACTIVITIES_MODEL.nextMassDay(window.ACTIVITIES_MODEL.clock().date);
+    if (!selectedDate) {
       $('messa-liturgy-status').classList.remove('messa-status--quiet');
-      $('messa-liturgy-status').textContent = 'Impossibile determinare la prossima domenica.';
+      $('messa-liturgy-status').textContent = 'Impossibile determinare la prossima celebrazione.';
       return;
     }
-    if (!initialized || activeDate !== next) {
+    if (!initialized || activeDate !== selectedDate) {
       initialized = true;
-      loadMass(next);
+      selectMassDate(selectedDate);
     }
   }
 

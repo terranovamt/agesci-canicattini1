@@ -204,18 +204,24 @@ programma o cose da fare. Le attività di tipo riunione intitolate esattamente
 «Messa» vengono convertite al primo avvio del server, mantenendo presenze e
 dettagli storici. La creazione mostra il riepilogo completo; le modifiche a
 un'attività esistente mostrano solo le differenze dalla versione salvata e
-richiedono conferma. La guida è raggiungibile direttamente da `/messa` e mostra sempre
-la domenica futura più vicina: è pubblica dal sabato alle 17:00 fino a domenica
-a mezzanotte, ora italiana; l'amministratore può aprirla in ogni momento. Il
-collegamento compare in home soltanto durante la finestra pubblica o per
-l'amministratore.
+richiedono conferma. La guida è raggiungibile direttamente da `/messa` e mostra
+la prossima domenica o una delle principali solennità fisse, scegliendo la data
+più vicina. Il selettore permette di consultare anche altri giorni e le frecce
+spostano la data di un giorno. È pubblica dalla vigilia alle 17:00 fino alla
+mezzanotte della celebrazione, ora italiana; l'amministratore può aprirla in ogni
+momento. Il collegamento compare in home soltanto durante la finestra pubblica
+o per l'amministratore.
 La celebrazione segue un unico percorso in pagina, con i testi del giorno dalla
 CEI, le formule essenziali del Messale e una sola Preghiera eucaristica. La
 preghiera dei fedeli è leggibile da tutti; i capi con branca di servizio e
-l'amministratore possono adattarla e salvarla per quella domenica,
-condividendola con tutti. La lettura dei testi CEI e delle intenzioni è pubblica,
-mentre il salvataggio richiede un accesso autorizzato; i risultati CEI sono
-conservati in cache per sei ore.
+l'amministratore possono adattarla e salvarla per la data selezionata,
+condividendola con tutti. Se non ci sono intenzioni salvate per una domenica, la
+pagina segue il link «Preghiera dei fedeli» dalla home di La Domenica e legge il
+testo collegato, con cache di un'ora e senza testi generici di riserva; la
+preghiera della domenica non viene riutilizzata per le celebrazioni
+infrasettimanali. La lettura dei testi CEI e delle intenzioni è pubblica, mentre
+il salvataggio richiede un accesso autorizzato; i risultati CEI sono conservati
+in cache per sei ore.
 
 Le viste **Presenze**, **Quote**, **Programma** e, nelle riunioni e cacce L/C,
 **Torneo** mostrano solo i controlli pertinenti, senza ricreare il modulo.

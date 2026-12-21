@@ -101,6 +101,16 @@
 .messa-heading .eyebrow { justify-content: center; color: #69469a; }
 .messa-heading h1 { margin: 0; color: #302047; font: 700 clamp(38px, 8vw, 60px)/1.08 Georgia, serif; }
 .messa-date { margin: 12px 0 0; color: #5e5268; font-size: calc(clamp(17px, 3vw, 21px) * var(--messa-font-scale)); text-transform: capitalize; }
+.messa-date-controls { margin: 8px 0 0; }
+.messa-date-controls summary { display: inline-block; padding: 3px 8px; border-radius: 6px; color: #746b7b; font-size: 12px; cursor: pointer; }
+.messa-date-controls summary:hover { background: #f7f4fa; color: #462678; }
+.messa-date-controls summary:focus-visible { outline: 3px solid #b69bcf; outline-offset: 2px; }
+.messa-date-navigation { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 8px 0 0; }
+.messa-date-navigation label { color: #5e5268; font-size: 12px; font-weight: 650; }
+.messa-date-navigation input { min-height: 32px; padding: 4px 8px; border: 1px solid #d9d0e2; border-radius: 7px; background: #fff; color: #302047; font: inherit; }
+.messa-date-navigation button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #d9d0e2; border-radius: 50%; background: #fff; color: #462678; font: 700 20px/1 Georgia, serif; cursor: pointer; }
+.messa-date-navigation button:hover { background: #f0ebf7; }
+.messa-date-navigation :is(button, input):focus-visible { outline: 3px solid #b69bcf; outline-offset: 2px; }
 .messa-status { margin: 12px 0; color: #574c60; font-size: calc(14px * var(--messa-font-scale)); }
 .messa-status--quiet { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .messa-attribution { margin: 0 0 24px; color: #716779; font-size: calc(12px * var(--messa-font-scale)); text-align: center; }
@@ -168,4 +178,41 @@
   .messa-access-card { padding: 28px 22px; border-radius: 18px; }
   .messa-step { padding: 22px 0 26px; }
   .messa-daily-opening, .messa-daily-text { padding: 15px; }
+  .messa-date-navigation { flex-wrap: wrap; }
+}
+@page { margin: 15mm; }
+@media print {
+  html, body.messa-page { min-height: 0 !important; background: #fff !important; }
+  body.messa-page { color: #111; font: 10.5pt/1.45 Georgia, "Times New Roman", serif; }
+  .skip-link, .site-header, .messa-access, .messa-reading-tools, .messa-date-controls, .site-footer { display: none !important; }
+  .messa-page > #messa-content:not([hidden]) {
+    display: block !important;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+  .messa-heading { margin: 0 0 16px; padding: 0 0 12px; border-bottom: 1px solid #aaa; }
+  .messa-heading .eyebrow, .messa-date, .messa-attribution,
+  .messa-step-number, .messa-turn-speaker, .messa-rubric { color: #333; }
+  .messa-heading h1 { font-size: 25pt; }
+  .messa-date { font-size: 13pt; }
+  .messa-attribution { font-size: 9pt; }
+  .messa-status--loaded { display: none !important; }
+  .messa-step { padding: 14px 0 16px; border-color: #aaa; break-inside: auto; }
+  .messa-step-number { font-size: 8pt; }
+  .messa-step > h2 { margin-bottom: 10px; color: #111; font-size: 16pt; break-after: avoid-page; }
+  .messa-rite-section, .messa-readings > article, .messa-daily-opening, .messa-daily-text {
+    break-inside: avoid-page;
+    box-shadow: none;
+  }
+  .messa-daily-opening, .messa-daily-text { background: #fff; }
+  .messa-prayer { break-inside: auto; }
+  .messa-prayer h3, .messa-rite-section h3, .messa-readings h3 { color: #111; break-after: avoid-page; }
+  .messa-turn, .messa-rubric { orphans: 3; widows: 3; }
+  .messa-turn { break-inside: avoid-page; }
+  a { color: inherit; text-decoration: none; }
 }

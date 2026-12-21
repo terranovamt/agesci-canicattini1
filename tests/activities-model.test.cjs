@@ -73,12 +73,15 @@ test("live program uses Rome time, includes the last camp day and switches at ex
   assert.equal(M.clock(new Date("2027-07-05T08:00:00Z")).time, "10:00", "summer time");
 });
 
-test("Messa is available Saturday from 17:00 Rome time through Sunday night", () => {
+test("Messa is available from the eve of Sundays and fixed solemnities at 17:00 Rome time", () => {
   assert.equal(M.massWindow(new Date("2026-12-12T15:59:00Z")), false);
   assert.equal(M.massWindow(new Date("2026-12-12T16:00:00Z")), true);
   assert.equal(M.massWindow(new Date("2026-12-12T23:30:00Z")), true);
   assert.equal(M.massWindow(new Date("2026-12-13T22:59:00Z")), true);
   assert.equal(M.massWindow(new Date("2026-12-13T23:00:00Z")), false);
+  assert.equal(M.massWindow(new Date("2026-12-24T15:59:00Z")), false);
+  assert.equal(M.massWindow(new Date("2026-12-24T16:00:00Z")), true);
+  assert.equal(M.massWindow(new Date("2026-12-25T10:00:00Z")), true);
 });
 
 test("nextSunday selects today when today is Sunday and otherwise the next Sunday", () => {
@@ -88,6 +91,15 @@ test("nextSunday selects today when today is Sunday and otherwise the next Sunda
   assert.equal(M.nextSunday("2026-12-19"), "2026-12-20");
   assert.equal(M.nextSunday("2026-12-20"), "2026-12-20");
   assert.equal(M.nextSunday("not-a-date"), null);
+});
+
+test("nextMassDay selects the nearest Sunday or major fixed solemnity", () => {
+  assert.equal(M.nextMassDay("2026-12-21"), "2026-12-25");
+  assert.equal(M.nextMassDay("2026-12-25"), "2026-12-25");
+  assert.equal(M.nextMassDay("2026-12-26"), "2026-12-27");
+  assert.equal(M.nextMassDay("2026-12-28"), "2027-01-01");
+  assert.equal(M.nextMassDay("2026-12-27"), "2026-12-27");
+  assert.equal(M.nextMassDay("not-a-date"), null);
 });
 
 test("live program derives moment ends from the next start and meeting end", () => {
