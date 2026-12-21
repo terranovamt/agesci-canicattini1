@@ -238,6 +238,37 @@ test('all screens fit real responsive viewports and section navigation preserves
                   campi.getAttribute('aria-pressed') === 'true' &&
                   !doc.getElementById('members-settings-panel').hidden });
             }
+            if (width === 375 && names[page] === 'area-riservata/documenti.html') {
+              const primary = doc.querySelector('.reserved-bottom-nav');
+              const labels = () => [...primary.children].map(item =>
+                  item.querySelector(':scope > span')?.textContent.trim() ||
+                  item.querySelector('summary span')?.textContent.trim()).join('|');
+              const archiveSource = doc.querySelector(
+                  '#documents-section-nav [data-section-target="shared-archive-panel"]');
+              const withoutArchive = labels() === 'Home|Documenti|Carica / modifica|Altro';
+              archiveSource.hidden = false;
+              const withArchive = await waitFor(() =>
+                  labels() === 'Home|Documenti|Carica / modifica|Condivisi|Altro');
+              const upload = primary.querySelector('[data-section-target="documents-edit-panel"]');
+              upload.click();
+              const uploadWorks = !doc.getElementById('documents-edit-panel').hidden &&
+                  upload.getAttribute('aria-pressed') === 'true';
+              const shared = primary.querySelector('[data-section-target="shared-archive-panel"]');
+              shared.click();
+              const sharedWorks = !doc.getElementById('shared-archive-panel').hidden &&
+                  shared.getAttribute('aria-pressed') === 'true' &&
+                  shared.getAttribute('aria-label') === 'Documenti condivisi';
+              const more = primary.querySelector('.reserved-bottom-more');
+              record({ contextualDocumentTabs: withoutArchive && withArchive,
+                  uploadWorks, sharedWorks,
+                  otherPagesReachable: !!more.querySelector('a[href="/area-riservata/attivita.html"]') &&
+                    !!more.querySelector('a[href="/area-riservata/soci.html"]'),
+                  documentNavTouchTargets: [...primary.children].every(item => {
+                    const box = item.getBoundingClientRect();
+                    return box.width >= 44 && box.height >= 44;
+                  }) });
+              archiveSource.hidden = true;
+            }
             if (width <= 899 && names[page].startsWith('area-riservata/') &&
                 !names[page].endsWith('assemblea/index.html')) {
               record({ noSecondDock: [...doc.querySelectorAll('.section-nav--dock')].every(nav => !visible(nav)) });
