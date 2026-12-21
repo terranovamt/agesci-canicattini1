@@ -244,6 +244,77 @@ test("branch dashboard highlights today's event, attendance, preparation and mis
     "chiefs with a service branch can open the Canzoniere manager");
 });
 
+test("branch dashboard shows upcoming appointments and preparation from the loaded agenda", async () => {
+  const elements = new Map();
+  const element = () => ({
+    hidden: true, textContent: "", href: "", children: [], dataset: {},
+    style: { setProperty() {} },
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
+    setAttribute() {},
+    removeAttribute() {},
+    remove() {},
+  });
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, element());
+    return elements.get(id);
+  };
+  const model = require("../assets/js/activities-model.js");
+  const today = model.clock().date;
+  const offsetDate = offset => {
+    const date = new Date(today + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  const events = [
+    { id: 21, branch: "L/C", kind: "riunione", title: "Consiglio della rupe",
+      date: offsetDate(20), startTime: "15:30", endTime: "17:30",
+      program: [{ title: "Gioco" }], materials: [{ done: false }], tasks: [{ done: false }] },
+    { id: 22, branch: "L/C", kind: "uscita", title: "Caccia dei sentieri",
+      date: offsetDate(30), program: [], materials: [], tasks: [] },
+    { id: 23, branch: "E/G", kind: "campo", title: "Campo di reparto",
+      date: offsetDate(10), program: [], materials: [], tasks: [] },
+  ];
+  const routes = [];
+  const window = {
+    ACTIVITIES_MODEL: model,
+    NAS: { user: { admin: false, serviceBranch: "L/C" } },
+    ACCESSO: { verificata: () => true, request: async route => {
+      routes.push(route);
+      if (route === "activities") return { events };
+      if (route === "members") return { transfers: [] };
+      throw new Error("Unexpected request: " + route);
+    } },
+    DATI: { anno_esercizio: 2026, assemblea: {}, slide: [] },
+  };
+  const context = {
+    window,
+    document: {
+      getElementById: get,
+      createElement: element,
+      head: { append(script) { script.onload(); } },
+    },
+    fetch: async () => ({ ok: true, json: async () => [] }),
+    Date,
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/js/area-dashboard.js"), "utf8"), context);
+  window.AREA_DASHBOARD.load();
+  await new Promise(resolve => setImmediate(resolve));
+  const agenda = get("dashboard-branch-agenda-list");
+  assert.equal(get("dashboard-event-panel").hidden, true,
+    "future branch activities do not show the live-event panel");
+  assert.equal(get("dashboard-branch-agenda").hidden, false);
+  assert.equal(get("dashboard-branch-agenda-title").textContent, "Prossimi appuntamenti");
+  assert.equal(agenda.children.length, 2, "the agenda is limited to this branch");
+  assert.deepEqual(agenda.children.map(item => item.children[0].href), [
+    "attivita.html?event=21&vista=programma",
+    "attivita.html?event=22&vista=programma",
+  ]);
+  assert.match(get("dashboard-branch-agenda-details").textContent, /2 appuntamenti in programma/);
+  assert.match(get("dashboard-branch-agenda-details").textContent, /2 cose da preparare/);
+  assert.deepEqual(routes.sort(), ["activities", "members"]);
+});
+
 test("branch greetings omit the unit descriptions", async () => {
   for (const branch of ["L/C", "E/G", "R/S"]) {
     const elements = new Map();

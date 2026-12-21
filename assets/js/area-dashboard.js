@@ -57,6 +57,80 @@
     link.append(copy);
     link.setAttribute("aria-label", description ? `${label}: ${description}` : label);
   }
+  function dateText(start, compact = false) {
+    const [year, month, day] = start.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString("it-IT", compact
+      ? { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Rome" }
+      : { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+  }
+  function renderBranchAgenda(events, featured, now) {
+    const card = $("dashboard-branch-agenda"), user = window.NAS?.user;
+    if (!card || user?.admin) {
+      if (card) card.hidden = true;
+      return;
+    }
+    const remaining = events.filter(event => event !== featured), items = [];
+    while (items.length < 3) {
+      const event = AM.nextEvent(remaining, now);
+      if (!event) break;
+      items.push(event);
+      const index = remaining.indexOf(event);
+      if (index < 0) break;
+      remaining.splice(index, 1);
+    }
+    const list = $("dashboard-branch-agenda-list");
+    list.replaceChildren(...items.map(event => {
+      const link = document.createElement("a");
+      link.className = "dashboard-branch-agenda-item";
+      link.href = `attivita.html?event=${encodeURIComponent(event.id)}&vista=programma`;
+      const copy = document.createElement("span");
+      copy.className = "dashboard-branch-agenda-copy";
+      const title = document.createElement("strong");
+      title.textContent = event.title || "Attività";
+      const meta = document.createElement("span");
+      meta.className = "dashboard-branch-agenda-meta";
+      const open = [...(event.materials || []), ...(event.shopping || []), ...(event.tasks || [])]
+        .filter(item => !item.done).length;
+      const moments = (event.program || []).filter(item => item.title).length;
+      const kind = String(event.kind || "Attività");
+      const time = event.startTime
+        ? event.startTime + (event.endTime ? "–" + event.endTime : "") : "";
+      meta.textContent = [kind.charAt(0).toLocaleUpperCase("it") + kind.slice(1), time,
+        moments ? `${moments} momenti` : "", open ? `${open} da preparare` : ""]
+        .filter(Boolean).join(" · ");
+      copy.append(title, meta);
+      const date = document.createElement("time");
+      date.dateTime = event.date;
+      date.textContent = event.endDate && event.endDate !== event.date
+        ? `${dateText(event.date, true)} – ${dateText(event.endDate, true)}`
+        : dateText(event.date, true);
+      link.append(copy, date);
+      const item = document.createElement("li");
+      item.append(link);
+      return item;
+    }));
+    const heading = $("dashboard-branch-agenda-title");
+    const details = $("dashboard-branch-agenda-details");
+    const action = $("dashboard-branch-agenda-action");
+    if (items.length) {
+      card.hidden = false;
+      heading.textContent = featured ? "Poi in programma" : "Prossimi appuntamenti";
+      const open = items.reduce((total, event) => total +
+        [...(event.materials || []), ...(event.shopping || []), ...(event.tasks || [])]
+          .filter(task => !task.done).length, 0);
+      details.textContent = `${items.length} ${items.length === 1 ? "appuntamento" : "appuntamenti"} in programma` +
+        (open ? ` · ${open} cose da preparare` : " · Nessuna preparazione in sospeso");
+      action.textContent = "Apri programma completo →";
+    } else if (featured) {
+      card.hidden = true;
+    } else {
+      card.hidden = false;
+      heading.textContent = "Pianifica la prossima attività";
+      details.textContent = "Non ci sono attività programmate per la tua branca. Crea la prossima riunione, uscita o campo.";
+      action.textContent = "Crea un’attività →";
+    }
+    action.href = "attivita.html";
+  }
   function personalize() {
     const user = window.NAS?.user;
     const canzoniereTool = $("dashboard-canzoniere-tool");
@@ -286,7 +360,8 @@
       const branchAgenda = $("dashboard-branch-agenda");
       const user = window.NAS?.user;
       const events = user?.admin ? agenda : agenda.filter(event => event.branch === user?.serviceBranch);
-      const event = AM.nextEvent(events);
+      const now = new Date();
+      const event = AM.nextEvent(events, now);
       const action = $("dashboard-event-action");
       const fees = $("dashboard-fees-action");
       const programShortcut = !user?.admin && $("dashboard-branch-tools").children[0];
@@ -310,10 +385,7 @@
         panel.removeAttribute("data-event-branch");
         branchAgenda.hidden = !!user?.admin;
         if (!user?.admin) {
-          $("dashboard-branch-agenda-title").textContent = "Nessuna attività in programma";
-          $("dashboard-branch-agenda-details").textContent =
-            "Apri il calendario per pianificare la prossima attività della tua branca.";
-          $("dashboard-branch-agenda-action").textContent = "Apri il programma →";
+          renderBranchAgenda(events, null, now);
         }
         $("dashboard-event-title").textContent = "Nessuna attività in programma";
         $("dashboard-event-details").textContent = user?.admin
@@ -334,7 +406,7 @@
       pendingFees = missing;
       fees.dataset.pendingCount = String(missing);
       updatePendingSummary();
-      const live = AM.liveProgram(event), active = live.active;
+      const live = AM.liveProgram(event, now), active = live.active;
       const minuteOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
       const dayNumber = date => {
         const [year, month, day] = date.split("-").map(Number);
@@ -362,21 +434,11 @@
         : upcoming?.minutesUntil ?? meetingMinutesUntil;
       const imminent = !!live.current || (!!upcomingMoment && minutesUntilNext >= 0 && minutesUntilNext <= 15) ||
         meetingSoon || meetingInProgress;
-      const dateText = start => {
-        const [year, month, day] = start.split("-").map(Number);
-        return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString("it-IT", {
-          day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome",
-        });
-      };
       if (!imminent) {
         if (!user?.admin) {
           panel.hidden = true;
           panel.removeAttribute("data-event-branch");
-          branchAgenda.hidden = false;
-          $("dashboard-branch-agenda-title").textContent = "Programma " + user.serviceBranch;
-          $("dashboard-branch-agenda-details").textContent =
-            "Le prossime attività sono nel programma. Qui presenze e preparazione compariranno quando l’incontro si avvicina.";
-          $("dashboard-branch-agenda-action").textContent = "Apri il programma →";
+          renderBranchAgenda(events, null, now);
           return;
         }
         branchAgenda.hidden = true;
@@ -396,7 +458,8 @@
         action.textContent = "Apri attività →";
         return;
       }
-      branchAgenda.hidden = true;
+      if (user?.admin) branchAgenda.hidden = true;
+      else renderBranchAgenda(events, event, now);
       panel.hidden = false;
       panel.setAttribute("data-active", String(active));
       $("dashboard-event-heading").textContent = active && (live.current || meetingInProgress)

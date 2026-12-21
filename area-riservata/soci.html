@@ -258,19 +258,32 @@
         <div class="member-activity-grid">
         <div class="member-activity-overview">
         <section id="member-attendance" class="member-content-card member-attendance-card" aria-labelledby="member-attendance-heading" hidden>
-          <h3 id="member-attendance-heading"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>Attività recenti</h3>
+          <div class="member-attendance-heading">
+            <h3 id="member-attendance-heading"><svg class="area-icon" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>Attività recenti</h3>
+            <details class="member-activities-legend-disclosure">
+              <summary aria-label="Legenda attività e presenze" title="Legenda attività e presenze"><span aria-hidden="true">i</span></summary>
+              <div class="member-activities-legends">
+                <div class="member-activities-legend-group">
+                  <h4>Attività</h4>
+                  <ul id="member-activities-kind-legend" class="member-activities-legend" aria-label="Legenda tipi di attività"></ul>
+                </div>
+                <div class="member-activities-legend-group">
+                  <h4>Presenza</h4>
+                  <div class="member-activities-status-legend" role="group" aria-label="Legenda stati di presenza">
+                    <span><i class="member-activities-state member-activities-state-present" aria-hidden="true"></i>Presente</span>
+                    <span><i class="member-activities-state member-activities-state-absent" aria-hidden="true"></i>Assente</span>
+                    <span><i class="member-activities-state member-activities-state-pending" aria-hidden="true"></i>Da registrare</span>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
           <ul id="member-attendance-summary" class="member-attendance-summary" aria-label="Riepilogo presenze" hidden></ul>
-          <ul id="member-activities-kind-legend" class="member-activities-legend" aria-label="Legenda tipi di attività"></ul>
-          <div class="member-activities-status-legend" aria-label="Legenda stati di presenza">
-            <span><i class="member-activities-state member-activities-state-present" aria-hidden="true"></i>Presente</span>
-            <span><i class="member-activities-state member-activities-state-absent" aria-hidden="true"></i>Assente</span>
-            <span><i class="member-activities-state member-activities-state-pending" aria-hidden="true"></i>Da registrare</span>
-          </div>
-          <div id="member-attendance-detail" class="member-attendance-detail member-activities-detail" aria-live="polite">
-            Tocca un quadratino per vedere data e dettagli.
-          </div>
           <p id="member-activities-grid-empty" class="members-note" hidden>Nessuna attività nello storico accessibile.</p>
           <div id="member-attendance-grid" class="member-attendance-grid member-activities-grid" role="group" aria-label="Giorni con attività, dal più recente"></div>
+          <div id="member-attendance-detail" class="member-attendance-detail member-activities-detail" aria-live="polite">
+            Tocca per i dettagli.
+          </div>
         </section>
         </div>
         <section id="member-activities" class="member-activities member-content-card" aria-labelledby="member-activities-summary" hidden>

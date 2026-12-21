@@ -5,7 +5,7 @@
   const summary = $('member-attendance-summary');
   const overview = $('member-attendance'), grid = $('member-attendance-grid'), detail = $('member-attendance-detail');
   const toolbar = $('member-history-toolbar'), showAll = $('member-activities-all'), dues = $('member-activities-dues');
-  const defaultDetail = 'Tocca un quadratino per vedere data e dettagli.';
+  const defaultDetail = 'Tocca per i dettagli.';
   let generation = 0, events = [], currentMember = null, selectedDay = null;
   function node(tag, text) {
     const element = document.createElement(tag); element.textContent = text; return element;
@@ -130,9 +130,17 @@
       button.dataset.status = visualStatus(event.status);
       if (dayKey(date) === today) button.classList.add('is-today');
       button.setAttribute('aria-pressed', 'false');
+      const outstanding = isOutstanding(event);
       button.setAttribute('aria-label',
         formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
-        ': ' + kindLabel(event) + ', ' + status);
+        ': ' + kindLabel(event) + ', ' + status + (outstanding ? ', quota da ricevere' : ''));
+      if (outstanding) {
+        button.classList.add('has-outstanding-fee');
+        const feeMarker = node('span', '€');
+        feeMarker.className = 'member-activities-day-fee';
+        feeMarker.setAttribute('aria-hidden', 'true');
+        button.append(feeMarker);
+      }
       button.addEventListener('click', () => {
         if (selectedDay === button) {
           button.setAttribute('aria-pressed', 'false');
