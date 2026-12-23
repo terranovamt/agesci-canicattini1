@@ -14,7 +14,9 @@ procedura.
   in `assets/`; configurazione client in `config/site.js`. I contenuti delle
   slide sono in `area-riservata/assemblea/dati.js`; motore, setup, regia,
   rendering e sincronizzazione live sono separati in `core/` e `slides/`
-  della stessa cartella. Per dettagli sui tipi di slide, vedere
+  della stessa cartella. La landing personale è in `portfolio/`, pubblicata
+  alla radice del dominio senza cambiare il prefisso AGESCI. Per dettagli sui
+  tipi di slide, vedere
   [sviluppo.md](sviluppo.md).
 - **API e persistenza NAS:** `server/nas.cjs` implementa HTTP, autenticazione,
   stato dell'assemblea, endpoint dei contenuti e dei PDF; riusa il modello di
@@ -43,6 +45,8 @@ procedura.
 - **Deploy:** `server/Dockerfile` definisce il backend Node 24; il
   `deploy/synology/Dockerfile` costruisce e serve il sito tramite Nginx.
   `deploy/synology/compose.yaml` coordina i servizi e il volume dati;
+  `deploy/synology/nginx.conf` serve il portfolio alla radice e inoltra `/weplay`
+  al servizio WePlay sulla rete condivisa `agesci-nas_default`.
   `deploy/synology/update.sh` crea release dal branch `NAS` e attende gli
   healthcheck.
 
