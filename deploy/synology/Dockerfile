@@ -20,6 +20,7 @@ FROM nginxinc/nginx-unprivileged:1.28-alpine
 
 COPY deploy/synology/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=static-site /site/ /usr/share/nginx/html/agesci-canicattini1/
+COPY portfolio/ /usr/share/nginx/html/
 
 ENTRYPOINT ["nginx"]
 CMD ["-g", "daemon off;"]

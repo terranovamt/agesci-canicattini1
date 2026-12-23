@@ -9,6 +9,29 @@ const root = path.join(__dirname, "..");
 const prefix = "/agesci-canicattini1";
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 
+test("NAS publishes the portfolio at the root and keeps AGESCI under its prefix", () => {
+  const dockerfile = read("deploy/synology/Dockerfile");
+  const nginx = read("deploy/synology/nginx.conf");
+  const portfolio = read("portfolio/index.html");
+  assert.match(dockerfile, /^COPY portfolio\/ \/usr\/share\/nginx\/html\/$/m);
+  assert.match(nginx, /location \/ \{\s*try_files \$uri \$uri\/ =404;/);
+  assert.match(nginx, /location \/agesci-canicattini1\/ \{/);
+  assert.match(portfolio, /href="\/agesci-canicattini1"/);
+  assert.match(portfolio, /href="\/weplay"/);
+});
+
+test("NAS proxies WePlay through the shared Docker network without buffering", () => {
+  const nginx = read("deploy/synology/nginx.conf");
+  const route = nginx.match(/location \^~ \/weplay\/ \{([^}]+)\}/);
+  assert.ok(route, "WePlay path must have a dedicated proxy location");
+  assert.match(nginx, /resolver 127\.0\.0\.11 valid=2s ipv6=off;/);
+  assert.match(nginx, /location = \/weplay \{\s*return 308 \/weplay\/\$is_args\$args;/);
+  assert.match(route[1], /set \$weplay_upstream http:\/\/weplay:3000;/);
+  assert.match(route[1], /proxy_pass \$weplay_upstream;/);
+  assert.match(route[1], /proxy_buffering off;/);
+  assert.match(route[1], /proxy_cache off;/);
+});
+
 test("NAS redirects retired pages without requiring HTML files", () => {
   const nginx = read("deploy/synology/nginx.conf");
   assert.match(nginx, /absolute_redirect off;/);
