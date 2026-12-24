@@ -6,6 +6,7 @@ const os = require("node:os");
 const { execFileSync } = require("node:child_process");
 
 const script = fs.readFileSync(path.join(__dirname, "../deploy/synology/update.sh"), "utf8");
+const portfolioSync = fs.readFileSync(path.join(__dirname, "../deploy/synology/portfolio-sync.sh"), "utf8");
 
 test("NAS updater tracks only NAS and keeps runtime data outside releases", () => {
   assert.match(script, /BRANCH="NAS"/);
@@ -15,6 +16,16 @@ test("NAS updater tracks only NAS and keeps runtime data outside releases", () =
   assert.match(script, /mkdir -p "\$NAS_ROOT\/releases" "\$NAS_ROOT\/data"/);
   assert.match(script, /--env-file "\$NAS_ROOT\/nas.env"/);
   assert.doesNotMatch(script, /--profile tunnel/);
+  const syncIndex = script.indexOf('"$NAS_ROOT/portfolio-sync.sh"');
+  const unchangedIndex = script.indexOf('if [ "$revision" = "$previous" ]');
+  assert.ok(syncIndex >= 0 && syncIndex < unchangedIndex);
+  assert.match(script, /portfolio-sync\.sh" "\$NAS_ROOT\/portfolio-sync\.sh\.tmp"/);
+  assert.match(portfolioSync, /NAS_PORTFOLIO_ROOT:-\/volume1\/docker\/portfolio/);
+  assert.match(portfolioSync, /NAS_PORTFOLIO_REPOSITORY:-https:\/\/github\.com\/terranovamt\/portfolio\.git/);
+  assert.match(portfolioSync, /NAS_PORTFOLIO_BRANCH:-main/);
+  assert.match(portfolioSync, /git --git-dir="\$REPOSITORY_DIR" fetch --no-tags origin/);
+  assert.match(portfolioSync, /git --git-dir="\$REPOSITORY_DIR" archive "\$TARGET"/);
+  assert.match(portfolioSync, /mkdir "\$LOCK_DIR"/);
   const config = fs.readFileSync(path.join(__dirname, "../deploy/synology/nas.env.example"), "utf8");
   assert.match(config, /^COMPOSE_PROFILES=\s*$/m);
   assert.match(config, /^NAS_PUBLIC_ORIGIN=https:\/\/[a-z0-9-]+\.synology\.me\s*$/m);
@@ -46,12 +57,17 @@ test("NAS updater preserves data, retains two healthy releases and rolls back fa
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "nas-updater-"));
   const root = path.join(directory, "installed");
   const repository = path.join(directory, "source");
+  const portfolioRepository = path.join(directory, "portfolio-source");
+  const portfolioRoot = path.join(root, "portfolio");
   const bin = path.join(directory, "bin");
   try {
     fs.mkdirSync(path.join(repository, "deploy/synology"), { recursive: true });
+    fs.mkdirSync(path.join(portfolioRepository), { recursive: true });
     fs.mkdirSync(path.join(root, "data"), { recursive: true });
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(repository, "deploy/synology/update.sh"), script);
+    fs.copyFileSync(path.join(__dirname, "../deploy/synology/portfolio-sync.sh"),
+      path.join(repository, "deploy/synology/portfolio-sync.sh"));
     fs.copyFileSync(path.join(__dirname, "../deploy/synology/sync-calendars.sh"),
       path.join(repository, "deploy/synology/sync-calendars.sh"));
     const composeFile = "services:\n  app: {}\n  web: {}\n  gate: {}\n";
@@ -62,6 +78,14 @@ test("NAS updater preserves data, retains two healthy releases and rolls back fa
     execFileSync("git", ["-C", repository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
       "commit", "-qm", "NAS deployment fixture"]);
     execFileSync("git", ["clone", "-q", "--bare", repository, path.join(root, "repository.git")]);
+    fs.writeFileSync(path.join(portfolioRepository, "index.html"), "<h1>portfolio v1</h1>\n");
+    fs.writeFileSync(path.join(portfolioRepository, "style.css"), "body { color: black; }\n");
+    fs.writeFileSync(path.join(portfolioRepository, "favicon.svg"), "<svg></svg>\n");
+    execFileSync("git", ["init", "-q", portfolioRepository]);
+    execFileSync("git", ["-C", portfolioRepository, "symbolic-ref", "HEAD", "refs/heads/main"]);
+    execFileSync("git", ["-C", portfolioRepository, "add", "."]);
+    execFileSync("git", ["-C", portfolioRepository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+      "commit", "-qm", "portfolio fixture"]);
     fs.writeFileSync(path.join(root, "nas.env"), "NAS_PUBLIC_ORIGIN=https://test.synology.me\n");
     fs.writeFileSync(path.join(root, ".env"), "NAS_CAPO_CODES=7654321\n");
     fs.writeFileSync(path.join(root, "data/keep.txt"), "existing runtime data");
@@ -110,7 +134,14 @@ esac
 if [ "$1 $2 $3" = "image ls --quiet" ]; then printf 'fixture-image\\n'; fi
 `, { mode: 0o755 });
     const run = (extra = {}) => execFileSync("bash", [path.join(__dirname, "../deploy/synology/update.sh")], {
-      env: { ...process.env, NAS_ROOT: root, PATH: bin + path.delimiter + process.env.PATH, ...extra },
+      env: {
+        ...process.env,
+        NAS_ROOT: root,
+        NAS_PORTFOLIO_ROOT: portfolioRoot,
+        NAS_PORTFOLIO_REPOSITORY: portfolioRepository,
+        PATH: bin + path.delimiter + process.env.PATH,
+        ...extra,
+      },
       timeout: 30000,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -146,6 +177,14 @@ if [ "$1 $2 $3" = "image ls --quiet" ]; then printf 'fixture-image\\n'; fi
     assert.doesNotMatch(operations, /--force-recreate[^\n]* gate/);
     assert.match(run(), /NAS gia' aggiornato/);
     assert.equal(fs.readFileSync(path.join(root, "operations.log"), "utf8"), operations);
+    assert.equal(fs.readFileSync(path.join(portfolioRoot, "current/index.html"), "utf8"), "<h1>portfolio v1</h1>\n");
+    fs.writeFileSync(path.join(portfolioRepository, "index.html"), "<h1>portfolio v2</h1>\n");
+    execFileSync("git", ["-C", portfolioRepository, "add", "."]);
+    execFileSync("git", ["-C", portfolioRepository, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+      "commit", "-qm", "portfolio update"]);
+    assert.match(run(), /NAS gia' aggiornato/);
+    assert.equal(fs.readFileSync(path.join(portfolioRoot, "current/index.html"), "utf8"), "<h1>portfolio v2</h1>\n");
+    assert.match(fs.readFileSync(path.join(portfolioRoot, "update.log"), "utf8"), /Portfolio aggiornato al commit/);
     fs.writeFileSync(path.join(root, ".env"), "NAS_CAPO_CODES=7654321,7654322\n");
     assert.match(run(), /Deployment completato/);
     assert.equal(fs.readFileSync(path.join(root, "current-revision"), "utf8"), revision);

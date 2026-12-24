@@ -87,6 +87,20 @@ revision="$(git --git-dir="$NAS_ROOT/repository.git" rev-parse "refs/heads/$BRAN
 export NAS_RELEASE_REVISION="$revision"
 previous="$(cat "$NAS_ROOT/current-revision" 2>/dev/null || true)"
 previous_configuration="$(cat "$NAS_ROOT/current-configuration" 2>/dev/null || true)"
+if [[ "$previous" =~ ^[0-9a-f]{40}$ ]]; then
+    installed_portfolio_sync="$NAS_ROOT/releases/$previous/deploy/synology/portfolio-sync.sh"
+    if [ -f "$installed_portfolio_sync" ]; then
+        cp "$installed_portfolio_sync" "$NAS_ROOT/portfolio-sync.sh.tmp"
+        chmod 700 "$NAS_ROOT/portfolio-sync.sh.tmp"
+        mv "$NAS_ROOT/portfolio-sync.sh.tmp" "$NAS_ROOT/portfolio-sync.sh"
+    fi
+fi
+if [ -x "$NAS_ROOT/portfolio-sync.sh" ]; then
+    phase="sincronizzazione del portfolio"
+    if ! "$NAS_ROOT/portfolio-sync.sh"; then
+        echo "Portfolio non aggiornato; verra' ritentato al prossimo controllo." >&2
+    fi
+fi
 if [ "$revision" = "$previous" ] && [ "$configuration" = "$previous_configuration" ]; then
     if [ ! -f "$NAS_ROOT/deployment/status.json" ]; then
         phase="inizializzazione dei commit della pagina di attesa"
@@ -157,6 +171,9 @@ if start_release; then
     mv "$NAS_ROOT/update.sh.tmp" "$NAS_ROOT/update.sh"
     cp "$release/deploy/synology/sync-calendars.sh" "$NAS_ROOT/sync-calendars.sh.tmp"
     mv "$NAS_ROOT/sync-calendars.sh.tmp" "$NAS_ROOT/sync-calendars.sh"
+    cp "$release/deploy/synology/portfolio-sync.sh" "$NAS_ROOT/portfolio-sync.sh.tmp"
+    chmod 700 "$NAS_ROOT/portfolio-sync.sh.tmp"
+    mv "$NAS_ROOT/portfolio-sync.sh.tmp" "$NAS_ROOT/portfolio-sync.sh"
     echo "Deployment completato: $revision"
     phase="pulizia delle release obsolete"
     prune_releases

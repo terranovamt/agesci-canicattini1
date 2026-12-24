@@ -115,11 +115,11 @@ Tutti gli indirizzi seguenti sono sotto `/agesci-canicattini1/` sul dominio
 configurato in `NAS_PUBLIC_ORIGIN` (che resta senza percorso).
 Home: `https://terranovamtt.synology.me/agesci-canicattini1/`.
 La radice `https://terranovamtt.synology.me/` mostra il portfolio personale,
-distribuito insieme al gateway senza sostituire il sito AGESCI. WePlay è
-raggiungibile da `https://terranovamtt.synology.me/weplay/`; il servizio deve
-essere collegato alla rete Docker `agesci-nas_default`. Per aggiungere altre
-app, aggiungere una scheda in `portfolio/index.html` e la relativa rotta al
-gateway.
+sincronizzato dal branch `main` di `terranovamt/portfolio` nella cartella
+`/volume1/docker/portfolio/current` del NAS. Il task DSM esistente controlla
+anche questo repository a ogni esecuzione, indipendentemente dai commit AGESCI.
+WePlay è raggiungibile da `https://terranovamtt.synology.me/weplay/`; il servizio
+deve essere collegato alla rete Docker `agesci-nas_default`.
 
 | Chi                          | Indirizzo                                                      |
 | ---------------------------- | -------------------------------------------------------------- |

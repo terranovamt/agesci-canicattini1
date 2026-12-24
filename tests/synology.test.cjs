@@ -11,9 +11,14 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\
 
 test("NAS publishes the portfolio at the root and keeps AGESCI under its prefix", () => {
   const dockerfile = read("deploy/synology/Dockerfile");
+  const compose = read("deploy/synology/compose.yaml");
   const nginx = read("deploy/synology/nginx.conf");
   const portfolio = read("portfolio/index.html");
-  assert.match(dockerfile, /^COPY portfolio\/ \/usr\/share\/nginx\/html\/$/m);
+  const web = compose.split(/^  web:\s*$/m)[1].split(/^  gate:\s*$/m)[0];
+  assert.match(web, /NAS_PORTFOLIO_DIR:-\/volume1\/docker\/portfolio\/current.*:\/usr\/share\/nginx\/portfolio:ro/);
+  assert.doesNotMatch(dockerfile, /^COPY portfolio\//m);
+  assert.match(nginx, /map \$uri \$nas_static_root \{\s*~\^\/agesci-canicattini1\(\?:\/\|\$\) \/usr\/share\/nginx\/html;\s*default \/usr\/share\/nginx\/portfolio;/);
+  assert.match(nginx, /root \$nas_static_root;/);
   assert.match(nginx, /location \/ \{\s*try_files \$uri \$uri\/ =404;/);
   assert.match(nginx, /location \/agesci-canicattini1\/ \{/);
   assert.match(portfolio, /href="\/agesci-canicattini1"/);

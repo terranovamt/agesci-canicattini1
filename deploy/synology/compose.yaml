@@ -58,6 +58,8 @@ services:
     depends_on:
       app:
         condition: service_healthy
+    volumes:
+      - ${NAS_PORTFOLIO_DIR:-/volume1/docker/portfolio/current}:/usr/share/nginx/portfolio:ro
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
