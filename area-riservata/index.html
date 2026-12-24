@@ -55,55 +55,13 @@
         </details>
       </section>
       <section id="riservata" hidden>
-        <nav class="dashboard-navigation" aria-label="Area riservata">
-          <div class="dashboard-navigation-desktop">
-            <div class="dashboard-nav-group">
-              <h2>Gruppo</h2>
-              <a href="./" aria-current="page"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#flag"/></svg><span>Home</span></a>
-              <a href="attivita.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Attività</span></a>
-              <a href="soci.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Libro soci</span></a>
-              <a href="foto.html" data-admin-only hidden><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg><span>Album foto</span></a>
-            </div>
-            <div class="dashboard-nav-group">
-              <h2>Contenuti</h2>
-              <a href="../messa" data-admin-only hidden><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Messa</span></a>
-              <a href="documenti.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg><span>Documenti</span></a>
-              <a href="canzoniere.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#music"/></svg><span>Canzoniere</span></a>
-            </div>
-            <div class="dashboard-nav-group">
-              <h2>Gestione</h2>
-              <a href="assemblea/setup.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Assemblea</span></a>
-              <a href="persone.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Accessi capi</span></a>
-              <a href="statistiche.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Sito e server</span></a>
-            </div>
-          </div>
-          <div class="dashboard-navigation-mobile">
-            <a href="./" aria-current="page"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#flag"/></svg><span>Home</span></a>
-            <a href="attivita.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Attività</span></a>
-            <a href="soci.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Soci</span></a>
-            <a href="foto.html" data-admin-only hidden><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg><span>Foto</span></a>
-            <details class="dashboard-mobile-more">
-              <summary><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Altro</span></summary>
-              <div class="dashboard-mobile-more-panel">
-                <div class="dashboard-nav-group">
-                  <h2>Contenuti</h2>
-                  <a href="../messa" data-admin-only hidden><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg><span>Messa</span></a>
-                  <a href="documenti.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg><span>Documenti</span></a>
-                  <a href="canzoniere.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#music"/></svg><span>Canzoniere</span></a>
-                </div>
-                <div class="dashboard-nav-group">
-                  <h2>Gestione</h2>
-                  <a href="assemblea/setup.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg><span>Assemblea</span></a>
-                  <a href="persone.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Accessi capi</span></a>
-                  <a href="statistiche.html"><svg aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg><span>Sito e server</span></a>
-                </div>
-              </div>
-            </details>
-          </div>
-        </nav>
         <div class="dashboard-home">
           <p id="dashboard-session-status" class="dashboard-login-status" role="status" aria-live="polite"></p>
           <a id="dashboard-transfers-alert" class="dashboard-alert" href="soci.html" hidden></a>
+          <section id="dashboard-shortcuts-panel" class="dashboard-shortcuts-panel" aria-labelledby="dashboard-shortcuts-heading" hidden>
+            <h2 id="dashboard-shortcuts-heading" class="dashboard-shortcuts-heading">Accesso rapido</h2>
+            <nav id="dashboard-branch-tools" class="dashboard-branch-tools" aria-label="Accesso rapido" hidden></nav>
+          </section>
           <article id="dashboard-event-panel" class="dashboard-workflow dashboard-upcoming-event" aria-labelledby="dashboard-event-heading" hidden>
             <div class="dashboard-event-main">
               <h2 id="dashboard-event-heading">La prossima attività</h2>
@@ -144,7 +102,6 @@
             <article id="dashboard-group-overview" class="group-census-overview" aria-labelledby="group-census-title" hidden>
               <div class="metrics-heading">
                 <h2 id="group-census-title">Censimenti per branca</h2>
-                <a class="dashboard-census-action" href="soci.html">Apri libro soci →</a>
                 <button id="dashboard-group-retry" class="button button-secondary" type="button" hidden>Riprova</button>
               </div>
               <p id="dashboard-group-status" class="group-census-status" role="status" aria-live="polite">Caricamento censimenti…</p>
@@ -156,39 +113,23 @@
               <p id="dashboard-pending-status" role="status" aria-live="polite">Riepilogo non disponibile.</p>
             </article>
           </div>
-          <section id="dashboard-shortcuts-panel" hidden aria-hidden="true">
-            <h2 id="dashboard-shortcuts-heading" class="dashboard-shortcuts-heading" hidden>
-              <span class="dashboard-shortcuts-label-wide">Accesso rapido</span>
-              <span class="dashboard-shortcuts-label-mobile">Più usati</span>
-            </h2>
-            <nav id="dashboard-branch-tools" class="dashboard-branch-tools" aria-label="Strumenti della tua branca" hidden></nav>
-          </section>
           <template id="dashboard-shortcut-icons">
             <svg class="dashboard-shortcut-icon" data-icon="calendar" aria-hidden="true"><use href="../assets/img/area-icons.svg#calendar"/></svg>
             <svg class="dashboard-shortcut-icon" data-icon="people" aria-hidden="true"><use href="../assets/img/area-icons.svg#people"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="file" aria-hidden="true"><use href="../assets/img/area-icons.svg#file"/></svg>
+            <svg class="dashboard-shortcut-icon" data-icon="music" aria-hidden="true"><use href="../assets/img/area-icons.svg#music"/></svg>
             <svg class="dashboard-shortcut-icon" data-icon="map" aria-hidden="true"><use href="../assets/img/area-icons.svg#map"/></svg>
             <svg class="dashboard-shortcut-icon" data-icon="trophy" aria-hidden="true"><use href="../assets/img/area-icons.svg#trophy"/></svg>
             <svg class="dashboard-shortcut-icon" data-icon="photo" aria-hidden="true"><use href="../assets/img/area-icons.svg#photo"/></svg>
             <svg class="dashboard-shortcut-icon" data-icon="settings" aria-hidden="true"><use href="../assets/img/area-icons.svg#settings"/></svg>
           </template>
           <section id="dashboard-overview" class="dashboard-overview-section" aria-labelledby="dashboard-overview-title">
-            <details class="dashboard-extra">
-              <summary id="dashboard-overview-title">Altro</summary>
-              <div class="dashboard-layout" id="dashboard-layout">
-                <article id="dashboard-messa-tool" class="dashboard-tool dashboard-layout-wide">
+            <h2 id="dashboard-overview-title" class="dashboard-overview-title">Contenuti e strumenti</h2>
+            <div class="dashboard-layout" id="dashboard-layout">
+                <article id="dashboard-messa-tool" class="dashboard-tool dashboard-layout-wide" data-admin-only hidden>
                   <h2>Messa</h2>
                   <p>Segui in pagina la celebrazione della prossima domenica.</p>
                   <a class="button button-secondary" href="../messa">Apri la guida della Messa →</a>
-                </article>
-                <article id="documents-tool" class="dashboard-tool dashboard-layout-wide">
-                  <h2>Gestione documenti</h2>
-                  <p>Caricamento e organizzazione dei materiali del gruppo.</p>
-                  <a class="button button-secondary" href="documenti.html">Carica o gestisci documenti →</a>
-                </article>
-                <article id="dashboard-canzoniere-tool" class="dashboard-tool dashboard-layout-wide" hidden>
-                  <h2>Gestione Canzoniere</h2>
-                  <p>Modifica canzoni, tag, album e scalette pubbliche.</p>
-                  <a class="button button-secondary" href="canzoniere.html">Apri gestione Canzoniere →</a>
                 </article>
                 <section class="dashboard-workflow dashboard-layout-wide" id="dashboard-assembly-panel" aria-labelledby="workflow-title">
                   <h2 id="workflow-title">Assemblea di gruppo</h2>
@@ -231,8 +172,7 @@
                     </div>
                   </article>
                 </details>
-              </div>
-            </details>
+            </div>
           </section>
         </div>
 

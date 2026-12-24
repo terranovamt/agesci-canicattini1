@@ -375,10 +375,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateManagementAccess() {
     const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
     if (managementGroup) managementGroup.hidden = !canManage;
-    for (const link of document.querySelectorAll('.dashboard-navigation [data-admin-only]'))
-      link.hidden = !canManage;
-    for (const nav of document.querySelectorAll('.dashboard-navigation-mobile'))
-      nav.classList.toggle('dashboard-navigation-mobile--compact', !canManage);
+    for (const item of document.querySelectorAll('.dashboard-page [data-admin-only]'))
+      item.hidden = !canManage;
   }
   document.body.append(primaryNav);
   renderBottomNav();

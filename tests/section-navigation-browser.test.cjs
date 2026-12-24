@@ -123,14 +123,16 @@ test('all screens fit real responsive viewports and section navigation preserves
               const toggle = doc.getElementById('reserved-menu-toggle');
               const menu = doc.getElementById('reserved-menu');
               const compact = width <= 1024;
+              const dashboardHome = names[page] === 'area-riservata/index.html';
               record({ wayfinding: visible(brand) && !!header.querySelector('.reserved-title')?.textContent &&
                 brand.getAttribute('href') === '/area-riservata/' &&
                 brand.getBoundingClientRect().height >= 44,
                 commonLinks: header.querySelector('.reserved-links').textContent === 'Home capiAttivitàSociDocumentiCanzoniere',
                 compactHeader: !compact || header.getBoundingClientRect().height <= 76,
-                menuBreakpoint: visible(toggle) === compact && visible(menu) === !compact,
+                menuBreakpoint: dashboardHome ? !visible(toggle) && !visible(menu) :
+                  visible(toggle) === compact && visible(menu) === !compact,
                 menuAria: toggle.getAttribute('aria-controls') === menu.id && toggle.getAttribute('aria-expanded') === 'false' });
-              if (compact) {
+              if (compact && !dashboardHome) {
                 record({ hiddenCommands: ![...menu.querySelectorAll('a, button, summary')].some(visible) });
                 toggle.click();
                 record({ openedMenu: visible(menu) && toggle.getAttribute('aria-expanded') === 'true' });
@@ -140,7 +142,7 @@ test('all screens fit real responsive viewports and section navigation preserves
                 (!compact || menuBox.bottom <= height + 1),
                 menuTouchTargets: [...menu.querySelectorAll('a, button, summary')].filter(visible)
                   .every(node => node.getBoundingClientRect().height >= 44) });
-              if (compact) {
+              if (compact && !dashboardHome) {
                 const home = menu.querySelector('a');
                 home.focus();
                 home.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -171,16 +173,11 @@ test('all screens fit real responsive viewports and section navigation preserves
             const navs = [...doc.querySelectorAll('[data-section-nav]')];
             if (width === 375 && names[page] === 'area-riservata/index.html') {
               const primary = doc.querySelector('.reserved-bottom-nav');
-              const more = primary.querySelector('.reserved-bottom-more');
-              more.open = true;
-              record({ fiveHomeItems: [...primary.children].length === 5 &&
-                [...primary.children].map(item => item.querySelector(':scope > span')?.textContent.trim() ||
-                  item.querySelector('summary span')?.textContent.trim()).join('|') === 'Home|Attività|Soci|Documenti|Altro',
-                moreOpens: more.open && visible(more.querySelector('.reserved-bottom-more-panel')),
-                photoInMore: !!more.querySelector('.reserved-bottom-more-panel a[href="/area-riservata/foto.html"]') &&
-                  ![...more.querySelectorAll('.reserved-bottom-more-panel a')].some(link => link.textContent.trim() === 'Documenti'),
-                managementInMore: !more.querySelector('.reserved-bottom-nav-management').hidden });
-              more.open = false;
+              record({ homeDockHidden: !visible(primary),
+                noRepeatedHomeNavigation: !doc.querySelector('.dashboard-navigation, .dashboard-navigation-mobile') &&
+                  !visible(doc.querySelector('.reserved-menu-toggle')) &&
+                  !visible(doc.querySelector('.reserved-menu')),
+                noCollapsedAltro: !doc.querySelector('#dashboard-overview .dashboard-extra') });
             }
             if (width === 375 && names[page] === 'area-riservata/attivita.html') {
               const primary = doc.querySelector('.reserved-bottom-nav');
@@ -295,50 +292,33 @@ test('all screens fit real responsive viewports and section navigation preserves
               // This fixture represents an admin; runtime permission tests cover other roles.
               for (const id of ['dashboard-group-overview', 'dashboard-metrics'])
                 doc.getElementById(id).hidden = false;
-              const extra = doc.querySelector('#dashboard-overview > .dashboard-extra');
+              const overview = doc.getElementById('dashboard-overview');
               record({ unifiedDashboard: !navs.length && !doc.querySelector('[role="tab"], [role="tablist"]') &&
-                visible(doc.getElementById('dashboard-group-overview')) && !!extra && !extra.open &&
-                ['documents-tool', 'dashboard-assembly-panel', 'dashboard-documents-title', 'dashboard-metrics']
-                  .every(id => extra.contains(doc.getElementById(id))) });
-              record({ primaryNavigation: visible(doc.querySelector('.reserved-bottom-nav')) === (width <= 899) });
+                visible(doc.getElementById('dashboard-group-overview')) &&
+                visible(overview) && !overview.querySelector('.dashboard-extra') &&
+                ['dashboard-messa-tool', 'dashboard-assembly-panel', 'dashboard-documents-panel',
+                  'dashboard-metrics']
+                  .every(id => overview.contains(doc.getElementById(id))) });
+              record({ primaryNavigation: !visible(doc.querySelector('.reserved-bottom-nav')),
+                noDuplicateHomeNavigation: !doc.querySelector('.dashboard-navigation, .dashboard-navigation-mobile') &&
+                  !visible(doc.querySelector('.reserved-menu-toggle')) &&
+                  !visible(doc.querySelector('.reserved-menu')) });
               if (width === 375) {
-                const adminOnlyLinks = [...doc.querySelectorAll('.dashboard-navigation [data-admin-only]')];
-                const messaLinks = [...doc.querySelectorAll(
-                  '.dashboard-navigation a[data-admin-only][href="../messa"]')];
-                const canzoniereLinks = [...doc.querySelectorAll(
-                  '.dashboard-navigation a[href="canzoniere.html"] use')];
-                const mobileNav = doc.querySelector('.dashboard-navigation-mobile');
-                const visibleForAdmin = adminOnlyLinks.length === 4 && adminOnlyLinks.every(link => !link.hidden) &&
-                  messaLinks.length === 2 &&
-                  !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
+                const adminOnlyTools = [...doc.querySelectorAll('.dashboard-page [data-admin-only]')];
+                const visibleForAdmin = adminOnlyTools.length === 1 && adminOnlyTools.every(tool => !tool.hidden) &&
+                  !doc.getElementById('dashboard-messa-tool').hidden;
                 win.NAS.user.admin = false;
                 win.dispatchEvent(new win.Event('nas:identitychange'));
-                const hiddenForChief = adminOnlyLinks.every(link => link.hidden) &&
-                  mobileNav.classList.contains('dashboard-navigation-mobile--compact');
-                const canzoniereIcon = canzoniereLinks.length === 2 &&
-                  canzoniereLinks.every(icon => icon.getAttribute('href').endsWith('#music'));
-                const bottomNav = doc.querySelector('.reserved-bottom-nav');
-                const chiefCanCanzoniereDirectly = [...bottomNav.children].map(item =>
-                  item.querySelector(':scope > span')?.textContent.trim() ||
-                  item.querySelector('summary span')?.textContent.trim()).join('|') ===
-                    'Home|Attività|Soci|Documenti|Canzoniere' &&
-                  !bottomNav.querySelector('.reserved-bottom-more') &&
-                  !bottomNav.querySelector('a[href="/messa"]') &&
-                  bottomNav.querySelector('[data-nav-key="canzoniere"] use')
-                    ?.getAttribute('href').endsWith('#music');
+                const hiddenForChief = adminOnlyTools.every(tool => tool.hidden);
                 win.NAS.user.admin = true;
                 win.dispatchEvent(new win.Event('nas:identitychange'));
-                const restoredForAdmin = adminOnlyLinks.every(link => !link.hidden) &&
-                  !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
-                const adminMoreRestored = !!bottomNav.querySelector('.reserved-bottom-more') &&
-                  !!bottomNav.querySelector('.reserved-bottom-more a[href="/messa"]');
+                const restoredForAdmin = adminOnlyTools.every(tool => !tool.hidden);
                 win.NAS.viewAs = { target: { serviceBranch: 'E/G' } };
                 win.dispatchEvent(new win.Event('nas:identitychange'));
-                const hiddenWhileViewingAsChief = adminOnlyLinks.every(link => link.hidden);
+                const hiddenWhileViewingAsChief = adminOnlyTools.every(tool => tool.hidden);
                 delete win.NAS.viewAs;
                 win.dispatchEvent(new win.Event('nas:identitychange'));
-                record({ dashboardPhotoAdminOnly: visibleForAdmin && hiddenForChief && restoredForAdmin,
-                  chiefCanCanzoniereDirectly, adminMoreRestored, canzoniereIcon,
+                record({ dashboardAdminTools: visibleForAdmin && hiddenForChief && restoredForAdmin,
                   hiddenWhileViewingAsChief });
               }
               if (width >= 900) {

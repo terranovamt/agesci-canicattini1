@@ -3,6 +3,10 @@
   const AM = window.ACTIVITIES_MODEL;
   let started = false, agenda = null;
   let pendingTransfers = null, pendingFees = null;
+  function dashboardUser() {
+    const target = window.NAS?.viewAs?.target;
+    return target ? { ...target, admin: false } : window.NAS?.user;
+  }
   function updatePendingSummary() {
     const card = $("dashboard-pending-overview"), status = $("dashboard-pending-status");
     if (!card || !status) return;
@@ -132,39 +136,57 @@
     action.href = "attivita.html";
   }
   function personalize() {
-    const user = window.NAS?.user;
-    const canzoniereTool = $("dashboard-canzoniere-tool");
-    if (canzoniereTool)
-      canzoniereTool.hidden = !(user?.admin || ["L/C", "E/G", "R/S"].includes(user?.serviceBranch));
-    $("reserved-content").dataset.view = user?.admin ? "admin" : "branch";
+    const user = dashboardUser();
+    if (!user) return;
+    const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
+    $("reserved-content").dataset.view = canManage ? "admin" : "branch";
     const profiles = {
       "L/C": { title: "Area capi L/C",
         tools: [["Attività", "attivita.html", "calendar", "Riunioni, uscite e presenze"],
           ["Torneo sestiglie", "attivita.html#tournament-panel", "trophy", "Classifiche e punteggi"],
           ["Prede e specialità", "attivita.html#paths-panel", "map", "Progressione personale"],
-          ["Lupetti", "soci.html", "people", "Libro soci L/C"]] },
+          ["Libro soci L/C", "soci.html", "people", "Censiti, schede e passaggi della branca"],
+          ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+          ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"]] },
       "E/G": { title: "Area capi E/G",
         tools: [["Attività", "attivita.html", "calendar", "Riunioni, uscite e campi"],
           ["Specialità e brevetti", "attivita.html#paths-panel", "map", "Progressione E/G"],
-          ["Esploratori e guide", "soci.html", "people", "Libro soci E/G"]] },
+          ["Libro soci E/G", "soci.html", "people", "Censiti, schede e passaggi della branca"],
+          ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+          ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"]] },
       "R/S": { title: "Area capi R/S",
         tools: [["Attività e route", "attivita.html", "calendar", "Route, uscite e servizio"],
-          ["Rover e scolte", "soci.html", "people", "Libro soci R/S"]] },
+          ["Libro soci R/S", "soci.html", "people", "Censiti, schede e passaggi della branca"],
+        ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+        ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"]] },
     };
-    const profile = user?.admin
-      ? { title: "La tua area", tools: [["Tutte le attività", "attivita.html", "calendar"], ["Libro soci", "soci.html", "people"], ["Album foto", "foto.html", "photo"], ["Accessi capi", "persone.html", "settings"]] }
-      : profiles[user?.serviceBranch];
-    if (!profile) return;
-    if (!user.admin) $("reserved-content").setAttribute("data-branch", user.serviceBranch);
+    const profile = canManage
+      ? { title: "La tua area", tools: [
+        ["Tutte le attività", "attivita.html", "calendar", "Programmi, presenze e quote del gruppo"],
+        ["Libro soci", "soci.html", "people", "Censimenti, schede e passaggi"],
+        ["Album foto", "foto.html", "photo", "Gestisci i collegamenti agli album condivisi"],
+        ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+        ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"],
+        ["Accessi capi", "persone.html", "settings", "Abilita e gestisci gli accessi riservati"],
+      ] }
+      : profiles[user?.serviceBranch] || { title: "Area capi", tools: [
+        ["Attività", "attivita.html", "calendar", "Programma e presenze"],
+        ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+      ] };
+    if (!user.admin && user.serviceBranch) $("reserved-content").setAttribute("data-branch", user.serviceBranch);
+    else if (!user.admin) delete $("reserved-content").dataset.branch;
     $("dashboard-title").textContent = profile.title;
     const branchAgenda = $("dashboard-branch-agenda");
-    branchAgenda.hidden = !!user.admin;
-    if (!user.admin) {
-      $("dashboard-branch-agenda-title").textContent = "Programma " + user.serviceBranch;
-      $("dashboard-branch-agenda-details").textContent =
-        "Attività, presenze e preparazione della tua branca in un unico punto.";
+    branchAgenda.hidden = canManage || !user.serviceBranch;
+    if (!canManage) {
+      $("dashboard-branch-agenda-title").textContent = user.serviceBranch
+        ? "Programma " + user.serviceBranch : "Programma attività";
+      $("dashboard-branch-agenda-details").textContent = user.serviceBranch
+        ? "Attività, presenze e preparazione della tua branca in un unico punto."
+        : "Attività, programma e presenze.";
       $("dashboard-branch-agenda-action").textContent = "Apri il programma →";
-      $("dashboard-shortcuts-heading").textContent = "Strumenti " + user.serviceBranch;
+      $("dashboard-shortcuts-heading").textContent = user.serviceBranch
+        ? "Strumenti " + user.serviceBranch : "Accesso rapido";
     }
     $("dashboard-title").parentElement?.querySelector?.(".dashboard-greeting")?.remove();
     const who = String(user.name || "").trim().slice(0, 60);
@@ -176,16 +198,20 @@
       $("dashboard-title").after?.(welcome);
     }
     const tools = $("dashboard-branch-tools");
-    tools.setAttribute("aria-label", user.admin ? "Scorciatoie di gruppo" : "Scorciatoie di branca");
+    tools.setAttribute("aria-label", canManage ? "Accesso rapido per il gruppo" : "Accesso rapido per la branca");
     tools.replaceChildren(...profile.tools.map(([label, href, icon, description]) => {
       const link = document.createElement("a");
-      link.className = "button button-secondary";
+      link.className = "button button-secondary dashboard-launch-card";
       link.href = href; shortcutLabel(link, label, icon, description);
       return link;
     }));
-    $("dashboard-shortcuts-heading").hidden = true;
-    tools.hidden = true;
+    $("dashboard-shortcuts-heading").hidden = false;
+    $("dashboard-shortcuts-panel").hidden = false;
+    tools.hidden = false;
   }
+  window.addEventListener?.("nas:identitychange", () => {
+    if (started && window.ACCESSO?.verificata()) personalize();
+  });
   function metrics() {
     if (!window.LIVE?.nas || !window.NAS?.user?.admin || !window.NAS_METRICS) return;
     const ids = [
