@@ -259,15 +259,21 @@ test('all screens fit real responsive viewports and section navigation preserves
                   shared.getAttribute('aria-pressed') === 'true' &&
                   shared.getAttribute('aria-label') === 'Documenti condivisi';
               const more = primary.querySelector('.reserved-bottom-more');
-              const management = more.querySelector('.reserved-bottom-nav-management');
-              const photo = management.querySelector('a[href="/area-riservata/foto.html"]');
+              const photoLink = () => more.querySelector(
+                '.reserved-bottom-nav-management a[href="/area-riservata/foto.html"]');
+              let management = more.querySelector('.reserved-bottom-nav-management');
+              let photo = photoLink();
               more.open = true;
               const photoForAdmin = !management.hidden && visible(photo);
               win.NAS.user.admin = false;
               win.dispatchEvent(new win.Event('nas:identitychange'));
+              management = more.querySelector('.reserved-bottom-nav-management');
+              photo = photoLink();
               const photoHiddenForChief = management.hidden && !visible(photo);
               win.NAS.user.admin = true;
               win.dispatchEvent(new win.Event('nas:identitychange'));
+              management = more.querySelector('.reserved-bottom-nav-management');
+              photo = photoLink();
               const photoRestoredForAdmin = !management.hidden && visible(photo);
               more.open = false;
               record({ contextualDocumentTabs: withoutArchive && withArchive,
@@ -304,11 +310,23 @@ test('all screens fit real responsive viewports and section navigation preserves
                 win.dispatchEvent(new win.Event('nas:identitychange'));
                 const hiddenForChief = photoLinks.every(link => link.hidden) &&
                   mobileNav.classList.contains('dashboard-navigation-mobile--compact');
+                const bottomNav = doc.querySelector('.reserved-bottom-nav');
+                const chiefCanCanzoniereDirectly = [...bottomNav.children].map(item =>
+                  item.querySelector(':scope > span')?.textContent.trim() ||
+                  item.querySelector('summary span')?.textContent.trim()).join('|') ===
+                    'Home|Attività|Soci|Documenti|Canzoniere' &&
+                  !bottomNav.querySelector('.reserved-bottom-more') &&
+                  !bottomNav.querySelector('a[href="/messa"]') &&
+                  bottomNav.querySelector('[data-nav-key="canzoniere"] use')
+                    ?.getAttribute('href').endsWith('#music');
                 win.NAS.user.admin = true;
                 win.dispatchEvent(new win.Event('nas:identitychange'));
                 const restoredForAdmin = photoLinks.every(link => !link.hidden) &&
                   !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
-                record({ dashboardPhotoAdminOnly: visibleForAdmin && hiddenForChief && restoredForAdmin });
+                const adminMoreRestored = !!bottomNav.querySelector('.reserved-bottom-more') &&
+                  !!bottomNav.querySelector('.reserved-bottom-more a[href="/messa"]');
+                record({ dashboardPhotoAdminOnly: visibleForAdmin && hiddenForChief && restoredForAdmin,
+                  chiefCanCanzoniereDirectly, adminMoreRestored });
               }
               if (width >= 900) {
                 const main = doc.getElementById('reserved-content');

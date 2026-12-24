@@ -325,10 +325,11 @@ document.addEventListener('DOMContentLoaded', () => {
       morePanel.append(pagesGroup);
     }
 
+    const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
     const contentGroup = makeGroup('Contenuti');
     addGroupLinks(contentGroup, [
-      [base + '/messa', 'Messa', 'calendar'],
-      [homePath + 'canzoniere.html', 'Canzoniere', 'trophy'],
+      ...(canManage ? [[base + '/messa', 'Messa', 'calendar']] : []),
+      [homePath + 'canzoniere.html', 'Canzoniere', 'music'],
     ]);
     morePanel.append(contentGroup);
     managementGroup = makeGroup('Gestione', 'reserved-bottom-nav-management');
@@ -344,7 +345,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const moreSummary = more.querySelector('summary');
     if (more.dataset.current === 'true') moreSummary.setAttribute('aria-current', 'page');
     else moreSummary.removeAttribute('aria-current');
-    if (includeMore) items.push(more);
+    const canShowCanzoniereDirectly = !canManage && includeMore &&
+      [...morePanel.children].filter(group => !group.hidden).length === 1 &&
+      contentGroup.querySelectorAll('a').length === 1;
+    if (includeMore) {
+      if (canShowCanzoniereDirectly)
+        items.push(pageLink(homePath + 'canzoniere.html', 'Canzoniere', 'music', 'canzoniere'));
+      else items.push(more);
+    }
 
     primaryNav.classList.toggle('reserved-bottom-nav--documents', specialDocuments);
     if (specialDocuments)
@@ -375,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.append(primaryNav);
   renderBottomNav();
   updateManagementAccess();
-  window.addEventListener('nas:identitychange', updateManagementAccess);
+  window.addEventListener('nas:identitychange', renderBottomNav);
   const sectionNavObserver = new MutationObserver(renderBottomNav);
   for (const nav of document.querySelectorAll('.section-nav--dock[data-section-nav]'))
     sectionNavObserver.observe(nav, {
