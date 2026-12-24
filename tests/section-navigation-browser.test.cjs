@@ -302,14 +302,21 @@ test('all screens fit real responsive viewports and section navigation preserves
                   .every(id => extra.contains(doc.getElementById(id))) });
               record({ primaryNavigation: visible(doc.querySelector('.reserved-bottom-nav')) === (width <= 899) });
               if (width === 375) {
-                const photoLinks = [...doc.querySelectorAll('.dashboard-navigation [data-admin-only]')];
+                const adminOnlyLinks = [...doc.querySelectorAll('.dashboard-navigation [data-admin-only]')];
+                const messaLinks = [...doc.querySelectorAll(
+                  '.dashboard-navigation a[data-admin-only][href="../messa"]')];
+                const canzoniereLinks = [...doc.querySelectorAll(
+                  '.dashboard-navigation a[href="canzoniere.html"] use')];
                 const mobileNav = doc.querySelector('.dashboard-navigation-mobile');
-                const visibleForAdmin = photoLinks.length === 2 && photoLinks.every(link => !link.hidden) &&
+                const visibleForAdmin = adminOnlyLinks.length === 4 && adminOnlyLinks.every(link => !link.hidden) &&
+                  messaLinks.length === 2 &&
                   !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
                 win.NAS.user.admin = false;
                 win.dispatchEvent(new win.Event('nas:identitychange'));
-                const hiddenForChief = photoLinks.every(link => link.hidden) &&
+                const hiddenForChief = adminOnlyLinks.every(link => link.hidden) &&
                   mobileNav.classList.contains('dashboard-navigation-mobile--compact');
+                const canzoniereIcon = canzoniereLinks.length === 2 &&
+                  canzoniereLinks.every(icon => icon.getAttribute('href').endsWith('#music'));
                 const bottomNav = doc.querySelector('.reserved-bottom-nav');
                 const chiefCanCanzoniereDirectly = [...bottomNav.children].map(item =>
                   item.querySelector(':scope > span')?.textContent.trim() ||
@@ -321,12 +328,18 @@ test('all screens fit real responsive viewports and section navigation preserves
                     ?.getAttribute('href').endsWith('#music');
                 win.NAS.user.admin = true;
                 win.dispatchEvent(new win.Event('nas:identitychange'));
-                const restoredForAdmin = photoLinks.every(link => !link.hidden) &&
+                const restoredForAdmin = adminOnlyLinks.every(link => !link.hidden) &&
                   !mobileNav.classList.contains('dashboard-navigation-mobile--compact');
                 const adminMoreRestored = !!bottomNav.querySelector('.reserved-bottom-more') &&
                   !!bottomNav.querySelector('.reserved-bottom-more a[href="/messa"]');
+                win.NAS.viewAs = { target: { serviceBranch: 'E/G' } };
+                win.dispatchEvent(new win.Event('nas:identitychange'));
+                const hiddenWhileViewingAsChief = adminOnlyLinks.every(link => link.hidden);
+                delete win.NAS.viewAs;
+                win.dispatchEvent(new win.Event('nas:identitychange'));
                 record({ dashboardPhotoAdminOnly: visibleForAdmin && hiddenForChief && restoredForAdmin,
-                  chiefCanCanzoniereDirectly, adminMoreRestored });
+                  chiefCanCanzoniereDirectly, adminMoreRestored, canzoniereIcon,
+                  hiddenWhileViewingAsChief });
               }
               if (width >= 900) {
                 const main = doc.getElementById('reserved-content');
