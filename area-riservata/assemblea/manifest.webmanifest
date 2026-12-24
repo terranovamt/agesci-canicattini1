@@ -7,6 +7,16 @@
   "background_color": "#ffffff",
   "icons": [
     {
+      "src": "../../assets/img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "../../assets/img/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
       "src": "../../assets/img/emblema-2colori-noname.svg",
       "sizes": "any",
       "type": "image/svg+xml"
