@@ -120,6 +120,8 @@ sincronizzato dal branch `main` di `terranovamt/portfolio` nella cartella
 anche questo repository a ogni esecuzione, indipendentemente dai commit AGESCI.
 WePlay è raggiungibile da `https://terranovamtt.synology.me/weplay/`; il servizio
 deve essere collegato alla rete Docker `agesci-nas_default`.
+Allo stesso modo `https://terranovamtt.synology.me/bilanciochiesamadrecanicattini/`
+porta al bilancio della Chiesa Madre, un progetto Docker separato.
 
 | Chi                          | Indirizzo                                                      |
 | ---------------------------- | -------------------------------------------------------------- |
