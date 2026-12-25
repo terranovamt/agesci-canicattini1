@@ -37,6 +37,16 @@ test("NAS proxies WePlay through the shared Docker network without buffering", (
   assert.match(route[1], /proxy_cache off;/);
 });
 
+test("NAS proxies the church budget through the shared Docker network", () => {
+  const nginx = read("deploy/synology/nginx.conf");
+  const route = nginx.match(/location \^~ \/bilanciochiesamadrecanicattini\/ \{([^}]+)\}/);
+  assert.ok(route, "The church budget path must have a dedicated proxy location");
+  assert.match(nginx, /location = \/bilanciochiesamadrecanicattini \{\s*return 308 \/bilanciochiesamadrecanicattini\/\$is_args\$args;/);
+  // A variable upstream keeps the gateway working when that container is stopped.
+  assert.match(route[1], /set \$bilancio_chiesa_upstream http:\/\/bilancio-chiesa:3000;/);
+  assert.match(route[1], /proxy_pass \$bilancio_chiesa_upstream;/);
+});
+
 test("NAS redirects retired pages without requiring HTML files", () => {
   const nginx = read("deploy/synology/nginx.conf");
   assert.match(nginx, /absolute_redirect off;/);

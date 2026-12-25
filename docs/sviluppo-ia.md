@@ -46,7 +46,8 @@ procedura.
   `deploy/synology/Dockerfile` costruisce e serve il sito tramite Nginx.
   `deploy/synology/compose.yaml` coordina i servizi e il volume dati;
   `deploy/synology/nginx.conf` serve il portfolio alla radice e inoltra `/weplay`
-  al servizio WePlay sulla rete condivisa `agesci-nas_default`.
+  al servizio WePlay e `/bilanciochiesamadrecanicattini` al bilancio della Chiesa
+  Madre sulla rete condivisa `agesci-nas_default`.
   `deploy/synology/update.sh` crea release dal branch `NAS` e attende gli
   healthcheck.
 
