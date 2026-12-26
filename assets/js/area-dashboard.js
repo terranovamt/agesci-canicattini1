@@ -3,6 +3,10 @@
   const AM = window.ACTIVITIES_MODEL;
   let started = false, agenda = null;
   let pendingTransfers = null, pendingFees = null;
+  function dashboardUser() {
+    const target = window.NAS?.viewAs?.target;
+    return target ? { ...target, admin: false } : window.NAS?.user;
+  }
   function updatePendingSummary() {
     const card = $("dashboard-pending-overview"), status = $("dashboard-pending-status");
     if (!card || !status) return;
@@ -57,40 +61,132 @@
     link.append(copy);
     link.setAttribute("aria-label", description ? `${label}: ${description}` : label);
   }
+  function dateText(start, compact = false) {
+    const [year, month, day] = start.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString("it-IT", compact
+      ? { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Rome" }
+      : { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+  }
+  function renderBranchAgenda(events, featured, now) {
+    const card = $("dashboard-branch-agenda"), user = window.NAS?.user;
+    if (!card || user?.admin) {
+      if (card) card.hidden = true;
+      return;
+    }
+    const remaining = events.filter(event => event !== featured), items = [];
+    while (items.length < 3) {
+      const event = AM.nextEvent(remaining, now);
+      if (!event) break;
+      items.push(event);
+      const index = remaining.indexOf(event);
+      if (index < 0) break;
+      remaining.splice(index, 1);
+    }
+    const list = $("dashboard-branch-agenda-list");
+    list.replaceChildren(...items.map(event => {
+      const link = document.createElement("a");
+      link.className = "dashboard-branch-agenda-item";
+      link.href = `attivita.html?event=${encodeURIComponent(event.id)}&vista=programma`;
+      const copy = document.createElement("span");
+      copy.className = "dashboard-branch-agenda-copy";
+      const title = document.createElement("strong");
+      title.textContent = event.title || "Attività";
+      const meta = document.createElement("span");
+      meta.className = "dashboard-branch-agenda-meta";
+      const open = [...(event.materials || []), ...(event.shopping || []), ...(event.tasks || [])]
+        .filter(item => !item.done).length;
+      const moments = (event.program || []).filter(item => item.title).length;
+      const kind = String(event.kind || "Attività");
+      const time = event.startTime
+        ? event.startTime + (event.endTime ? "–" + event.endTime : "") : "";
+      meta.textContent = [kind.charAt(0).toLocaleUpperCase("it") + kind.slice(1), time,
+        moments ? `${moments} momenti` : "", open ? `${open} da preparare` : ""]
+        .filter(Boolean).join(" · ");
+      copy.append(title, meta);
+      const date = document.createElement("time");
+      date.dateTime = event.date;
+      date.textContent = event.endDate && event.endDate !== event.date
+        ? `${dateText(event.date, true)} – ${dateText(event.endDate, true)}`
+        : dateText(event.date, true);
+      link.append(copy, date);
+      const item = document.createElement("li");
+      item.append(link);
+      return item;
+    }));
+    const heading = $("dashboard-branch-agenda-title");
+    const details = $("dashboard-branch-agenda-details");
+    const action = $("dashboard-branch-agenda-action");
+    if (items.length) {
+      card.hidden = false;
+      heading.textContent = featured ? "Poi in programma" : "Prossimi appuntamenti";
+      const open = items.reduce((total, event) => total +
+        [...(event.materials || []), ...(event.shopping || []), ...(event.tasks || [])]
+          .filter(task => !task.done).length, 0);
+      details.textContent = `${items.length} ${items.length === 1 ? "appuntamento" : "appuntamenti"} in programma` +
+        (open ? ` · ${open} cose da preparare` : " · Nessuna preparazione in sospeso");
+      action.textContent = "Apri programma completo →";
+    } else if (featured) {
+      card.hidden = true;
+    } else {
+      card.hidden = false;
+      heading.textContent = "Pianifica la prossima attività";
+      details.textContent = "Non ci sono attività programmate per la tua branca. Crea la prossima riunione, uscita o campo.";
+      action.textContent = "Crea un’attività →";
+    }
+    action.href = "attivita.html";
+  }
   function personalize() {
-    const user = window.NAS?.user;
-    const canzoniereTool = $("dashboard-canzoniere-tool");
-    if (canzoniereTool)
-      canzoniereTool.hidden = !(user?.admin || ["L/C", "E/G", "R/S"].includes(user?.serviceBranch));
-    $("reserved-content").dataset.view = user?.admin ? "admin" : "branch";
+    const user = dashboardUser();
+    if (!user) return;
+    const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
+    $("reserved-content").dataset.view = canManage ? "admin" : "branch";
     const profiles = {
       "L/C": { title: "Area capi L/C",
         tools: [["Attività", "attivita.html", "calendar", "Riunioni, uscite e presenze"],
           ["Torneo sestiglie", "attivita.html#tournament-panel", "trophy", "Classifiche e punteggi"],
           ["Prede e specialità", "attivita.html#paths-panel", "map", "Progressione personale"],
-          ["Lupetti", "soci.html", "people", "Libro soci L/C"]] },
+          ["Libro soci L/C", "soci.html", "people", "Censiti, schede e passaggi della branca"],
+          ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+          ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"]] },
       "E/G": { title: "Area capi E/G",
         tools: [["Attività", "attivita.html", "calendar", "Riunioni, uscite e campi"],
           ["Specialità e brevetti", "attivita.html#paths-panel", "map", "Progressione E/G"],
-          ["Esploratori e guide", "soci.html", "people", "Libro soci E/G"]] },
+          ["Libro soci E/G", "soci.html", "people", "Censiti, schede e passaggi della branca"],
+          ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+          ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"]] },
       "R/S": { title: "Area capi R/S",
         tools: [["Attività e route", "attivita.html", "calendar", "Route, uscite e servizio"],
-          ["Rover e scolte", "soci.html", "people", "Libro soci R/S"]] },
+          ["Libro soci R/S", "soci.html", "people", "Censiti, schede e passaggi della branca"],
+        ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+        ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"]] },
     };
-    const profile = user?.admin
-      ? { title: "La tua area", tools: [["Tutte le attività", "attivita.html", "calendar"], ["Libro soci", "soci.html", "people"], ["Album foto", "foto.html", "photo"], ["Accessi capi", "persone.html", "settings"]] }
-      : profiles[user?.serviceBranch];
-    if (!profile) return;
-    if (!user.admin) $("reserved-content").setAttribute("data-branch", user.serviceBranch);
+    const profile = canManage
+      ? { title: "La tua area", tools: [
+        ["Tutte le attività", "attivita.html", "calendar", "Programmi, presenze e quote del gruppo"],
+        ["Libro soci", "soci.html", "people", "Censimenti, schede e passaggi"],
+        ["Album foto", "foto.html", "photo", "Gestisci i collegamenti agli album condivisi"],
+        ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+        ["Canzoniere", "canzoniere.html", "music", "Canzoni, album e scalette del gruppo"],
+        ["Accessi capi", "persone.html", "settings", "Abilita e gestisci gli accessi riservati"],
+      ] }
+      : profiles[user?.serviceBranch] || { title: "Area capi", tools: [
+        ["Attività", "attivita.html", "calendar", "Programma e presenze"],
+        ["Documenti", "documenti.html", "file", "Carica e organizza i materiali del gruppo"],
+      ] };
+    if (!user.admin && user.serviceBranch) $("reserved-content").setAttribute("data-branch", user.serviceBranch);
+    else if (!user.admin) delete $("reserved-content").dataset.branch;
     $("dashboard-title").textContent = profile.title;
     const branchAgenda = $("dashboard-branch-agenda");
-    branchAgenda.hidden = !!user.admin;
-    if (!user.admin) {
-      $("dashboard-branch-agenda-title").textContent = "Programma " + user.serviceBranch;
-      $("dashboard-branch-agenda-details").textContent =
-        "Attività, presenze e preparazione della tua branca in un unico punto.";
+    branchAgenda.hidden = canManage || !user.serviceBranch;
+    if (!canManage) {
+      $("dashboard-branch-agenda-title").textContent = user.serviceBranch
+        ? "Programma " + user.serviceBranch : "Programma attività";
+      $("dashboard-branch-agenda-details").textContent = user.serviceBranch
+        ? "Attività, presenze e preparazione della tua branca in un unico punto."
+        : "Attività, programma e presenze.";
       $("dashboard-branch-agenda-action").textContent = "Apri il programma →";
-      $("dashboard-shortcuts-heading").textContent = "Strumenti " + user.serviceBranch;
+      $("dashboard-shortcuts-heading").textContent = user.serviceBranch
+        ? "Strumenti " + user.serviceBranch : "Accesso rapido";
     }
     $("dashboard-title").parentElement?.querySelector?.(".dashboard-greeting")?.remove();
     const who = String(user.name || "").trim().slice(0, 60);
@@ -102,16 +198,20 @@
       $("dashboard-title").after?.(welcome);
     }
     const tools = $("dashboard-branch-tools");
-    tools.setAttribute("aria-label", user.admin ? "Scorciatoie di gruppo" : "Scorciatoie di branca");
+    tools.setAttribute("aria-label", canManage ? "Accesso rapido per il gruppo" : "Accesso rapido per la branca");
     tools.replaceChildren(...profile.tools.map(([label, href, icon, description]) => {
       const link = document.createElement("a");
-      link.className = "button button-secondary";
+      link.className = "button button-secondary dashboard-launch-card";
       link.href = href; shortcutLabel(link, label, icon, description);
       return link;
     }));
-    $("dashboard-shortcuts-heading").hidden = true;
-    tools.hidden = true;
+    $("dashboard-shortcuts-heading").hidden = false;
+    $("dashboard-shortcuts-panel").hidden = false;
+    tools.hidden = false;
   }
+  window.addEventListener?.("nas:identitychange", () => {
+    if (started && window.ACCESSO?.verificata()) personalize();
+  });
   function metrics() {
     if (!window.LIVE?.nas || !window.NAS?.user?.admin || !window.NAS_METRICS) return;
     const ids = [
@@ -286,7 +386,8 @@
       const branchAgenda = $("dashboard-branch-agenda");
       const user = window.NAS?.user;
       const events = user?.admin ? agenda : agenda.filter(event => event.branch === user?.serviceBranch);
-      const event = AM.nextEvent(events);
+      const now = new Date();
+      const event = AM.nextEvent(events, now);
       const action = $("dashboard-event-action");
       const fees = $("dashboard-fees-action");
       const programShortcut = !user?.admin && $("dashboard-branch-tools").children[0];
@@ -310,10 +411,7 @@
         panel.removeAttribute("data-event-branch");
         branchAgenda.hidden = !!user?.admin;
         if (!user?.admin) {
-          $("dashboard-branch-agenda-title").textContent = "Nessuna attività in programma";
-          $("dashboard-branch-agenda-details").textContent =
-            "Apri il calendario per pianificare la prossima attività della tua branca.";
-          $("dashboard-branch-agenda-action").textContent = "Apri il programma →";
+          renderBranchAgenda(events, null, now);
         }
         $("dashboard-event-title").textContent = "Nessuna attività in programma";
         $("dashboard-event-details").textContent = user?.admin
@@ -334,7 +432,7 @@
       pendingFees = missing;
       fees.dataset.pendingCount = String(missing);
       updatePendingSummary();
-      const live = AM.liveProgram(event), active = live.active;
+      const live = AM.liveProgram(event, now), active = live.active;
       const minuteOf = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
       const dayNumber = date => {
         const [year, month, day] = date.split("-").map(Number);
@@ -362,21 +460,11 @@
         : upcoming?.minutesUntil ?? meetingMinutesUntil;
       const imminent = !!live.current || (!!upcomingMoment && minutesUntilNext >= 0 && minutesUntilNext <= 15) ||
         meetingSoon || meetingInProgress;
-      const dateText = start => {
-        const [year, month, day] = start.split("-").map(Number);
-        return new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString("it-IT", {
-          day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome",
-        });
-      };
       if (!imminent) {
         if (!user?.admin) {
           panel.hidden = true;
           panel.removeAttribute("data-event-branch");
-          branchAgenda.hidden = false;
-          $("dashboard-branch-agenda-title").textContent = "Programma " + user.serviceBranch;
-          $("dashboard-branch-agenda-details").textContent =
-            "Le prossime attività sono nel programma. Qui presenze e preparazione compariranno quando l’incontro si avvicina.";
-          $("dashboard-branch-agenda-action").textContent = "Apri il programma →";
+          renderBranchAgenda(events, null, now);
           return;
         }
         branchAgenda.hidden = true;
@@ -396,7 +484,8 @@
         action.textContent = "Apri attività →";
         return;
       }
-      branchAgenda.hidden = true;
+      if (user?.admin) branchAgenda.hidden = true;
+      else renderBranchAgenda(events, event, now);
       panel.hidden = false;
       panel.setAttribute("data-active", String(active));
       $("dashboard-event-heading").textContent = active && (live.current || meetingInProgress)

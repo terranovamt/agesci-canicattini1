@@ -7,6 +7,8 @@ Photos**. Il sito non ospita, non copia e non serve fotografie: apre soltanto il
 link pubblico di ciascun album. L'elenco è dinamico: l'amministratore lo gestisce
 dall'area riservata e ogni modifica è visibile subito nella pagina pubblica,
 senza deploy e senza montare cartelle del NAS nel container.
+La voce **Album foto** nell'area riservata è visibile solo agli amministratori;
+i capi possono consultare la pagina pubblica, ma non gestire gli album.
 
 ## Aggiungere un album
 

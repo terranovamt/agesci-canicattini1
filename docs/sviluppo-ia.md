@@ -14,7 +14,9 @@ procedura.
   in `assets/`; configurazione client in `config/site.js`. I contenuti delle
   slide sono in `area-riservata/assemblea/dati.js`; motore, setup, regia,
   rendering e sincronizzazione live sono separati in `core/` e `slides/`
-  della stessa cartella. Per dettagli sui tipi di slide, vedere
+  della stessa cartella. La landing personale è in `portfolio/`, pubblicata
+  alla radice del dominio senza cambiare il prefisso AGESCI. Per dettagli sui
+  tipi di slide, vedere
   [sviluppo.md](sviluppo.md).
 - **API e persistenza NAS:** `server/nas.cjs` implementa HTTP, autenticazione,
   stato dell'assemblea, endpoint dei contenuti e dei PDF; riusa il modello di
@@ -43,6 +45,8 @@ procedura.
 - **Deploy:** `server/Dockerfile` definisce il backend Node 24; il
   `deploy/synology/Dockerfile` costruisce e serve il sito tramite Nginx.
   `deploy/synology/compose.yaml` coordina i servizi e il volume dati;
+  `deploy/synology/nginx.conf` serve il portfolio alla radice e inoltra `/weplay`
+  al servizio WePlay sulla rete condivisa `agesci-nas_default`.
   `deploy/synology/update.sh` crea release dal branch `NAS` e attende gli
   healthcheck.
 
@@ -128,7 +132,7 @@ questa guida, nei test o nella memoria dell'assistente.
 | Superficie | Responsabilita |
 | --- | --- |
 | `assets/js/soci-model.js` | modello browser/CommonJS, intestazioni AGESCI, parser CSV, date, campi iniziali, export anti-formule |
-| `server/members.cjs` | schema SQLite idempotente, validazione, import, revisioni, macro e modelli |
+| `server/members.cjs` | schema SQLite idempotente, validazione, import, revisioni, macro, modelli e quote censimento con tariffe annuali/pagamenti admin-only |
 | `area-riservata/soci.html`, `assets/js/soci.js`, `assets/css/soci.css` | schede, filtri, import con anteprima, selezione, campi, stampa |
 | `server/people.cjs` | identita account, password, allowlist e branca di servizio, non percorso educativo |
 | `server/nas.cjs` | dispatch del modulo dopo `people.handle`; origine, sessione e risposte no-store condivise |

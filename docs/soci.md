@@ -75,6 +75,19 @@ al login non cambiano: l'import non e un'autorizzazione all'accesso.
 Uno status sospeso resta sospeso. Non correggere branca, genitori o contatti
 automaticamente in base a eta o nome.
 
+### Quote annuali del censimento
+
+In **Campi e modelli**, l'amministratore imposta per ogni anno la quota
+censimento e la quota integrativa. Gli importi valgono per tutte le persone
+censite in quell'anno, capi compresi. Nella scheda socio, **Dati → Censimenti
+AGESCI → Quote del censimento**, l'amministratore registra per ciascuna quota
+quanto e stato versato; sono ammessi versamenti parziali e il residuo viene
+mostrato separatamente.
+
+Tariffe annuali e pagamenti individuali restano distinti dal CSV AGESCI:
+reimportare un censimento non li cancella. Solo l'amministratore puo
+configurare gli importi e registrare i pagamenti.
+
 ### Responsabili genitoriali
 
 Nella scheda, **Famiglia e salute → Responsabili genitoriali** separa i responsabili del campo AGESCI

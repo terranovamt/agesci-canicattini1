@@ -135,9 +135,11 @@ document.addEventListener('DOMContentLoaded', () => {
     currentPath === normalize(homePath + 'attivita.html');
   const membersPage = !!document.querySelector('#members-app') ||
     currentPath === normalize(homePath + 'soci.html');
-  const documentsPage = currentPath === normalize(homePath + 'documenti.html');
+  const documentsPage = !!document.querySelector('#documents-app') ||
+    currentPath === normalize(homePath + 'documenti.html');
   const activitiesSectionNav = document.querySelector('#activities-app > .section-nav--dock');
   const membersSectionNav = document.querySelector('#members-section-nav-row > .section-nav--dock');
+  const documentsSectionNav = document.querySelector('#documents-section-nav.section-nav--dock');
   const primaryNav = document.createElement('nav');
   primaryNav.className = 'reserved-bottom-nav';
   primaryNav.setAttribute('aria-label', 'Navigazione principale');
@@ -239,6 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const items = [];
     const specialActivities = activitiesPage && activitiesSectionNav && !activitiesSectionNav.hidden;
     const specialMembers = membersPage && membersSectionNav && !membersSectionNav.hidden;
+    const specialDocuments = documentsPage && documentsSectionNav && !documentsSectionNav.hidden;
     let includeMore = !specialActivities && !specialMembers;
     const primaryTargets = new Set();
     const addSection = (nav, target, label, section, key) => {
@@ -275,6 +278,15 @@ document.addEventListener('DOMContentLoaded', () => {
         addSection(membersSectionNav, 'members-units-panel', 'Squadriglie', 'soci', 'squadriglie');
         addSection(membersSectionNav, 'members-settings-panel', 'Campi', 'soci', 'campi');
       }
+    } else if (specialDocuments) {
+      addSection(documentsSectionNav, 'documents-library-panel',
+        'Documenti', 'documenti', 'documenti');
+      addSection(documentsSectionNav, 'documents-edit-panel',
+        'Carica / modifica', 'documenti', 'carica-modifica');
+      const sharedArchive = sourceButton(documentsSectionNav, 'shared-archive-panel');
+      if (sharedArchive && !sharedArchive.hidden)
+        addSection(documentsSectionNav, 'shared-archive-panel',
+          'Condivisi', 'documenti', 'documenti-condivisi');
     } else {
       items.push(pageLink(homePath + 'attivita.html', 'Attività', 'calendar', 'attivita'));
       items.push(pageLink(homePath + 'soci.html', 'Soci', 'people', 'soci'));
@@ -290,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const sectionNavs = [...document.querySelectorAll('.section-nav--dock[data-section-nav]')]
       .filter(nav => !nav.hidden);
-    if (!specialActivities && !specialMembers) {
+    if (!specialActivities && !specialMembers && !specialDocuments) {
       const pageSections = makeGroup('Sezioni della pagina', 'reserved-bottom-nav-page-sections');
       for (const nav of sectionNavs) {
         for (const source of nav.querySelectorAll('[data-section-target]')) {
@@ -304,16 +316,26 @@ document.addEventListener('DOMContentLoaded', () => {
       if (pageSections.children.length > 1) morePanel.append(pageSections);
     }
 
+    if (specialDocuments) {
+      const pagesGroup = makeGroup('Pagine');
+      addGroupLinks(pagesGroup, [
+        [homePath + 'attivita.html', 'Attività', 'calendar'],
+        [homePath + 'soci.html', 'Soci', 'people'],
+      ]);
+      morePanel.append(pagesGroup);
+    }
+
+    const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
     const contentGroup = makeGroup('Contenuti');
     addGroupLinks(contentGroup, [
-      [base + '/messa', 'Messa', 'calendar'],
-      [homePath + 'foto.html', 'Foto', 'photo'],
-      [homePath + 'canzoniere.html', 'Canzoniere', 'trophy'],
+      ...(canManage ? [[base + '/messa', 'Messa', 'calendar']] : []),
+      [homePath + 'canzoniere.html', 'Canzoniere', 'music'],
     ]);
     morePanel.append(contentGroup);
     managementGroup = makeGroup('Gestione', 'reserved-bottom-nav-management');
     addGroupLinks(managementGroup, [
       [homePath + 'assemblea/setup.html', 'Assemblea', 'people'],
+      [homePath + 'foto.html', 'Album foto', 'photo'],
       [homePath + 'persone.html', 'Accessi capi', 'settings'],
       [homePath + 'statistiche.html', 'Sito e server', 'settings'],
     ]);
@@ -323,8 +345,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const moreSummary = more.querySelector('summary');
     if (more.dataset.current === 'true') moreSummary.setAttribute('aria-current', 'page');
     else moreSummary.removeAttribute('aria-current');
-    if (includeMore) items.push(more);
+    const canShowCanzoniereDirectly = !canManage && includeMore &&
+      [...morePanel.children].filter(group => !group.hidden).length === 1 &&
+      contentGroup.querySelectorAll('a').length === 1;
+    if (includeMore) {
+      if (canShowCanzoniereDirectly)
+        items.push(pageLink(homePath + 'canzoniere.html', 'Canzoniere', 'music', 'canzoniere'));
+      else items.push(more);
+    }
 
+    primaryNav.classList.toggle('reserved-bottom-nav--documents', specialDocuments);
+    if (specialDocuments)
+      primaryNav.style.setProperty('--reserved-bottom-nav-count', String(items.length));
+    else primaryNav.style.removeProperty('--reserved-bottom-nav-count');
     const oldPositions = new Map([...primaryNav.children].map(item =>
       [item.dataset.navKey, item.getBoundingClientRect().left]));
     primaryNav.replaceChildren(...items);
@@ -340,13 +373,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   function updateManagementAccess() {
-    if (!managementGroup) return;
-    managementGroup.hidden = !window.NAS?.user?.admin || !!window.NAS?.viewAs?.target;
+    const canManage = !!window.NAS?.user?.admin && !window.NAS?.viewAs?.target;
+    if (managementGroup) managementGroup.hidden = !canManage;
+    for (const item of document.querySelectorAll('.dashboard-page [data-admin-only]'))
+      item.hidden = !canManage;
   }
   document.body.append(primaryNav);
   renderBottomNav();
   updateManagementAccess();
-  window.addEventListener('nas:identitychange', updateManagementAccess);
+  window.addEventListener('nas:identitychange', renderBottomNav);
   const sectionNavObserver = new MutationObserver(renderBottomNav);
   for (const nav of document.querySelectorAll('.section-nav--dock[data-section-nav]'))
     sectionNavObserver.observe(nav, {

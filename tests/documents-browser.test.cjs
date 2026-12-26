@@ -602,12 +602,22 @@ test("public documents and management work in a browser at all required widths",
             frame.style.width = width + 'px';
             frame.style.height = height + 'px';
             const nav = doc.querySelector('#documents-section-nav');
+            const primaryNav = doc.querySelector('.reserved-bottom-nav');
+            const contextualButton = target =>
+              primaryNav?.querySelector('[data-section-target="' + target + '"]');
             await tick();
             // Headless virtual time may delay matchMedia change events: reapply the selection like the listener does.
-            nav.dispatchEvent(new win.CustomEvent('section-select', { detail: 'documents-library-panel' }));
-            const tabs = nav.getClientRects().length > 0;
+            const contextualTabs = ['documents-library-panel', 'documents-edit-panel'].every(target =>
+              contextualButton(target)?.getClientRects().length > 0);
+            const selectSection = target => {
+              const button = contextualTabs && contextualButton(target);
+              if (button) button.click();
+              else nav.dispatchEvent(new win.CustomEvent('section-select', { detail: target }));
+            };
+            selectSection('documents-library-panel');
+            const tabs = nav.getClientRects().length > 0 || contextualTabs;
             for (const panel of tabs ? ['documents-library-panel', 'documents-edit-panel'] : ['both']) {
-              if (tabs) nav.dispatchEvent(new win.CustomEvent('section-select', { detail: panel }));
+              if (tabs) selectSection(panel);
               doc.querySelectorAll('.doc-tech').forEach(details => { details.open = true });
               win.scrollTo(0, 0);
               await tick();
@@ -834,8 +844,8 @@ test("public documents and management work in a browser at all required widths",
     assert.equal(manage.prefillVisible, true);
     const viewports = results.filter((item) => "viewport" in item);
     const layouts = Object.fromEntries(viewports.map((item) => [item.viewport, item.tabs]));
-    assert.deepEqual(layouts, { "1920x1080": false, "1366x768": false, "820x1180": false, "1180x820": false,
-      "390x844": true, "844x390": false });
+    assert.deepEqual(layouts, { "1920x1080": false, "1366x768": false, "820x1180": true, "1180x820": false,
+      "390x844": true, "844x390": true });
     for (const item of viewports) {
       const where = item.viewport + " " + item.panel;
       assert.equal(item.viewportFits, true, where + " must not overflow");

@@ -65,8 +65,10 @@ dei report richiedono una sessione amministrativa.
 conferma, consulta e modifica le schede, filtra ed esporta i risultati.
 Il censimento annuale resta distinto dalla branca locale e dai percorsi
 educativi L/C, E/G, R/S e adulti. Sono disponibili campi personalizzati, macro
-di gruppo e modelli interni stampabili anche in PDF. Tutti i dati restano nel
-database SQLite esistente; nessun elenco soci viene pubblicato nel repository.
+di gruppo e modelli interni stampabili anche in PDF. L'amministratore configura
+le due quote annuali del censimento e registra i pagamenti individuali, anche
+per i capi. Tutti i dati restano nel database SQLite esistente; nessun elenco
+soci viene pubblicato nel repository.
 L'importazione non abilita nuovi account al login. Per il flusso operativo
 e i limiti della fonte vedere [gestione soci](docs/soci.md).
 I sospesi da oltre un anno sono esclusi di default da elenco, conteggi ed
@@ -112,8 +114,12 @@ del NAS, mai nel repository. Vedere [docs/foto.md](docs/foto.md).
 Tutti gli indirizzi seguenti sono sotto `/agesci-canicattini1/` sul dominio
 configurato in `NAS_PUBLIC_ORIGIN` (che resta senza percorso).
 Home: `https://terranovamtt.synology.me/agesci-canicattini1/`.
-La radice `/index.html` resta libera per il futuro portfolio e al momento
-restituisce 404; non viene creato un portfolio da questo repository.
+La radice `https://terranovamtt.synology.me/` mostra il portfolio personale,
+distribuito insieme al gateway senza sostituire il sito AGESCI. WePlay è
+raggiungibile da `https://terranovamtt.synology.me/weplay/`; il servizio deve
+essere collegato alla rete Docker `agesci-nas_default`. Per aggiungere altre
+app, aggiungere una scheda in `portfolio/index.html` e la relativa rotta al
+gateway.
 
 | Chi                          | Indirizzo                                                      |
 | ---------------------------- | -------------------------------------------------------------- |
