@@ -6,6 +6,13 @@ const { DatabaseSync } = require("node:sqlite");
 const { createMemberUnits } = require("../server/member-units.cjs");
 const M = require("../assets/js/soci-model.js");
 
+test("E/G branch year choices include the fifth year", () => {
+  const field = M.defaultFields.find(item => item.branch === "E/G" && item.key === "anno");
+  assert.deepEqual(field.options, [
+    "Primo anno", "Secondo anno", "Terzo anno", "Quarto anno", "Quinto anno",
+  ]);
+});
+
 function setup() {
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE people(id INTEGER PRIMARY KEY, census_code TEXT);

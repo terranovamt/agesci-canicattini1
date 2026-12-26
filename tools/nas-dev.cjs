@@ -32,6 +32,7 @@ async function startNasDev({
   censusCodes = "",
   filesDir = "",
   liturgyFetch,
+  prayerFetch,
   host = "127.0.0.1",
   dataDir: requestedDataDir,
 } = {}) {
@@ -178,6 +179,7 @@ async function startNasDev({
       secureCookie: false,
       release: "sviluppo-locale",
       liturgyFetch,
+      prayerFetch,
     });
     backend.listen(0, "127.0.0.1");
     await once(backend, "listening");

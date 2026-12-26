@@ -65,8 +65,10 @@ dei report richiedono una sessione amministrativa.
 conferma, consulta e modifica le schede, filtra ed esporta i risultati.
 Il censimento annuale resta distinto dalla branca locale e dai percorsi
 educativi L/C, E/G, R/S e adulti. Sono disponibili campi personalizzati, macro
-di gruppo e modelli interni stampabili anche in PDF. Tutti i dati restano nel
-database SQLite esistente; nessun elenco soci viene pubblicato nel repository.
+di gruppo e modelli interni stampabili anche in PDF. L'amministratore configura
+le due quote annuali del censimento e registra i pagamenti individuali, anche
+per i capi. Tutti i dati restano nel database SQLite esistente; nessun elenco
+soci viene pubblicato nel repository.
 L'importazione non abilita nuovi account al login. Per il flusso operativo
 e i limiti della fonte vedere [gestione soci](docs/soci.md).
 I sospesi da oltre un anno sono esclusi di default da elenco, conteggi ed

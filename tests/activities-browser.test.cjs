@@ -500,35 +500,57 @@ test("mobile activity editor keeps its header, save action and view tabs reachab
         element.click();
       }`);
       await page.send("Emulation.setDeviceMetricsOverride", {
-        width: 360, height: 844, deviceScaleFactor: 1, mobile: true,
+        width: 375, height: 844, deviceScaleFactor: 1, mobile: true,
       });
       await go("");
       await page.evaluate(`ACCESSO.entra(${JSON.stringify(app.password)}, '7654321')`);
-      await go("attivita.html");
+      await go("attivita.html#paths-panel");
       await wait("!document.querySelector('#activities-app > .section-nav').hidden");
       const sectionNav = await page.evaluate(`(() => {
         const nav = document.querySelector('#activities-app > .section-nav');
-        const rect = nav.getBoundingClientRect();
-        const buttons = [...nav.querySelectorAll('button:not([hidden])')];
+        const primaryNav = document.querySelector('.reserved-bottom-nav');
+        const primaryRect = primaryNav.getBoundingClientRect();
+        const items = [...primaryNav.children];
+        const label = item => item.querySelector(':scope > span')?.textContent.trim() ||
+          item.querySelector('summary span')?.textContent.trim();
+        const tournament = document.getElementById('tournament-tab');
         return {
-          position: getComputedStyle(nav).position,
-          bottom: rect.bottom,
+          sectionNavDisplay: getComputedStyle(nav).display,
           viewportBottom: innerHeight,
-          buttonsFit: buttons.every(button => {
+          primaryPosition: getComputedStyle(primaryNav).position,
+          primaryBottom: primaryRect.bottom,
+          primaryTop: primaryRect.top,
+          labels: items.map(label),
+          expectedLabels: ['Home', 'Attività', 'Percorsi',
+            ...(tournament.hidden ? [] : [tournament.querySelector('span').textContent.trim()]),
+            'Soci', ...(tournament.hidden ? ['Altro'] : [])],
+          buttonsFit: items.every(button => {
             const buttonRect = button.getBoundingClientRect();
-            return buttonRect.left >= 0 && buttonRect.right <= innerWidth;
+            return buttonRect.left >= 0 && buttonRect.right <= innerWidth &&
+              buttonRect.width >= 44 && buttonRect.height >= 44;
           }),
-          iconsVisible: buttons.length > 0 && buttons.every(button => {
-            const icon = button.querySelector('.section-tab-icon');
+          iconsVisible: items.every(button => {
+            const icon = button.querySelector('.area-icon');
             return icon && getComputedStyle(icon).display !== 'none' && icon.getAttribute('aria-hidden') === 'true';
           }),
+          pathsSelected: !document.getElementById('paths-panel').hidden &&
+            primaryNav.querySelector('[data-section-target="paths-panel"]')?.getAttribute('aria-current') === 'page' &&
+            primaryNav.querySelector('[data-section-target="paths-panel"]')?.getAttribute('aria-controls') === 'paths-panel' &&
+            primaryNav.querySelector('[data-section-target="paths-panel"]')?.getAttribute('aria-pressed') === 'true' &&
+            location.hash === '#paths-panel',
         };
       })()`);
-      assert.equal(sectionNav.position, "fixed");
-      assert.ok(Math.abs(sectionNav.bottom - sectionNav.viewportBottom) <= 1,
-        "main activity navigation stays at the bottom of the mobile viewport");
-      assert.equal(sectionNav.buttonsFit, true, "all visible section tabs fit within the mobile navigation");
-      assert.equal(sectionNav.iconsVisible, true, "mobile section tabs use decorative icons without changing their accessible names");
+      assert.equal(sectionNav.sectionNavDisplay, "none", "the old floating dock is hidden on mobile");
+      assert.equal(sectionNav.primaryPosition, "fixed");
+      assert.ok(sectionNav.primaryBottom <= sectionNav.viewportBottom &&
+        sectionNav.viewportBottom - sectionNav.primaryBottom <= 20,
+      "the five-item activity navigation stays at the bottom of the viewport");
+      assert.deepEqual(sectionNav.labels, sectionNav.expectedLabels);
+      assert.equal(sectionNav.buttonsFit, true, "all five navigation items fit their touch targets");
+      assert.equal(sectionNav.iconsVisible, true, "bottom navigation uses decorative sprite icons");
+      assert.equal(sectionNav.pathsSelected, true, "an incoming hash opens and announces the matching section");
+      await click('.reserved-bottom-nav [data-section-target="events-panel"]');
+      await wait("!document.getElementById('events-panel').hidden && document.getElementById('paths-panel').hidden");
       await click("#new-event");
       await wait("document.getElementById('event-dialog')?.open");
       await page.evaluate(`{
@@ -1221,7 +1243,7 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric",
     }).format(new Date(nextSunday + "T00:00:00Z"));
     const sections = [
-      ["Antifona", "Antifona della domenica."],
+      ["Antifona", "Antifona della domenica.\nSi dice il Gloria."],
       ["Colletta", "Preghiera propria della domenica.\nPrima frase del versetto.\nSeconda frase del versetto.\nOppure:\nSeconda preghiera.\nPrimo verso alternativo.\nSecondo verso alternativo."],
       ["Prima lettura", "Lettura della domenica.\nPrimo versetto.\nSecondo versetto.\nParola di Dio."],
       ["Salmo responsoriale", "R. Ritornello del salmo.\nVerso della strofa. R.\nSeconda strofa. R."],
@@ -1230,7 +1252,7 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       ["Vangelo", "Dal Vangelo secondo Giovanni\nGv 1,1-10\nIl testo del Vangelo.\nParola del Signore."],
       ["Orazione sulle offerte", "Preghiera sulle offerte."],
       ["Prefazio", "Prefazio proprio della domenica."],
-      ["Antifona alla comunione", "Antifona della comunione."],
+      ["Antifona alla comunione", "Antifona della comunione. (Cf. Sal 97,3)\n&amp;nbsp;\nOppure:\nAntifona alternativa. ( Gv 1,14 )"],
       ["Orazione dopo la comunione", "Preghiera dopo la comunione."],
     ];
     const ceiPage = `<!doctype html><main id="cci_documenti_main_content">
@@ -1242,12 +1264,24 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
         <div class="cci-liturgia-giorno-section-content"><p>${text}</p></div>
       </div>`).join("")}
     </main><div class="col-md-4 cci-sidebar-container"></div>`;
+    const prayerHome = '<a href="/domenica/#10618" title="Preghiera dei fedeli">Preghiera dei fedeli</a>';
+    const prayerPage = `<section id="10618"><h2>Preghiera dei fedeli</h2><p>
+      C - Introduzione autentica.<br /><br />
+      Lettore - Preghiamo insieme:<br />Vieni, Signore Gesù!<br /><br />
+      1. Per la Chiesa: annunci il Vangelo.<br /><br />
+      C - Accogli la nostra preghiera.<br />A - Amen.
+    </p></section>`;
+    let prayerFetchCount = 0;
     const app = await startNasDev({
       basePath: "/agesci-canicattini1",
       censusCodes: "23816938",
       liturgyFetch: async () => new Response(ceiPage, {
         status: 200, headers: { "Content-Type": "text/html; charset=utf-8" },
       }),
+      prayerFetch: async () => new Response(
+        prayerFetchCount++ ? prayerPage : prayerHome,
+        { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
+      ),
     });
     let page;
     try {
@@ -1276,22 +1310,33 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       await page.send("Page.navigate", { url: base + "/messa" });
       await wait("document.readyState === 'complete' && !document.getElementById('messa-content').hidden");
       await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
-      await wait("document.getElementById('messa-faithful-status').textContent.includes('Proposta di preghiera')");
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('La Domenica')");
       const publicPrayer = await page.evaluate(`({
         editorExists: !!document.getElementById('messa-faithful-editor'),
         readonlyHidden: document.getElementById('messa-faithful-readonly').hidden,
         readonlyText: document.getElementById('messa-faithful-readonly').textContent,
         speakers: [...document.querySelectorAll('#messa-faithful-readonly .messa-turn-speaker')]
           .map(item => item.textContent.trim()),
+        prayerVerseLines: [...document.querySelectorAll('#messa-faithful-readonly .messa-turn--reader')]
+          .find(item => item.textContent.includes('Preghiamo insieme:'))?.textContent
+          .split(String.fromCharCode(10)).map(line => line.trim()),
         assemblyWeight: getComputedStyle(document.querySelector('#messa-faithful-readonly .messa-turn--assembly'))
           .fontWeight,
+        source: document.querySelector('#messa-faithful-status a')?.href,
+        prayerLoaded: document.getElementById('messa-faithful-status').classList.contains('messa-status--loaded'),
+        liturgyLoaded: document.getElementById('messa-liturgy-status').classList.contains('messa-status--loaded'),
         statusAtEnd: document.querySelector('.messa-prayer').lastElementChild.id === 'messa-faithful-status'
       })`);
       assert.equal(publicPrayer.editorExists, false);
       assert.equal(publicPrayer.readonlyHidden, false);
-      assert.match(publicPrayer.readonlyText, /Ascoltaci, Signore/);
-      assert.deepEqual(publicPrayer.speakers.slice(0, 3), ['C -', 'L -', 'A -']);
+      assert.match(publicPrayer.readonlyText, /Introduzione autentica/);
+      assert.doesNotMatch(publicPrayer.readonlyText, /raccogli.*ascolto della Parola/i);
+      assert.deepEqual(publicPrayer.speakers.slice(0, 3), ['C -', 'L -', 'C -']);
+      assert.deepEqual(publicPrayer.prayerVerseLines, ['L - Preghiamo insieme:', 'Vieni, Signore Gesù!']);
       assert.ok(Number(publicPrayer.assemblyWeight) >= 700);
+      assert.equal(publicPrayer.source, 'https://www.la-domenica.it/domenica/#10618');
+      assert.equal(publicPrayer.prayerLoaded, true);
+      assert.equal(publicPrayer.liturgyLoaded, true);
       assert.equal(publicPrayer.statusAtEnd, true);
       await page.send("Page.navigate", { url: base + "/area-riservata/" });
       await wait("document.readyState === 'complete' && !!window.ACCESSO");
@@ -1299,7 +1344,7 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       await page.send("Page.navigate", { url: base + "/messa" });
       await wait("document.readyState === 'complete' && !document.getElementById('messa-content').hidden");
       await wait("document.getElementById('messa-liturgy-status').textContent.includes('pronti')");
-      await wait("document.getElementById('messa-faithful-status').textContent.includes('Proposta di preghiera')");
+      await wait("document.getElementById('messa-faithful-status').textContent.includes('La Domenica')");
       assert.deepEqual(await page.evaluate(`({
         editorExists: !!document.getElementById('messa-faithful-editor'),
         readonlyHidden: document.getElementById('messa-faithful-readonly').hidden,
@@ -1401,6 +1446,9 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
           staticAcclamationHeading: [...document.querySelectorAll('#messa-word h3')]
             .some(item => item.textContent === 'Acclamazioni della Parola'),
           entranceTitle: document.querySelector('#messa-entrance-antiphon h3')?.textContent,
+          entranceText: document.querySelector('#messa-entrance-antiphon .messa-reading-body')?.textContent,
+          gloriaHidden: document.getElementById('messa-gloria').hidden,
+          gloriaText: document.getElementById('messa-gloria').innerText,
           wordHeadings: [...document.querySelectorAll('#messa-word h3')].map(item => item.textContent),
           collect: (() => {
             const article = document.querySelector('#messa-collect .messa-daily-section');
@@ -1419,18 +1467,37 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
                 getComputedStyle(article.querySelector('.messa-collect-alternative')).whiteSpace,
             };
           })(),
+          riteVerseLines: (() => {
+            const lines = (selector, phrase) => {
+              const turn = [...document.querySelectorAll(selector)].find(item => item.textContent.includes(phrase));
+              return turn?.textContent.split(String.fromCharCode(10)).map(line => line.trim()) || [];
+            };
+            return {
+              confiteor: lines('#messa-intro .messa-turn', 'Confesso a Dio'),
+              gloria: lines('#messa-gloria .messa-turn', 'Gloria a Dio'),
+              father: lines('#messa-communion .messa-turn', 'Padre nostro'),
+            };
+          })(),
           order: ['messa-entrance-antiphon','messa-intro','messa-gloria','messa-collect','messa-word',
             'messa-creed','messa-faithful-heading','messa-offering',
-            'messa-offering-prayer','messa-preface','messa-eucharistic-prayer','messa-communion-antiphon',
-            'messa-communion','messa-after-communion','messa-conclusion-text']
+            'messa-offering-prayer','messa-preface','messa-eucharistic-prayer','messa-communion',
+            'messa-communion-antiphon','messa-after-communion','messa-conclusion-text']
             .map(id => document.getElementById(id).getBoundingClientRect().top),
           dateControls: content.querySelectorAll('input[type="date"]').length,
-          extras: content.querySelectorAll('iframe, details').length,
+          dateDisclosures: content.querySelectorAll('.messa-date-controls').length,
+          iframes: content.querySelectorAll('iframe').length,
+          communionAntiphonFollowsRite:
+            document.getElementById('messa-communion-antiphon').previousElementSibling?.id === 'messa-communion',
+          communionAntiphonText:
+            document.querySelector('#messa-communion-antiphon .messa-reading-body')?.textContent,
           publicLinks: [...content.querySelectorAll('a')].map(link => link.href),
         };
       })()`);
       assert.equal(rendered.date, dateLabel);
       assert.match(rendered.text, /Antifona della domenica/);
+      assert.doesNotMatch(rendered.entranceText, /Si dice il Gloria/);
+      assert.equal(rendered.gloriaHidden, false);
+      assert.match(rendered.gloriaText, /Gloria a Dio nell’alto dei cieli/);
       assert.match(rendered.text, /Preghiera propria della domenica/);
       assert.match(rendered.text, /Lettura della domenica/);
       assert.equal(rendered.entranceTitle, 'Antifona d’ingresso');
@@ -1505,17 +1572,50 @@ test("Messa follows one Sunday liturgy at /messa and shares its prayer intention
       assert.match(rendered.text, /Preghiera dopo la comunione/);
       assert.match(rendered.text, /Padre nostro/);
       assert.match(rendered.text, /Preghiera eucaristica II/);
+      assert.deepEqual(rendered.riteVerseLines.confiteor, [
+        "A - Confesso a Dio onnipotente e a voi, fratelli e sorelle,",
+        "che ho molto peccato in pensieri, parole, opere e omissioni;",
+        "per mia colpa, mia colpa, mia grandissima colpa.",
+        "E supplico la beata sempre Vergine Maria,",
+        "gli angeli, i santi e voi, fratelli e sorelle,",
+        "di pregare per me il Signore Dio nostro.",
+      ]);
+      assert.equal(rendered.riteVerseLines.gloria.length, 15);
+      assert.equal(rendered.riteVerseLines.father.length, 9);
       assert.doesNotMatch(rendered.text, /PDF|Lezionario|Messa oggi/i);
       assert.deepEqual(rendered.headings, [
         "Riti di introduzione", "Liturgia della Parola", "Liturgia eucaristica", "Riti di conclusione",
       ]);
       assert.ok(rendered.order.every((position, index, positions) => index === 0 || position >= positions[index - 1]),
         "the texts are arranged in liturgical order");
-      assert.equal(rendered.dateControls + rendered.extras, 0);
-      assert.deepEqual(rendered.publicLinks, []);
+      assert.equal(rendered.dateControls, 1);
+      assert.equal(rendered.dateDisclosures, 1);
+      assert.equal(await page.evaluate("document.querySelector('.messa-date-controls').open"), false,
+        "date navigation stays discreet until requested");
+      assert.equal(rendered.iframes, 0);
+      assert.equal(rendered.communionAntiphonFollowsRite, true);
+      assert.match(rendered.text, /Il Corpo di Cristo\./);
+      assert.match(rendered.text, /Amen\./);
+      assert.equal(rendered.communionAntiphonText,
+        'Antifona della comunione.\n(Cf. Sal 97,3)\n\nOppure:\nAntifona alternativa.\n(Gv 1,14)');
+      assert.deepEqual(rendered.publicLinks, ['https://www.la-domenica.it/domenica/#10618']);
 
       assert.equal(await page.evaluate("document.querySelector('.messa-prayer').lastElementChild.id"),
         'messa-faithful-status');
+      await page.evaluate(`{
+        const picker = document.getElementById('messa-date-picker');
+        picker.value = '2026-12-25';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      }`);
+      await wait("document.getElementById('messa-date').textContent.includes('25 dicembre 2026')");
+      assert.equal(await page.evaluate("document.getElementById('messa-date-picker').value"), "2026-12-25");
+      await page.evaluate("document.querySelector('.messa-date-controls').open = true");
+      assert.equal(await page.evaluate("document.getElementById('messa-date-picker').checkVisibility()"), true,
+        "the date picker is available after opening the date controls");
+      await page.evaluate("document.getElementById('messa-date-next').click()");
+      assert.equal(await page.evaluate("document.getElementById('messa-date-picker').value"), "2026-12-26");
+      await page.evaluate("document.getElementById('messa-date-previous').click()");
+      assert.equal(await page.evaluate("document.getElementById('messa-date-picker').value"), "2026-12-25");
     } finally {
       if (page) await page.stop();
       await app.stop();

@@ -1090,3 +1090,74 @@ test("youth visibility ignores FoCa and CoCa while adult exclusions and suspende
   assert.deepEqual(rs.members.map(member => member.code), ["012348"]);
   assert.deepEqual(rs.visibility, { branch: "R/S", total: 1, excludedPendingCoca: 0, excludedLongSuspended: 0 });
 });
+
+test("census rates and member payments are admin-only, annual, and include chiefs", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "nas-census-fees-"));
+  const app = await start(directory);
+  t.after(async () => { await app.close(); await fs.rm(directory, { recursive: true, force: true }); });
+  await app.login();
+  const content = csv([
+    { "CODICE SOCIO": "012352", BRANCA: "Branca E/G" },
+    { "CODICE SOCIO": "7654321", BRANCA: "Branca Adulti" },
+  ]);
+  await app.import(content);
+  let state = await app.snapshot();
+  const member = state.members.find(person => person.code === "012352");
+  const chief = state.members.find(person => person.code === "7654321");
+  assert.ok(member);
+  assert.equal(chief.kind, "capo");
+  assert.ok(chief.censuses.some(census => census.year === "2026"));
+  assert.deepEqual(state.censusFeeRates, []);
+
+  let response = await app.request("members/census-fees", "PUT", {
+    year: "2026", censusCents: 4200, integrativeCents: 1800,
+  });
+  assert.equal(response.status, 200, await response.text());
+  assert.equal((await app.request("members/census-fees", "PUT", {
+    year: "2026", censusCents: -1, integrativeCents: 1800,
+  })).status, 400);
+  assert.equal((await app.request("members/census-fees", "PUT", {
+    year: "20x6", censusCents: 4200, integrativeCents: 1800,
+  })).status, 400);
+
+  response = await app.request(`members/${member.id}/census-fees/2026`, "PUT", {
+    censusPaidCents: 1200, integrativePaidCents: 600,
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.deepEqual((await response.json()).fees, {
+    year: "2026", censusCents: 4200, integrativeCents: 1800,
+    censusPaidCents: 1200, integrativePaidCents: 600,
+  });
+  assert.equal((await app.request(`members/${member.id}/census-fees/2026`, "PUT", {
+    censusPaidCents: 4201, integrativePaidCents: 0,
+  })).status, 400);
+  assert.equal((await app.request(`members/${member.id}/census-fees/2025`, "PUT", {
+    censusPaidCents: 0, integrativePaidCents: 0,
+  })).status, 404);
+
+  state = await app.snapshot();
+  assert.deepEqual(state.members.find(person => person.id === member.id).censuses[0].fees, {
+    censusCents: 4200, integrativeCents: 1800, censusPaidCents: 1200, integrativePaidCents: 600,
+  });
+  assert.deepEqual(state.members.find(person => person.id === chief.id).censuses[0].fees, {
+    censusCents: 4200, integrativeCents: 1800, censusPaidCents: 0, integrativePaidCents: 0,
+  });
+
+  await app.import(content);
+  state = await app.snapshot();
+  assert.deepEqual(state.members.find(person => person.id === member.id).censuses[0].fees, {
+    censusCents: 4200, integrativeCents: 1800, censusPaidCents: 1200, integrativePaidCents: 600,
+  }, "re-importing census data must not erase payment history");
+
+  assert.equal((await app.request("people/" + chief.id, "PATCH", { serviceBranch: "E/G" })).status, 200);
+  await app.login("7654321");
+  const chiefView = await app.snapshot();
+  assert.equal(Object.hasOwn(chiefView, "censusFeeRates"), false);
+  assert.equal(Object.hasOwn(chiefView.members.find(person => person.id === member.id).censuses[0], "fees"), false);
+  assert.equal((await app.request("members/census-fees", "PUT", {
+    year: "2026", censusCents: 4200, integrativeCents: 1800,
+  })).status, 403);
+  assert.equal((await app.request(`members/${member.id}/census-fees/2026`, "PUT", {
+    censusPaidCents: 1200, integrativePaidCents: 600,
+  })).status, 403);
+});

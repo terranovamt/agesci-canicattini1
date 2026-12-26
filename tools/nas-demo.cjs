@@ -132,7 +132,7 @@ async function startNasDemo({ dataDir, host = "127.0.0.1", filesDir = "" } = {})
         const unit = units.length ? units[Math.floor(number / (memberCount / units.length))] : "";
         const identity = (index === 0 ? 0 : index === 1 ? 30 : 65) + number;
         const position = number % (branch === "L/C" ? 5 : 7);
-        const year = position === 0 ? 3 : position === 1 ? 2 : number % 3;
+        const year = position === 0 ? branch === "E/G" ? 4 : 3 : position === 1 ? 2 : number % 3;
         const givenName = names[identity % names.length];
         const surname = surnames[(identity * 7 + Math.floor(identity / names.length)) % surnames.length];
         const age = (branch === "L/C" ? 8 : branch === "E/G" ? 12 : 17) + year;
@@ -145,7 +145,7 @@ async function startNasDemo({ dataDir, host = "127.0.0.1", filesDir = "" } = {})
         } : branch === "E/G" ? {
           squadriglia: unit, ruolo: position === 0 ? "Capo squadriglia" : position === 1 ? "Vice capo squadriglia" :
             year === 0 ? "Piede tenero" : "Squadrigliere",
-          anno: ["Primo anno", "Secondo anno", "Terzo anno", "Quarto anno"][year],
+          anno: ["Primo anno", "Secondo anno", "Terzo anno", "Quarto anno", "Quinto anno"][year],
           tappa: ["Tappa della scoperta", "Tappa della competenza", "Tappa della responsabilita"][Math.min(year, 2)],
           specialita: number % 4 === 0 ? ["Cuoco"] : [],
           brevetti: number % 7 < 2 && number % 4 === 0 ? ["Pioniere"] : [], promessa: year ? dateAgo(290) : "",

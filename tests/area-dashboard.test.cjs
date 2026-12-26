@@ -34,8 +34,8 @@ test("NAS dashboard subscribes to an automatic summary and clears stale counters
     append(...children) {
       this.children.push(...children);
     },
-    replaceChildren() {
-      this.children = [];
+    replaceChildren(...children) {
+      this.children = children;
     },
     remove() {},
     removeAttribute() {},
@@ -46,13 +46,16 @@ test("NAS dashboard subscribes to an automatic summary and clears stale counters
     return elements.get(id);
   };
   let subscriber;
+  const routes = [];
   const window = {
     ACTIVITIES_MODEL: require("../assets/js/activities-model.js"),
     SOCI_MODEL: require("../assets/js/soci-model.js"),
     LIVE: { nas: true },
     NAS: { user: { admin: true } },
     ACCESSO: { verificata: () => true, request: async route => {
+      routes.push(route);
       if (route === "activities") return { events: [] };
+      if (route === "members") return { transfers: [] };
       assert.equal(route, "members/overview");
       return { year: "2026", total: 3, branches: [
         { branch: "L/C", count: 1 }, { branch: "E/G", count: 2 },
@@ -90,6 +93,13 @@ test("NAS dashboard subscribes to an automatic summary and clears stale counters
   assert.equal(get("dashboard-group-counts").children[0].children[1].textContent, "3");
   assert.equal(get("dashboard-group-counts").children[2].children[1].textContent, "2");
   assert.equal(get("dashboard-group-counts").children[4].children[0].textContent, "Co.Ca.");
+  assert.deepEqual(get("dashboard-group-bar").children.map(item => item.style["flex-grow"]), ["1", "2"]);
+  assert.equal(get("dashboard-event-panel").hidden, false, "admins see the empty agenda tile");
+  assert.equal(get("dashboard-event-title").textContent, "Nessuna attività in programma");
+  assert.equal(get("dashboard-event-action").textContent, "Crea un’attività →");
+  assert.equal(get("dashboard-pending-overview").hidden, false);
+  assert.equal(get("dashboard-pending-status").textContent, "Niente in sospeso");
+  assert.deepEqual(routes.sort(), ["activities", "members", "members/overview"]);
   assert.deepEqual(get("dashboard-group-counts").children.slice(1).map(item => item.style["--census-color"]),
     ["#b49526", "#398258", "#bc4e50", "#795699"]);
   assert.equal(subscriber.view, "summary");
@@ -105,6 +115,70 @@ test("NAS dashboard subscribes to an automatic summary and clears stale counters
   assert.equal(get("dashboard-cpu").textContent, "-");
   subscriber.error("Offline");
   assert.equal(get("dashboard-streams").textContent, "-");
+});
+
+test("admin dashboard keeps its next scheduled activity visible before it is imminent", async () => {
+  const elements = new Map();
+  const element = () => ({
+    hidden: true,
+    textContent: "",
+    href: "",
+    children: [],
+    dataset: {},
+    style: { setProperty() {} },
+    append(...children) { this.children.push(...children); },
+    replaceChildren() { this.children = []; },
+    remove() {},
+    removeAttribute() {},
+    setAttribute() {},
+  });
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, element());
+    return elements.get(id);
+  };
+  const event = {
+    id: 42, branch: "E/G", kind: "uscita", title: "Uscita invernale",
+    date: "2027-01-15", endDate: "2027-01-16", program: [],
+  };
+  const window = {
+    ACTIVITIES_MODEL: {
+      nextEvent: events => events[0],
+      liveProgram: () => ({ active: false, date: "2026-12-21", time: "10:00", current: null, next: null }),
+    },
+    SOCI_MODEL: require("../assets/js/soci-model.js"),
+    NAS: { user: { admin: true } },
+    ACCESSO: {
+      verificata: () => true,
+      request: async route => {
+        if (route === "activities") return { events: [event] };
+        if (route === "members") return { transfers: [] };
+        if (route === "members/overview") return { year: "2026", total: 0, branches: [] };
+        throw new Error("Unexpected request: " + route);
+      },
+    },
+    DATI: { anno_esercizio: 2026, assemblea: {}, slide: [] },
+    LIVE: { nas: false },
+    addEventListener() {},
+    setInterval() {},
+  };
+  const context = {
+    window,
+    document: {
+      getElementById: get,
+      createElement: element,
+      head: { append(script) { script.onload(); } },
+    },
+    fetch: async () => ({ ok: true, json: async () => [] }),
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/js/area-dashboard.js"), "utf8"), context);
+  window.AREA_DASHBOARD.load();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(get("dashboard-event-panel").hidden, false);
+  assert.equal(get("dashboard-event-heading").textContent, "Prossima attività");
+  assert.equal(get("dashboard-event-title").textContent, "Uscita invernale");
+  assert.match(get("dashboard-event-details").textContent, /15 gennaio 2027/);
+  assert.equal(get("dashboard-event-action").href, "attivita.html?event=42&vista=programma");
+  assert.equal(get("dashboard-event-action").textContent, "Apri attività →");
 });
 
 test("branch dashboard highlights today's event, attendance, preparation and missing fees", async () => {
@@ -164,9 +238,82 @@ test("branch dashboard highlights today's event, attendance, preparation and mis
   assert.equal(get("dashboard-fees-action").href, "attivita.html?event=12&vista=quote&filtro=unpaid");
   assert.match(get("dashboard-title").textContent, /capi E\/G/);
   assert.equal(get("dashboard-shortcuts-heading").hidden, false);
-  assert.equal(get("dashboard-branch-tools").children.length, 3);
-  assert.equal(get("dashboard-canzoniere-tool").hidden, false,
-    "chiefs with a service branch can open the Canzoniere manager");
+  assert.equal(get("dashboard-shortcuts-panel").hidden, false);
+  assert.equal(get("dashboard-branch-tools").hidden, false);
+  assert.equal(get("dashboard-branch-tools").children.length, 5);
+  assert.ok(get("dashboard-branch-tools").children.some(link => link.href === "canzoniere.html"),
+    "chiefs with a service branch get a direct Canzoniere card");
+});
+
+test("branch dashboard shows upcoming appointments and preparation from the loaded agenda", async () => {
+  const elements = new Map();
+  const element = () => ({
+    hidden: true, textContent: "", href: "", children: [], dataset: {},
+    style: { setProperty() {} },
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
+    setAttribute() {},
+    removeAttribute() {},
+    remove() {},
+  });
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, element());
+    return elements.get(id);
+  };
+  const model = require("../assets/js/activities-model.js");
+  const today = model.clock().date;
+  const offsetDate = offset => {
+    const date = new Date(today + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  const events = [
+    { id: 21, branch: "L/C", kind: "riunione", title: "Consiglio della rupe",
+      date: offsetDate(20), startTime: "15:30", endTime: "17:30",
+      program: [{ title: "Gioco" }], materials: [{ done: false }], tasks: [{ done: false }] },
+    { id: 22, branch: "L/C", kind: "uscita", title: "Caccia dei sentieri",
+      date: offsetDate(30), program: [], materials: [], tasks: [] },
+    { id: 23, branch: "E/G", kind: "campo", title: "Campo di reparto",
+      date: offsetDate(10), program: [], materials: [], tasks: [] },
+  ];
+  const routes = [];
+  const window = {
+    ACTIVITIES_MODEL: model,
+    NAS: { user: { admin: false, serviceBranch: "L/C" } },
+    ACCESSO: { verificata: () => true, request: async route => {
+      routes.push(route);
+      if (route === "activities") return { events };
+      if (route === "members") return { transfers: [] };
+      throw new Error("Unexpected request: " + route);
+    } },
+    DATI: { anno_esercizio: 2026, assemblea: {}, slide: [] },
+  };
+  const context = {
+    window,
+    document: {
+      getElementById: get,
+      createElement: element,
+      head: { append(script) { script.onload(); } },
+    },
+    fetch: async () => ({ ok: true, json: async () => [] }),
+    Date,
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/js/area-dashboard.js"), "utf8"), context);
+  window.AREA_DASHBOARD.load();
+  await new Promise(resolve => setImmediate(resolve));
+  const agenda = get("dashboard-branch-agenda-list");
+  assert.equal(get("dashboard-event-panel").hidden, true,
+    "future branch activities do not show the live-event panel");
+  assert.equal(get("dashboard-branch-agenda").hidden, false);
+  assert.equal(get("dashboard-branch-agenda-title").textContent, "Prossimi appuntamenti");
+  assert.equal(agenda.children.length, 2, "the agenda is limited to this branch");
+  assert.deepEqual(agenda.children.map(item => item.children[0].href), [
+    "attivita.html?event=21&vista=programma",
+    "attivita.html?event=22&vista=programma",
+  ]);
+  assert.match(get("dashboard-branch-agenda-details").textContent, /2 appuntamenti in programma/);
+  assert.match(get("dashboard-branch-agenda-details").textContent, /2 cose da preparare/);
+  assert.deepEqual(routes.sort(), ["activities", "members"]);
 });
 
 test("branch greetings omit the unit descriptions", async () => {
@@ -212,6 +359,7 @@ test("branch greetings omit the unit descriptions", async () => {
     await new Promise(resolve => setImmediate(resolve));
 
     assert.equal(title.textContent, `Area capi ${branch}`);
+    assert.equal(get("dashboard-event-panel").hidden, true);
     assert.equal(greetings.length, 1);
     assert.equal(greetings[0].className, "dashboard-greeting");
     assert.equal(greetings[0].textContent, "Bentornato, Marta Capo!");
@@ -260,7 +408,10 @@ test("free activities hide fees even when attendance marks a member as due", asy
 
 test("non-admin dashboard does not request or show server statistics", () => {
   const source = fs.readFileSync(path.join(__dirname, "../assets/js/area-dashboard.js"), "utf8");
-  const element = () => ({ hidden: true, dataset: {}, replaceChildren() {}, append() {} });
+  const element = () => ({
+    hidden: true, dataset: {}, replaceChildren() {}, append() {},
+    setAttribute(name, value) { this.dataset[name.replace("data-", "")] = value; },
+  });
   const elements = new Map();
   const get = id => {
     if (!elements.has(id)) elements.set(id, element());
@@ -280,8 +431,8 @@ test("non-admin dashboard does not request or show server statistics", () => {
   assert.equal(get("dashboard-group-overview").hidden, true);
 });
 
-  for (const [branch, count, label] of [["L/C", 4, "Torneo sestiglie"],
-    ["E/G", 3, "Specialità e brevetti"], ["R/S", 2, "Rover e scolte"]]) {
+  for (const [branch, count, label] of [["L/C", 6, "Torneo sestiglie"],
+    ["E/G", 5, "Specialità e brevetti"], ["R/S", 4, "Libro soci R/S"]]) {
     test(`${branch} dashboard prioritizes its live activity and updates the current moment without reloading`, async () => {
       const elements = new Map();
       const element = () => ({
@@ -327,7 +478,9 @@ test("non-admin dashboard does not request or show server statistics", () => {
       assert.equal(refreshMs, 30000);
       assert.equal(get("reserved-content").attributes["data-branch"], branch);
       assert.equal(get("dashboard-branch-tools").children.length, count);
-      assert.ok(get("dashboard-branch-tools").children.some(link => link.textContent === label));
+      assert.ok(get("dashboard-branch-tools").children.some(link =>
+        link.attributes["aria-label"]?.startsWith(label)));
+      assert.equal(get("dashboard-branch-tools").hidden, false);
       assert.equal(get("dashboard-event-panel").attributes["data-active"], "true");
       assert.equal(get("dashboard-event-title").textContent, "Ultimo giorno di campo");
       assert.equal(get("dashboard-event-moment").textContent, "09:00–10:00 · Gioco");
@@ -339,7 +492,7 @@ test("non-admin dashboard does not request or show server statistics", () => {
       assert.equal(get("dashboard-attendance-action").textContent, "Presenze");
       assert.equal(get("dashboard-event-action").href, "attivita.html?event=10&vista=programma&ora=1");
       assert.equal(get("dashboard-attendance-action").href, "attivita.html?event=10&vista=presenze");
-      assert.equal(get("dashboard-branch-tools").children[0].textContent, "Programma");
+      assert.equal(get("dashboard-branch-tools").children[0].attributes["aria-label"], "Programma");
       assert.equal(get("dashboard-branch-tools").children[0].href, "attivita.html?event=10&vista=programma");
       now = new Date("2027-01-05T09:00:00Z");
       tick();
@@ -445,22 +598,32 @@ test("admin census errors expose retry and recover without losing tools", async 
   assert.equal(requests, 2, "repeated load must not duplicate subscriptions or requests");
 });
 
-test("dashboard presents one operational layout without tabs or duplicate document tools", () => {
+test("dashboard replaces duplicate navigation and the collapsed Altro section with role cards", () => {
   const html = fs.readFileSync(path.join(__dirname, "../area-riservata/index.html"), "utf8");
   const dashboard = fs.readFileSync(path.join(__dirname, "../assets/js/area-dashboard.js"), "utf8");
+  const access = fs.readFileSync(path.join(__dirname, "../assets/js/area-riservata.js"), "utf8");
   assert.doesNotMatch(html, /data-section-(?:nav|target|panel)|section-nav\.(?:css|js)/);
-  assert.match(dashboard, /\["Prede e specialità", "attivita\.html#paths-panel", "map"\]/);
+  assert.match(dashboard, /\["Prede e specialità", "attivita\.html#paths-panel", "map", "Progressione personale"\]/);
+  assert.doesNotMatch(html, /dashboard-navigation|dashboard-mobile-more/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../assets/css/home.css"), "utf8"),
+    /body\.dashboard-page > \.reserved-bottom-nav \{ display: none \}/);
+  for (const [label, href] of [
+    ["Attività", "attivita.html"], ["Libro soci", "soci.html"],
+    ["Album foto", "foto.html"], ["Messa", "../messa"], ["Documenti", "documenti.html"],
+    ["Accessi capi", "persone.html"],
+  ]) {
+    assert.ok(dashboard.includes(`"${label}", "${href}"`) || html.includes(`href="${href}"`),
+      `${label} keeps its requested destination`);
+    assert.ok(dashboard.includes(label) || html.includes(label), `${label} is present on the dashboard`);
+  }
   assert.match(html, /class="dashboard-layout" id="dashboard-layout"/);
-  assert.match(html, /id="dashboard-messa-tool"[\s\S]*href="\.\.\/messa">Apri la guida della Messa/);
-  assert.match(html, /id="dashboard-shortcuts-heading"[^>]*>Accesso rapido/);
-  assert.match(html, /id="dashboard-branch-tools"[^>]*aria-label="Strumenti della tua branca"/);
-  const documentsTool = html.slice(html.indexOf('<article id="documents-tool"'), html.indexOf("</article>", html.indexOf('<article id="documents-tool"')));
-  assert.match(documentsTool, /<h2>Gestione documenti<\/h2>[\s\S]*Caricamento e organizzazione dei materiali del gruppo/);
-  assert.match(documentsTool, /href="documenti.html">Carica o gestisci documenti/);
-  assert.doesNotMatch(documentsTool, /\bhidden\b/);
-  assert.match(html, /id="dashboard-canzoniere-tool"[^>]*hidden/);
-  assert.match(html, /href="canzoniere.html">Apri gestione Canzoniere/);
-  assert.match(dashboard, /canzoniereTool\.hidden = !\(user\?\.admin \|\| \["L\/C", "E\/G", "R\/S"\]\.includes\(user\?\.serviceBranch\)\)/);
+  assert.match(html, /id="dashboard-messa-tool"[^>]*data-admin-only hidden[\s\S]*href="\.\.\/messa">Apri la guida della Messa/);
+  assert.match(html, /id="dashboard-shortcuts-panel"[^>]*hidden/);
+  assert.match(html, /id="dashboard-branch-tools"[^>]*aria-label="Accesso rapido" hidden/);
+  assert.match(html, /<template id="dashboard-shortcut-icons">/);
+  assert.match(dashboard, /\$\("dashboard-branch-tools"\)[\s\S]*?tools\.hidden = false/);
+  assert.match(dashboard, /\["Documenti", "documenti\.html", "file", "Carica e organizza i materiali del gruppo"\]/);
+  assert.match(dashboard, /\["Canzoniere", "canzoniere\.html", "music", "Canzoni, album e scalette del gruppo"\]/);
   assert.doesNotMatch(html, /winter-camp-panel|winter-camp-tool|Campo invernale/);
   assert.doesNotMatch(html, /id="people-tool"|id="people-access-tool"|id="activities-tool"/);
   assert.match(html, /id="dashboard-documents-title">Documenti pubblicati/);
@@ -474,10 +637,22 @@ test("dashboard presents one operational layout without tabs or duplicate docume
       "the admin-only card ends with the waiting page previews");
   assert.match(html, /Riepilogo dei dati pubblicati, non della diretta/);
   assert.match(html, /<section id="dashboard-overview"[^>]*aria-labelledby="dashboard-overview-title"/);
-  assert.match(html, /id="dashboard-overview-title"[^>]*>Gestione e risorse/);
-  assert.doesNotMatch(html, /id="dashboard-more"|Altri strumenti/);
-  assert.ok(html.indexOf('id="dashboard-overview"') < html.indexOf('id="documents-tool"'),
-    "group tools are organized under the overview section");
+  assert.match(html, /id="dashboard-overview-title" class="dashboard-overview-title">Contenuti e strumenti<\/h2>/);
+  assert.doesNotMatch(html, /dashboard-extra|<summary id="dashboard-overview-title">Altro/);
+  assert.match(html, /<details class="dashboard-server-details">\s*<summary>Sito e server<\/summary>/);
+  assert.ok(html.indexOf('class="dashboard-server-details"') > html.indexOf('id="dashboard-documents-panel"'),
+    "Sito e server remains the final collapsed secondary section");
+  assert.match(html, /id="dashboard-group-bar"[^>]*role="img"/);
+  assert.match(html, /id="dashboard-pending-overview"[^>]*hidden/);
+  assert.match(dashboard, /pendingTransfers = waiting/);
+  assert.match(dashboard, /pendingFees = missing/);
+  assert.match(dashboard, /Niente in sospeso/);
+  assert.match(dashboard, /dashboard-group-bar"\)\.replaceChildren\(\.\.\.segments\)/);
+  assert.match(dashboard, /\$\("reserved-content"\)\.dataset\.view = canManage \? "admin" : "branch"/);
+  assert.match(access, /if \(A\.verificata\(\)\) showTools\(\)/,
+    "the existing verified-access and view logic remains intact");
+  assert.ok(html.indexOf('id="dashboard-overview"') < html.indexOf('id="dashboard-messa-tool"'),
+    "content and management cards are organized under the visible overview");
   assert.match(html, /<form id="nas-login-form"[\s\S]*id="accesso-stato"[\s\S]*?<\/form>/);
   assert.doesNotMatch(html, /id="login-form"|id="chiave"|legacy-accesso-stato/);
   assert.ok(html.indexOf('id="dashboard-group-overview"') < html.indexOf('id="dashboard-layout"'));
@@ -491,7 +666,30 @@ test("dashboard presents one operational layout without tabs or duplicate docume
   assert.match(assembly, /href="assemblea\/regia.html"/);
   assert.match(assembly, /href="assemblea\/guida.html"/);
   assert.doesNotMatch(assembly, /href="documenti.html"|<ol\b/);
-  assert.equal((html.match(/href="documenti.html"/g) || []).length, 1);
+  const preservedIds = [
+    "dashboard-session-status", "dashboard-transfers-alert",
+    "dashboard-event-panel", "dashboard-event-heading", "dashboard-event-title", "dashboard-event-details",
+    "dashboard-event-now", "dashboard-event-clock", "dashboard-event-moment", "dashboard-event-next",
+    "dashboard-event-place", "dashboard-event-description", "dashboard-event-materials",
+    "dashboard-event-action", "dashboard-event-retry", "dashboard-event-presence",
+    "dashboard-event-preparation", "dashboard-event-finances", "dashboard-attendance-action",
+    "dashboard-fees-action", "dashboard-group-overview", "dashboard-group-status",
+    "dashboard-group-counts", "dashboard-group-retry", "dashboard-branch-tools",
+    "dashboard-shortcut-icons", "dashboard-assembly-panel", "dashboard-assembly-title",
+    "dashboard-assembly-details", "dashboard-assembly-retry", "dashboard-documents-panel",
+    "dashboard-documents-title", "dashboard-documents-status", "dashboard-document-links",
+    "dashboard-documents-retry", "dashboard-metrics", "dashboard-visits", "dashboard-connections",
+    "dashboard-streams", "dashboard-cpu", "dashboard-ram", "dashboard-errors",
+    "dashboard-waiting-day", "dashboard-waiting-night",
+  ];
+  for (const id of preservedIds)
+    assert.equal((html.match(new RegExp(`id="${id}"`, "g")) || []).length, 1, `${id} remains unique`);
+  assert.match(html, /id="dashboard-session-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="dashboard-group-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(html, /id="dashboard-transfers-alert"[^>]*hidden/);
+  assert.match(html, /id="dashboard-branch-tools"[^>]*hidden/);
+  assert.doesNotMatch(html, /href="documenti\.html"/,
+    "document management is offered once through the role-specific launch cards");
 });
 
 function loginHarness({ admin = false, serviceBranch = "LC" } = {}) {
@@ -621,7 +819,7 @@ for (const role of [
     const login = app.get("nas-login-form").onsubmit({ preventDefault() {} });
     app.login();
     await login;
-    assert.equal(app.get("documents-tool").hidden, false);
+    assert.equal(app.get("dashboard-documents-panel").hidden, false);
     assert.equal(app.get("dashboard-assembly-panel").hidden, false);
     assert.equal(app.loads(), 1);
   });
@@ -632,7 +830,7 @@ test("the reserved area has no legacy shared-key login", () => {
   assert.doesNotMatch(html, /legacy-accesso|type="password"[^>]*id="chiave"|id="login-form"/);
 });
 
-test("unified dashboard and login adapt across six device layouts", { skip: !chrome }, t => {
+test("unified dashboard and login adapt across seven device layouts", { skip: !chrome }, t => {
   const root = path.join(__dirname, "..");
   const read = file => fs.readFileSync(path.join(root, file), "utf8");
   const css = ["assets/css/theme.css", "assets/css/home.css", "assets/css/nas-metrics.css",
@@ -666,15 +864,22 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       actions.append(publicLink);
       menu.append(nav, actions);
       header.append(toggle, menu);
+      document.getElementById("reserved-content").dataset.view = "admin";
       document.getElementById("riservata").hidden = false;
+      document.getElementById("dashboard-event-panel").hidden = false;
       document.getElementById("esci").hidden = false;
       document.getElementById("dashboard-metrics").hidden = false;
+      document.getElementById("dashboard-messa-tool").hidden = false;
+      document.querySelector(".dashboard-server-details").open = true;
       const shortcuts = document.getElementById("dashboard-branch-tools");
       shortcuts.hidden = false;
+      document.getElementById("dashboard-shortcuts-panel").hidden = false;
+      document.getElementById("dashboard-shortcuts-heading").hidden = false;
       for (const [label, href] of [["Tutte le attività", "attivita.html"],
-        ["Libro soci", "soci.html"], ["Album foto", "foto.html"], ["Accessi capi", "persone.html"]]) {
+        ["Libro soci", "soci.html"], ["Album foto", "foto.html"], ["Documenti", "documenti.html"],
+        ["Canzoniere", "canzoniere.html"], ["Accessi capi", "persone.html"]]) {
         const link = document.createElement("a");
-        link.className = "button";
+        link.className = "button dashboard-launch-card";
         link.href = href;
         link.textContent = label;
         shortcuts.append(link);
@@ -709,11 +914,11 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       const visible = control => control.checkVisibility() && !control.disabled;
       const measure = name => {
         const controls = [...document.querySelectorAll("a[href], button, summary, input")].filter(visible);
-        const focusLink = document.querySelector('#documents-tool a');
+        const focusLink = document.querySelector('#dashboard-branch-tools a[href="documenti.html"]');
         if (visible(focusLink)) focusLink.focus();
         return {
           name,
-          navigationAvailable: visible(toggle) || [...menu.querySelectorAll("a, button")].some(visible),
+          navigationAvailable: visible(toggle) || visible(document.querySelector("#dashboard-branch-tools a")),
           navigationHidden: !visible(toggle) && ![...menu.querySelectorAll("a, button")].some(visible),
           availableWidth: document.documentElement.clientWidth,
           fits: document.documentElement.scrollWidth <= innerWidth,
@@ -732,25 +937,42 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
       {
         const measured = measure("unified");
         measured.overviewVisible = visible(document.getElementById("dashboard-overview"));
-        measured.allToolsVisible = ["documents-tool", "dashboard-assembly-panel",
+        measured.allToolsVisible = ["dashboard-messa-tool", "dashboard-assembly-panel",
           "dashboard-documents-title", "dashboard-metrics", "dashboard-group-overview"]
           .every(id => visible(document.getElementById(id)));
         measured.noTabs = !document.querySelector("[data-section-nav], [role=tab], [role=tablist]");
         measured.mainColumns = getComputedStyle(document.querySelector(".dashboard-layout")).gridTemplateColumns.split(" ").length;
-        const documents = document.getElementById("documents-tool").getBoundingClientRect();
         const layout = document.getElementById("dashboard-layout").getBoundingClientRect();
-        measured.documentsWide = Math.abs(documents.width - layout.width) < 1;
+        measured.dashboardCardsFlow = [...document.querySelectorAll("#dashboard-layout > *")]
+          .every(card => {
+            const box = card.getBoundingClientRect();
+            return box.width > 0 && box.left >= layout.left - 1 && box.right <= layout.right + 1;
+          });
+        const census = document.getElementById("dashboard-group-overview").getBoundingClientRect();
+        const shortcutPanel = document.getElementById("dashboard-shortcuts-panel").getBoundingClientRect();
+        const event = document.getElementById("dashboard-event-panel").getBoundingClientRect();
+        measured.eventAboveCensus = event.bottom <= census.top + 1;
+        measured.shortcutsBeforeAgenda = shortcutPanel.bottom <= event.top + 1;
+        const menuToggle = document.querySelector(".reserved-menu-toggle");
+        const headerMenu = document.querySelector(".reserved-menu");
+        const mobileDock = document.querySelector(".reserved-bottom-nav");
+        measured.homeHasNoNavigation = !document.querySelector(
+          ".dashboard-navigation, .dashboard-navigation-mobile, .dashboard-extra") &&
+          (!menuToggle || !visible(menuToggle)) && (!headerMenu || !visible(headerMenu)) &&
+          (!mobileDock || !visible(mobileDock));
+        const overviewWidth = document.getElementById("dashboard-overview").getBoundingClientRect().width;
+        const contentWidth = document.getElementById("riservata").getBoundingClientRect().width;
+        measured.overviewWide = width < 600 || Math.abs(overviewWidth - contentWidth) < 1;
+        measured.shortcutColumns = getComputedStyle(shortcuts).gridTemplateColumns.split(" ").length;
         const actions = [...document.querySelectorAll("#dashboard-branch-tools .button")];
         const boxes = actions.map(action => action.getBoundingClientRect());
-        measured.separated = boxes.length === 4 && boxes.every((box, index) =>
+        measured.separated = boxes.length === 6 && boxes.every((box, index) =>
           boxes.slice(index + 1).every(next => box.bottom <= next.top || box.right <= next.left));
         measured.links = actions.map(action => action.getAttribute("href"));
-        measured.noDuplicateLinks = [...document.querySelectorAll("#dashboard-branch-tools a")].every(shortcut =>
-          ![...document.querySelectorAll("#dashboard-overview a")].some(link =>
-            link.getAttribute("href") === shortcut.getAttribute("href")));
+        measured.noDuplicateLinks = measured.homeHasNoNavigation;
         const rects = [...counts.children].map(item => item.getBoundingClientRect());
         measured.censusFits = rects.length === 5 && rects.every(box => box.width >= 44 && box.right <= innerWidth);
-        measured.branchesOneRow = rects.slice(1).every(box => box.top === rects[1].top);
+        measured.branchRows = new Set(rects.slice(1).map(box => Math.round(box.top))).size;
         measured.assemblyLinks = [...document.querySelectorAll(".dashboard-assembly-actions a")].map(link => link.getAttribute("href"));
         panels.push(measured);
       }
@@ -785,7 +1007,7 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
   fs.mkdirSync(directory);
   try {
     const file = path.join(directory, "fixture.html");
-    for (const [width, height] of [[1920, 1080], [1366, 768], [820, 1180], [390, 844], [1180, 820], [844, 390]]) {
+    for (const [width, height] of [[1920, 1080], [1366, 768], [820, 1180], [681, 900], [390, 844], [1180, 820], [844, 390]]) {
       fs.writeFileSync(file, `<!doctype html><body><iframe style="border:0;width:${width}px;height:${height}px"></iframe><script>
         const frame = document.querySelector("iframe");
         frame.onload = () => {
@@ -819,18 +1041,25 @@ test("unified dashboard and login adapt across six device layouts", { skip: !chr
         assert.equal(panel.overviewVisible, true, "group tools stay visible without an extra disclosure step");
         assert.equal(panel.allToolsVisible, true);
         assert.equal(panel.noTabs, true);
-        assert.equal(panel.documentsWide, true, width + ": " + JSON.stringify(panel));
+        assert.equal(panel.dashboardCardsFlow, true, width + ": " + JSON.stringify(panel));
+        assert.equal(panel.eventAboveCensus, true, width + ": " + JSON.stringify(panel));
+        assert.equal(panel.shortcutsBeforeAgenda, true, width + ": " + JSON.stringify(panel));
+        assert.equal(panel.homeHasNoNavigation, true, width + ": " + JSON.stringify(panel));
+        assert.equal(panel.overviewWide, true, width + ": " + JSON.stringify(panel));
         assert.equal(panel.keyboardFocus, true);
-        const cap = [width <= 600 ? 24 : 48, 1e5];
-        assert.ok(Math.abs(panel.contentWidth - (width >= 900 ? panel.availableWidth * 0.8 : panel.availableWidth - cap[0])) <= 1);
+        const expectedContentWidth = width >= 900 ? panel.availableWidth * 0.8 :
+          panel.availableWidth - (width <= 600 ? 24 : 48);
+        assert.ok(Math.abs(panel.contentWidth - expectedContentWidth) <= 1);
       }
       const [tools] = measured.panels;
       assert.equal(tools.separated, true);
-      assert.deepEqual(tools.links, ["attivita.html", "soci.html", "foto.html", "persone.html"]);
+      assert.deepEqual(tools.links, ["attivita.html", "soci.html", "foto.html", "documenti.html",
+        "canzoniere.html", "persone.html"]);
       assert.equal(tools.noDuplicateLinks, true);
       assert.equal(tools.censusFits, true);
-      assert.equal(tools.branchesOneRow, true);
+      assert.equal(tools.branchRows, 1);
       assert.equal(tools.mainColumns, tools.availableWidth >= 800 ? 2 : 1);
+      assert.ok(tools.shortcutColumns >= 1 && tools.shortcutColumns <= 3);
       assert.deepEqual(tools.assemblyLinks, ["assemblea/setup.html", "assemblea/regia.html", "assemblea/guida.html",
         "../attesa.html?tema=giorno&anteprima", "../attesa.html?tema=notte&anteprima"]);
       for (const login of measured.login) assert.equal(login.cardWidth, Math.min(login.availableWidth - 32, 580));

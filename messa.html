@@ -34,23 +34,32 @@
         <path d="M16 11v6l4 2M12 3h8M16 3v3" />
       </svg>
     </div>
-    <p class="messa-access-eyebrow">AGESCI Canicattini 1 · Celebrazione domenicale</p>
-    <h1 id="messa-access-title">La Messa della domenica</h1>
+    <p class="messa-access-eyebrow">AGESCI Canicattini 1 · Celebrazione liturgica</p>
+    <h1 id="messa-access-title">La prossima celebrazione</h1>
     <p id="messa-availability-message" class="messa-access-copy" role="status" aria-live="polite">
-      La guida sarà disponibile da sabato alle 17:00 a domenica a mezzanotte, ora italiana.
+      La guida sarà disponibile dalla vigilia alle 17:00 fino alla mezzanotte della celebrazione, ora italiana.
     </p>
     <div class="messa-access-window">
       <span>Quando puoi seguirla</span>
-      <p>Sabato dalle 17:00 e per tutta la domenica</p>
+      <p>Dalla vigilia alle 17:00 e per tutta la celebrazione</p>
     </div>
     <a class="messa-access-link" href="./">Torna al sito del gruppo <span aria-hidden="true">→</span></a>
   </div>
 </section>
   <main id="messa-content" class="messa-content" hidden>
     <header class="messa-heading">
-      <p class="eyebrow">AGESCI Canicattini 1 · Celebrazione domenicale</p>
+      <p class="eyebrow">AGESCI Canicattini 1 · Celebrazione liturgica</p>
       <h1>Messa</h1>
       <p id="messa-date" class="messa-date"></p>
+      <details class="messa-date-controls">
+        <summary>Altre date</summary>
+        <nav class="messa-date-navigation" aria-label="Navigazione tra le celebrazioni">
+          <button id="messa-date-previous" type="button" aria-label="Giorno precedente">‹</button>
+          <label for="messa-date-picker">Scegli una data</label>
+          <input id="messa-date-picker" type="date" aria-label="Data della celebrazione">
+          <button id="messa-date-next" type="button" aria-label="Giorno successivo">›</button>
+        </nav>
+      </details>
     </header>
     <p id="messa-liturgy-status" class="messa-status messa-status--quiet" role="status" aria-live="polite">
       Caricamento della liturgia del giorno…
@@ -86,8 +95,8 @@
       <div id="messa-preface" class="messa-daily-text" hidden></div>
       <div id="messa-eucharistic-preface" class="messa-text"></div>
       <div id="messa-eucharistic-prayer" class="messa-text"></div>
-      <div id="messa-communion-antiphon" class="messa-daily-opening" hidden></div>
       <div id="messa-communion" class="messa-text"></div>
+      <div id="messa-communion-antiphon" class="messa-daily-opening" hidden></div>
       <div id="messa-after-communion" class="messa-daily-text" hidden></div>
     </section>
 

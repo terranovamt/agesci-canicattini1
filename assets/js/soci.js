@@ -375,6 +375,7 @@
   }
   async function load() {
     data = await A.request('members');
+    renderCensusFeeSettings();
     selected.clear();
     const oldYear = filters.elements.year.value, oldStatus = filters.elements.status.value, oldField = filters.elements.field.value;
     const oldBirthYear = filters.elements.birthYear.value;
@@ -787,6 +788,101 @@
       if (!profile.email && !profile.phone && !reachable) add('Nessun contatto', 'contacts', true);
     }
   }
+  function euroAmount(cents) {
+    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  }
+  function euroToCents(value) {
+    const match = /^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(String(value).trim());
+    if (!match) throw new Error('Importo non valido: usa euro e al massimo due decimali.');
+    const cents = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+    if (!Number.isSafeInteger(cents) || cents > 1000000)
+      throw new Error('Importo quota fuori dai limiti consentiti.');
+    return cents;
+  }
+  function renderMemberCensuses(member) {
+    const target = $('member-censuses'), isAdmin = !!window.NAS?.user?.admin;
+    target.replaceChildren(...(member?.censuses || []).map(current => {
+      const section = node('section', undefined, 'members-census'), dl = node('dl');
+      section.append(node('h3', 'Anno scout ' + current.year));
+      for (const [key, label] of Object.entries(M.censusFields))
+        dl.append(node('dt', label), node('dd', (key === 'branch' ? M.branchLabel(current[key]) : current[key]) || 'Non indicato'));
+      section.append(dl);
+      if (isAdmin) {
+        const fees = current.fees || {};
+        const censusCents = Number(fees.censusCents) || 0;
+        const integrativeCents = Number(fees.integrativeCents) || 0;
+        const censusPaidCents = Number(fees.censusPaidCents) || 0;
+        const integrativePaidCents = Number(fees.integrativePaidCents) || 0;
+        const feeCard = node('div', undefined, 'members-census-fees');
+        feeCard.append(node('h4', 'Quote del censimento'));
+        const fields = [
+          { key: 'censusPaidCents', label: 'Quota censimento', amount: censusCents, paid: censusPaidCents },
+          { key: 'integrativePaidCents', label: 'Quota integrativa', amount: integrativeCents, paid: integrativePaidCents },
+        ];
+        const controls = {};
+        for (const fee of fields) {
+          const row = node('div', undefined, 'member-census-fee-row');
+          const description = node('div');
+          description.append(node('strong', fee.label), node('span',
+            fee.amount ? 'Importo: ' + euroAmount(fee.amount) : 'Importo non impostato', 'member-census-fee-rate'));
+          const label = node('label', 'Pagato (€)');
+          const input = node('input');
+          input.type = 'number'; input.min = '0'; input.max = (fee.amount / 100).toFixed(2);
+          input.step = '0.01'; input.value = (fee.paid / 100).toFixed(2);
+          input.disabled = fee.amount === 0;
+          input.setAttribute('aria-label', fee.label + ' pagata per ' + current.year);
+          label.append(input);
+          const remaining = Math.max(0, fee.amount - fee.paid);
+          const state = node('p', !fee.amount ? 'Configura l’importo annuale'
+            : remaining ? (fee.paid ? 'Parziale · da ricevere ' : 'Da ricevere ') + euroAmount(remaining)
+              : fee.paid > fee.amount ? 'Eccedenza ' + euroAmount(fee.paid - fee.amount) : 'Pagata',
+          'member-census-fee-state');
+          row.append(description, label, state);
+          feeCard.append(row);
+          controls[fee.key] = input;
+        }
+        const total = censusCents + integrativeCents;
+        const paid = censusPaidCents + integrativePaidCents;
+        feeCard.append(node('p', total
+          ? `Totale ${euroAmount(total)} · ricevuto ${euroAmount(paid)} · da ricevere ${euroAmount(Math.max(0, total - paid))}`
+          : 'Imposta prima gli importi annuali.',
+        'members-census-fees-total'));
+        const save = node('button', 'Registra pagamenti', 'button button-secondary');
+        save.type = 'button'; save.disabled = total === 0;
+        const status = node('p', undefined, 'members-note');
+        status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+        save.onclick = () => run(async () => {
+          const result = await A.request(`members/${member.id}/census-fees/${current.year}`, 'PUT', {
+            censusPaidCents: euroToCents(controls.censusPaidCents.value),
+            integrativePaidCents: euroToCents(controls.integrativePaidCents.value),
+          });
+          current.fees = result.fees;
+          renderMemberCensuses(member);
+        }, status);
+        feeCard.append(save, status);
+        section.append(feeCard);
+      }
+      return section;
+    }));
+    if (!member?.censuses.length) target.append(node('p', 'Nessun censimento importato.'));
+  }
+  function renderCensusFeeSettings() {
+    const disclosure = $('member-census-fee-settings');
+    if (!window.NAS?.user?.admin) { disclosure.hidden = true; return; }
+    disclosure.hidden = false;
+    const form = $('member-census-fee-form'), year = form.elements.year.value;
+    const rates = data.censusFeeRates || [];
+    const years = [...new Set([
+      data.currentYear,
+      ...data.members.flatMap(member => member.censuses.map(census => census.year)),
+      ...rates.map(rate => rate.year),
+    ].filter(value => /^\d{4}$/.test(value || '')))].sort().reverse();
+    options(form.elements.year, years.map(value => [value, value]));
+    form.elements.year.value = years.includes(year) ? year : data.currentYear;
+    const rate = rates.find(item => item.year === form.elements.year.value);
+    form.elements.censusAmount.value = ((rate?.censusCents || 0) / 100).toFixed(2);
+    form.elements.integrativeAmount.value = ((rate?.integrativeCents || 0) / 100).toFixed(2);
+  }
   function openMember(member, initialSection = 'activities') {
     editing = member;
     $('member-dialog').style.setProperty('--member-accent', M.branchColors[member?.branch] || '#795699');
@@ -840,14 +936,7 @@
       parsedGuardians.unparsed.length ? 'Alcuni dati non sono separabili: consulta il testo originale e completa i campi.' : '',
       new Set(codes).size !== codes.length ? 'Ci sono responsabili con lo stesso CF: verifica i duplicati prima di rimuoverli.' : '',
     ].filter(Boolean).join(' ');
-    $('member-censuses').replaceChildren(...(member?.censuses || []).map(current => {
-      const section = node('section', undefined, 'members-census'), dl = node('dl');
-      section.append(node('h3', 'Anno scout ' + current.year));
-      for (const [key, label] of Object.entries(M.censusFields))
-        dl.append(node('dt', label), node('dd', (key === 'branch' ? M.branchLabel(current[key]) : current[key]) || 'Non indicato'));
-      section.append(dl); return section;
-    }));
-    if (!member?.censuses.length) $('member-censuses').append(node('p', 'Nessun censimento importato.'));
+    renderMemberCensuses(member);
     renderEducation();
     configureMemberSections();
     renderGlance(member);
@@ -1023,6 +1112,21 @@
     event.preventDefault();
     const form = event.currentTarget, payload = Object.fromEntries(new FormData(form));
     run(async () => { await A.request('members/templates', 'POST', payload); form.reset(); await load(); });
+  };
+  $('member-census-fee-form').elements.year.onchange = renderCensusFeeSettings;
+  $('member-census-fee-form').onsubmit = event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    run(async () => {
+      const rate = await A.request('members/census-fees', 'PUT', {
+        year: form.elements.year.value,
+        censusCents: euroToCents(form.elements.censusAmount.value),
+        integrativeCents: euroToCents(form.elements.integrativeAmount.value),
+      });
+      data.censusFeeRates = [...(data.censusFeeRates || []).filter(item => item.year !== rate.rate.year), rate.rate]
+        .sort((a, b) => b.year.localeCompare(a.year));
+      await load();
+    }, $('member-census-fee-status'), 'Quote aggiornate.');
   };
   function docMembers() { return selected.size ? chosen() : results().filter(member => !M.isNonFrequentante(member)); }
   function documentTexts() {

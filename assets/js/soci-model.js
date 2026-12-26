@@ -190,7 +190,7 @@
     ['L/C', 'ruolo', 'Ruolo in sestiglia', unitRoles('L/C')],
     ['L/C', 'anno', 'Anno in branca', ['Primo anno', 'Secondo anno', 'Terzo anno']],
     ['L/C', 'progressione', 'Progressione', ['Lupo della legge', 'Lupo della rupe', 'Lupo anziano']],
-    ['E/G', 'anno', 'Anno in branca', ['Primo anno', 'Secondo anno', 'Terzo anno', 'Quarto anno']],
+    ['E/G', 'anno', 'Anno in branca', ['Primo anno', 'Secondo anno', 'Terzo anno', 'Quarto anno', 'Quinto anno']],
     ['R/S', 'passi', 'Passi', ['Passi della scoperta', 'Passi della competenza', 'Passi della responsabilita']],
   ];
   defaultFields.find(field => field.branch === 'E/G' && field.key === 'ruolo').type = 'select';
