@@ -58,8 +58,6 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    volumes:
-      - ${NAS_PORTFOLIO_DIR:-/volume1/docker/portfolio/current}:/usr/share/nginx/portfolio:ro
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -90,6 +88,11 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ${NAS_ROOT:-/volume1/docker/agesci-nas}/deployment:/usr/share/nginx/deployment:ro
+    networks:
+      default: {}
+      webserver:
+        aliases:
+          - agesci-canicattini1
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -148,6 +151,13 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
+
+# Rete dell'ingresso di terranovamtt.synology.me, creata dal progetto Docker
+# "webserver": deve esistere prima del deploy.
+networks:
+  webserver:
+    external: true
+    name: webserver_default
 
 secrets:
   tunnel_token:

@@ -384,6 +384,12 @@ creare una regola, per esempio `Sito gruppo`:
 | Nome host destinazione  | `127.0.0.1`                                              |
 | Porta destinazione      | 8080                                                     |
 
+Su `terranovamtt.synology.me` la porta di destinazione e' **8088**: risponde il
+progetto Docker `webserver`, che smista i siti e inoltra
+`/agesci-canicattini1/` a `gate` sulla rete `webserver_default`. Quella rete
+deve esistere prima del deploy, altrimenti gate non si avvia e l'updater
+ripristina la versione precedente. La 8080 resta per i controlli dal NAS.
+
 Nelle intestazioni della richiesta personalizzate impostare **X-Real-IP** a
 **`$remote_addr`**. Deve sostituire l'eventuale valore del client, non aggiungersi
 ad esso. Il Nginx dell'app inoltra questo indirizzo al backend per i rate limit.
@@ -501,10 +507,9 @@ texture restano SVG per conservarne la resa vettoriale.
 
 Tutto il sito, API, PDF, calendari e cookie amministrativo usa il prefisso
 `/agesci-canicattini1/`. `NAS_PUBLIC_ORIGIN` resta solo l'origine HTTPS,
-senza percorso. `/index.html` alla radice e' riservato al futuro portfolio:
-questa immagine Nginx non lo pubblica e restituisce 404. La configurazione DSM
-del dominio non cambia. Per aggiungere il portfolio occorrera' una sua
-configurazione di pubblicazione; non viene creato da questo progetto.
+senza percorso. Fuori dal prefisso questa immagine Nginx restituisce 404: la
+radice del dominio e gli altri siti appartengono a progetti Docker separati,
+smistati dal progetto `webserver`.
 Gli URL AGESCI precedenti senza prefisso non sono piu' validi. Il database e
 i PDF persistenti non vengono spostati, cancellati o importati nuovamente.
 `/healthz` rimane disponibile per i controlli interni dei container.

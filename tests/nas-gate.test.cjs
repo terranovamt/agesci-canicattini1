@@ -59,6 +59,8 @@ test("NAS gate owns the public port independently of app and web", () => {
   assert.match(gate, /\/gate-healthz/);
   assert.ok(gate.includes("${NAS_ROOT:-/volume1/docker/agesci-nas}/deployment:/usr/share/nginx/deployment:ro"));
   assert.doesNotMatch(gate, /\/data|nas\.env/);
+  assert.match(gate, /webserver:\s+aliases:\s+- agesci-canicattini1/);
+  assert.match(compose, /\n  webserver:\s+external: true\s+name: webserver_default/);
   assert.match(config, /resolver 127\.0\.0\.11 valid=2s ipv6=off;/);
   assert.match(config, /proxy_pass \$web_upstream;/);
   assert.match(config, /proxy_buffering off;/);

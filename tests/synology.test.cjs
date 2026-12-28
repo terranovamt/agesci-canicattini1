@@ -9,34 +9,6 @@ const root = path.join(__dirname, "..");
 const prefix = "/agesci-canicattini1";
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 
-test("NAS publishes the portfolio at the root and keeps AGESCI under its prefix", () => {
-  const dockerfile = read("deploy/synology/Dockerfile");
-  const compose = read("deploy/synology/compose.yaml");
-  const nginx = read("deploy/synology/nginx.conf");
-  const portfolio = read("portfolio/index.html");
-  const web = compose.split(/^  web:\s*$/m)[1].split(/^  gate:\s*$/m)[0];
-  assert.match(web, /NAS_PORTFOLIO_DIR:-\/volume1\/docker\/portfolio\/current.*:\/usr\/share\/nginx\/portfolio:ro/);
-  assert.doesNotMatch(dockerfile, /^COPY portfolio\//m);
-  assert.match(nginx, /map \$uri \$nas_static_root \{\s*~\^\/agesci-canicattini1\(\?:\/\|\$\) \/usr\/share\/nginx\/html;\s*default \/usr\/share\/nginx\/portfolio;/);
-  assert.match(nginx, /root \$nas_static_root;/);
-  assert.match(nginx, /location \/ \{\s*try_files \$uri \$uri\/ =404;/);
-  assert.match(nginx, /location \/agesci-canicattini1\/ \{/);
-  assert.match(portfolio, /href="\/agesci-canicattini1"/);
-  assert.match(portfolio, /href="\/weplay"/);
-});
-
-test("NAS proxies WePlay through the shared Docker network without buffering", () => {
-  const nginx = read("deploy/synology/nginx.conf");
-  const route = nginx.match(/location \^~ \/weplay\/ \{([^}]+)\}/);
-  assert.ok(route, "WePlay path must have a dedicated proxy location");
-  assert.match(nginx, /resolver 127\.0\.0\.11 valid=2s ipv6=off;/);
-  assert.match(nginx, /location = \/weplay \{\s*return 308 \/weplay\/\$is_args\$args;/);
-  assert.match(route[1], /set \$weplay_upstream http:\/\/weplay:3000;/);
-  assert.match(route[1], /proxy_pass \$weplay_upstream;/);
-  assert.match(route[1], /proxy_buffering off;/);
-  assert.match(route[1], /proxy_cache off;/);
-});
-
 test("NAS redirects retired pages without requiring HTML files", () => {
   const nginx = read("deploy/synology/nginx.conf");
   assert.match(nginx, /absolute_redirect off;/);

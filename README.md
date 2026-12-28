@@ -114,12 +114,11 @@ del NAS, mai nel repository. Vedere [docs/foto.md](docs/foto.md).
 Tutti gli indirizzi seguenti sono sotto `/agesci-canicattini1/` sul dominio
 configurato in `NAS_PUBLIC_ORIGIN` (che resta senza percorso).
 Home: `https://terranovamtt.synology.me/agesci-canicattini1/`.
-La radice `https://terranovamtt.synology.me/` mostra il portfolio personale,
-sincronizzato dal branch `main` di `terranovamt/portfolio` nella cartella
-`/volume1/docker/portfolio/current` del NAS. Il task DSM esistente controlla
-anche questo repository a ogni esecuzione, indipendentemente dai commit AGESCI.
-WePlay è raggiungibile da `https://terranovamtt.synology.me/weplay/`; il servizio
-deve essere collegato alla rete Docker `agesci-nas_default`.
+La radice del dominio e gli altri percorsi (portfolio, WePlay, Cluedo) sono
+progetti Docker separati, con repository e aggiornamenti propri. Li smista il
+progetto `webserver` del NAS (`/volume1/docker/webserver`), che inoltra
+`/agesci-canicattini1/` al servizio `gate` di questo repository sulla rete
+Docker `webserver_default`.
 
 | Chi                          | Indirizzo                                                      |
 | ---------------------------- | -------------------------------------------------------------- |
